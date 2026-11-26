@@ -59,6 +59,7 @@ interfaces), `get_interfaces_ip`, `get_interfaces_counters`,
 `get_lldp_neighbors`, `get_lldp_neighbors_detail`, `get_arp_table`,
 `get_mac_address_table`, `get_vlans`, `get_ntp_servers`,
 `get_snmp_information`, `get_network_instances`, `get_users`,
+`get_ipv6_neighbors_table`,
 `get_route_to`, `get_ntp_stats`, `get_bgp_neighbors`,
 `get_bgp_neighbors_detail`, `get_bgp_config`, `get_config` (with
 `sanitized`), `ping`, `traceroute`, `cli`, `is_alive`.

@@ -314,9 +314,8 @@ and a reboot; then `admin` / `admin` with a forced complex password, roles
 admin / privilege / operator / security / auditor, users with `password
 create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 
-Not implemented (NotImplementedError, skipped in tests): optics, IPv6
-neighbours, NTP peers (Fabric Engine has only servers), probes, firewall
-policies. Implement them with real captures only. What the Fabric Engine
+Not implemented (NotImplementedError, skipped in tests): optics, NTP
+peers (Fabric Engine has only servers), probes, firewall policies. Implement them with real captures only. What the Fabric Engine
 9.4 VM cannot do (local lab, 2026-11-26), so it cannot provide test data:
 no transceiver ports (`state/transceiver/1:1`: 422 "not a transceiver
 port"); no IPv6 dataplane (no ping / ND answer, neither between the VMs nor

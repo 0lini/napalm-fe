@@ -82,6 +82,7 @@ Method                         OpenAPI request (GET) / CLI commands (CLI operati
 ``get_network_instances``      CLI: ``show ip vrf``, ``show ip interface vrfids 0-512``
 ``get_config``                 CLI: ``show running-config [verbose]``, ``more <startup file>``
 ``get_users``                  ``v0/configuration/accounts``
+``get_ipv6_neighbors_table``   ``v0/state/forwarding/ipv6-nd``
 ``get_route_to``               ``v0/state/route``
 ``get_ntp_stats``              CLI: ``show ntp statistics``
 ``get_bgp_neighbors[_detail]`` CLI: ``show ip bgp summary``, ``show ip bgp neighbors``,
@@ -142,6 +143,8 @@ _____________________________
   (ntpq ``sys.peer``); ``reachability`` is 0 for an unreachable server, -1
   otherwise (the switch shows no reach register). Fabric Engine has no NTP
   peers (only servers), so ``get_ntp_peers`` is not implemented.
+* ``get_ipv6_neighbors_table`` lists the switch's own addresses too (as the
+  switch does); ``age`` is not reported (-1).
 * ``ping``: ``ttl`` and ``source_interface`` are not supported by the API's
   operation, and ``timeout`` is not passed on (with ``timeoutInterval`` every
   ping of Fabric Engine 9.4 times out). VRF names are sent in lower case.

@@ -459,6 +459,13 @@ class FEDriver(NetworkDriver):
             return {name: result[name]} if name in result else {}
         return result
 
+    def get_ipv6_neighbors_table(self) -> List[models.IPV6NeighborDict]:
+        """Return the IPv6 neighbor table of all VRFs (with the switch's own
+        addresses, as the switch lists them)."""
+        return openapi_parsers.ipv6_neighbors(  # type: ignore[return-value]
+            self._api_get("/v0/state/forwarding/ipv6-nd")
+        )
+
     def get_users(self) -> Dict[str, models.UsersDict]:
         """Return the CLI accounts (``configuration/accounts``).
 

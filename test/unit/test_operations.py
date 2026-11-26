@@ -188,3 +188,20 @@ def test_users_levels():
         "b": {"level": 0, "password": "", "sshkeys": []},
         "c": {"level": 0, "password": "", "sshkeys": []},
     }
+
+
+def test_ipv6_neighbor_interfaces():
+    tables = [
+        {
+            "ipv6NdList": [
+                {"interfaceType": "LAG", "interfaceName": "2", "ipAddress": "2001:db8::2"},
+                {"interfaceType": "PORT", "port": "1:3", "ipAddress": "2001:db8::3"},
+                {"interfaceType": "VLAN", "interfaceName": "10", "ipAddress": "bogus"},
+            ]
+        }
+    ]
+    result = openapi_parsers.ipv6_neighbors(tables)
+    assert [(n["interface"], n["ip"], n["mac"]) for n in result] == [
+        ("MLT-2", "2001:db8::2", ""),
+        ("1/3", "2001:db8::3", ""),
+    ]

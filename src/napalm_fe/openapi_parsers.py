@@ -431,3 +431,36 @@ def traceroute(hops: List[Dict]) -> Dict:
                 }
         result[int(hop.get("hopNumber", len(result) + 1))] = {"probes": probes}
     return {"success": result}
+
+
+def ipv6_neighbors(tables: List[Dict]) -> List[Dict]:
+    """``state/forwarding/ipv6-nd`` (all VRFs) -> NAPALM IPv6 neighbors.
+
+    The switch lists its own addresses too (``nbrType: LOCAL``). VLAN
+    interfaces are ``Vlan<id>``, addresses compressed. ``lastUpdatedTime`` is
+    not an age (the CLI's ``LAST UPD`` differs), so ``age`` is -1.
+    """
+    result = []
+    for table in tables:
+        for entry in table.get("ipv6NdList", []):
+            kind, name = entry.get("interfaceType", ""), str(entry.get("interfaceName", ""))
+            if kind == "VLAN":
+                interface = f"Vlan{name}"
+            elif kind == "LAG":
+                interface = lag_name(name)
+            else:
+                interface = port_name(entry.get("port", name))
+            try:
+                address = ipaddress.IPv6Address(entry.get("ipAddress", "")).compressed
+            except ValueError:
+                continue
+            result.append(
+                {
+                    "interface": interface,
+                    "mac": mac(entry.get("physicalAddress", "")),
+                    "ip": address,
+                    "age": -1.0,
+                    "state": entry.get("nbrDetectionState", ""),
+                }
+            )
+    return result
