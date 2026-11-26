@@ -1,7 +1,5 @@
 """Tests for the OpenAPI session and the driver plumbing."""
 
-import re
-
 import pytest
 import requests
 from napalm.base.exceptions import (
@@ -137,74 +135,6 @@ def test_error_without_json(monkeypatch):
         session.get("/v0/state/system")
 
 
-# Real reply (Fabric Engine 9.4) of POST operation/system/cli?continue_on_failure=true:
-# "show sys-info" counts as failed because its output contains "System Error Info"
-CLI_REPLY = {
-    "data": [
-        {
-            "cliInput": "show clock",
-            "cliOutput": "\nFri Nov 20 16:31:55 2026 UTC\n\n",
-            "statusCode": 200,
-        },
-        {
-            "cliInput": "show bogus-command",
-            "cliOutput": "        ^\r\n% Invalid input detected at '^' marker.\r\n",
-            "statusCode": 400,
-        },
-        {
-            "cliInput": "show sys-info",
-            "cliOutput": "\nSystem Error Info : \n\tError Code                : 0\n",
-            "statusCode": 400,
-        },
-    ],
-    "metadata": {"failed": 2, "skipped": 0, "succeeded": 1},
-}
-
-
-def test_cli(monkeypatch):
-    session, http = _session(
-        monkeypatch, [FakeResponse(200, {"token": "t1"}), FakeResponse(207, CLI_REPLY)]
-    )
-    session.open()
-    commands = ["show clock", "show bogus-command", "show sys-info"]
-    outputs = session.cli(commands)
-    method, url, _, kwargs = http.requests[-1]
-    assert (method, url.rsplit("/rest/openapi", 1)[1]) == ("POST", "/v0/operation/system/cli")
-    assert kwargs["params"] == {"continue_on_failure": "true"} and kwargs["json"] == commands
-    # all outputs are returned, whatever the switch's statusCode; "\r\n" -> "\n"
-    assert outputs[0] == "\nFri Nov 20 16:31:55 2026 UTC\n\n"
-    assert outputs[1] == "        ^\n% Invalid input detected at '^' marker.\n"
-    assert "System Error Info" in outputs[2]
-
-
-def test_cli_output_count_checked(monkeypatch):
-    reply = {"data": CLI_REPLY["data"][:1], "metadata": {}}
-    session, _ = _session(
-        monkeypatch, [FakeResponse(200, {"token": "t1"}), FakeResponse(200, reply)]
-    )
-    session.open()
-    with pytest.raises(CommandErrorException, match="1 outputs for 2 commands"):
-        session.cli(["show clock", "show sys-info"])
-
-
-def test_cli_getter_without_banner():
-    """The CLI operation prints no "Command Execution Time" banner:
-    last_flapped then comes from "show clock"."""
-    import os
-    from datetime import datetime
-
-    path = os.path.join(os.path.dirname(__file__), "cli_data", "ports", "fabric_engine_9.3")
-    with open(os.path.join(path, "show_interfaces_gigabitEthernet.txt")) as handle:
-        output = handle.read()
-    banner = re.compile(r"^\*+\n\s*Command Execution Time:.*\n\*+\n", re.M)
-    without = banner.sub("", output)
-    assert without != output
-    clock = datetime(2026, 11, 18, 19, 21, 18)  # the banner's time
-    ports = FEDriver._port_interfaces(without, clock)
-    assert ports["1/1"]["last_flapped"] == 782.0  # as with the banner
-    assert FEDriver._port_interfaces(without)["1/1"]["last_flapped"] == -1.0
-
-
 def test_not_open():
     with pytest.raises(ConnectionException, match="not open"):
         OpenApiSession("192.0.2.10", "rwa", "secret").get("/v0/state/system")
@@ -245,10 +175,10 @@ def test_driver_open_close(monkeypatch):
 
 def test_default_options():
     driver = FEDriver("192.0.2.10", "rwa", "secret")
-    assert (driver.port, driver.ssl_verify, driver.save_on_commit) == (9443, False, True)
+    assert (driver.port, driver.ssl_verify) == (9443, False)
 
 
-def _api_driver(test, case="fabric_engine_9.4_vm"):
+def _api_driver(test, case="fabric_engine_9.4_lab"):
     from .conftest import PatchedFEDriver
 
     driver = PatchedFEDriver("h", "u", "p")
@@ -260,7 +190,7 @@ def _api_driver(test, case="fabric_engine_9.4_vm"):
 def test_lldp_detail_for_one_port():
     driver = _api_driver("test_get_lldp_neighbors_detail")
     assert list(driver.get_lldp_neighbors_detail("1/1")) == ["1/1"]
-    assert driver.get_lldp_neighbors_detail("1/9") == {}
+    assert driver.get_lldp_neighbors_detail("1/20") == {}
 
 
 def test_arp_vrf_case_and_unknown_vrf():
@@ -279,54 +209,6 @@ def test_driver_without_connection():
     driver = FEDriver("192.0.2.10", "rwa", "secret")
     with pytest.raises(ConnectionClosedException):
         driver._api_get("/v0/state/system")
-
-
-def test_save_config(monkeypatch):
-    session, http = _session(
-        monkeypatch,
-        [FakeResponse(200, {"token": "t1"}), FakeResponse(204), FakeResponse(204)],
-    )
-    session.open()
-    session.save_config()
-    session.save_config("/intflash/napalm_rollback.cfg")
-    (_, url1, _, kwargs1), (_, _, _, kwargs2) = http.requests[1:]
-    assert url1.endswith("/rest/openapi/v0/operation/system/config/:save")
-    assert kwargs1["json"] == {}  # boot configuration file ("save config")
-    assert kwargs2["json"] == {"name": "/intflash/napalm_rollback.cfg"}
-
-
-# Real reply (Fabric Engine 9.4) of POST operation/system/cli?continue_on_failure=false:
-# the commands after the failed one are skipped (statusCode 409)
-CONFIG_REPLY = {
-    "data": [
-        {
-            "cliInput": "configure terminal",
-            "cliOutput": "Enter configuration commands, one per line.  End with CNTL/Z.\r\n",
-            "statusCode": 200,
-        },
-        {
-            "cliInput": "vlan create 10 type port-mstprstp 0",
-            "cliOutput": "\n\x07Error: The specified VLAN ID is invalid or already in use \n\n",
-            "statusCode": 400,
-        },
-        {"cliInput": "end", "cliOutput": "", "statusCode": 409},
-    ],
-    "metadata": {"failed": 1, "skipped": 1, "succeeded": 1},
-}
-
-
-def test_cli_stop_on_failure(monkeypatch):
-    # the skipped commands (409) are left out
-    reply = CONFIG_REPLY
-    session, http = _session(
-        monkeypatch, [FakeResponse(200, {"token": "t1"}), FakeResponse(207, reply)]
-    )
-    session.open()
-    commands = ["configure terminal", "vlan create 10 type port-mstprstp 0", "end"]
-    outputs = session.cli(commands, continue_on_failure=False, timeout=120)
-    assert len(outputs) == 2
-    assert http.requests[-1][3]["params"] == {"continue_on_failure": "false"}
-    assert http.requests[-1][3]["timeout"] == 120
 
 
 def test_insecure_warning_disabled_without_verify(monkeypatch):

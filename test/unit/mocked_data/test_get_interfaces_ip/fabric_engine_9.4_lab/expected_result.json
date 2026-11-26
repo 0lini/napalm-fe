@@ -39,6 +39,14 @@
         "ipv4": {
             "10.0.2.15": {
                 "prefix_length": 24
+            },
+            "169.254.144.1": {
+                "prefix_length": 16
+            }
+        },
+        "ipv6": {
+            "fe80::e88:f9ff:fe90:81": {
+                "prefix_length": 10
             }
         }
     }

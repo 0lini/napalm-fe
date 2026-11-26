@@ -5,13 +5,14 @@ Read `README.md` first for the user-facing behaviour.
 
 ## Branches
 
-`main` is the core: the OpenAPI only (no SSH since 2026-11-26, the user's
-decision; the former SSH transport is in the history before that and in
-`archive/full`), the getters and the merge workflow. Features are developed
-on their own branches, each the former SSH `main` plus exactly that feature
-(created by reverting its "Remove ..." commit); port one to the API when it
-is merged. `feature/file-method` and `feature/replace-rollback` need SCP
-(SSH), which `main` no longer has: the API has no file transfer.
+`main` is the core: a read-only driver that uses only the switch's native
+OpenAPI - JSON from GET endpoints and the ping / traceroute operations, no
+CLI at all (the user's decision, 2026-11-26: first SSH was dropped, then the
+API's CLI operation). The former SSH driver and the CLI-operation variant
+(BGP, NTP stats, counters, `get_config`, merge, `cli()` with real test data)
+are in the history (`915a884`, `bf9d1a3`) and in `archive/full`. The feature
+branches below are the former SSH `main` plus one feature each; they all
+need the CLI (or SCP), so they do not fit `main` any more.
 
 | Branch | Feature |
 |--------|---------|
@@ -23,25 +24,23 @@ is merged. `feature/file-method` and `feature/replace-rollback` need SCP
 | `feature/users` | `get_users`, `set_users` / `delete_users` (SSH; the OpenAPI variant via `configuration/accounts` is in `archive/full`) |
 | `archive/full` | everything together (state of 2026-11-21) |
 
-The findings below about these features (lab results, API behaviour, safety
-rules) stay here so they are not lost; the code is on the branches. User docs
-of a feature (README, `docs/fe.rst`, CHANGELOG) come back with its merge
-(`archive/full` has them).
+The findings below about these features (lab results, CLI and API
+behaviour, safety rules) stay here so they are not lost.
 
 ## Layout
 
 | Path | What |
 |------|------|
-| `src/napalm_fe/fe.py` | The driver (`FEDriver`): connection, getters, config management |
-| `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, CLI operation, save) |
+| `src/napalm_fe/fe.py` | The driver (`FEDriver`): connection and getters |
+| `src/napalm_fe/discovery.py` | `FEDiscoveryDriver` (driver `fe_discovery`): NetBox discovery's extra getters |
+| `src/napalm_fe_discovery/` | Package that makes `get_network_driver("fe_discovery")` work |
+| `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, POST operations, `Date` header) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
-| `src/napalm_fe/parsers.py` | Pure text parsers, one per CLI output; no device access |
-| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response (`.json`) / CLI output (`.txt`) per request + `expected_result.json` (same layout as NAPALM's IOS tests) |
+| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` (same layout as NAPALM's IOS tests) |
 | `test/unit/openapi/` | Trimmed schema and the list of supported operations (9.4) |
 | `test/unit/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
-| `test/unit/test_*.py` | Unit tests for parsers and config management |
+| `test/unit/test_*.py` | Unit tests for the session, operations, discovery driver |
 | `docs/fe.rst` | User docs / caveats in the format of NAPALM's `docs/support/<driver>.rst` (keep in sync with the code) |
-| `test/unit/TestFEDriver.py` | Config tests against a live lab switch (not collected by default), fixtures in `test/unit/fe/` |
 
 ## Commands
 
@@ -57,62 +56,44 @@ Run all of them before every commit, and only commit when they pass
 
 ## Conventions
 
-- Follow NAPALM's Cisco drivers for behaviour and naming where Fabric Engine
-  allows it: IOS (`napalm/ios/ios.py`) for the CLI workflow and NX-OS
-  (`napalm/nxos/nxos.py`, NX-API) for the structure. Like NX-OS, all
-  transport specific code is in a few primitives (`open`, `close`, `is_alive`,
-  `_api_get`, `_send_commands` / `_send_command`, `_send_config`,
-  `_copy_run_start`; they reach the API through `_api`). A getter whose data
-  the API has completely reads its JSON (`openapi_parsers.py`), otherwise
-  CLI text through the CLI operation (`parsers.py`); a getter's result always
-  comes from one source. Send the CLI commands of a getter in one request
-  (`_send_commands`). A reference checkout of NAPALM may be in `napalm/` (ignored by git).
-  Known deviations: a failed
-  merge is not rolled back automatically (rollback reboots the switch). IOS and
-  NX-OS roll back because their devices can do it without a reboot; community
-  drivers for platforms that cannot (napalm-dellos10, napalm-netiron,
-  napalm-aos) raise and leave it to the caller, and so do we, with
-  napalm-dellos10's wording ("automatic rollback not available"). The
-  merge diff is our own (`parsers.merge_diff`) because netutils'
-  `diff_network_config` has no Fabric Engine / VOSS parser.
-- Parsers live in `parsers.py`, take raw output and return plain data. Prefer
-  parsing by table title / header (`iter_tables`, `header_columns`,
-  `tables_by_title`) over fixed column positions: layouts differ between
-  releases and `show` commands often print several tables.
-- Every parser change needs real device output in `mocked_data/` (or inline in
-  a unit test) that covers it. `synthetic` cases are hand-written; all other
-  cases must be real device output (trimming rows is fine, inventing content
-  is not).
+- Native API only: no CLI operation (`/v0/operation/system/cli`), no SSH.
+  A getter whose data no GET endpoint has stays unimplemented (the base
+  class raises `NotImplementedError`); the full 9.4 schema has been
+  searched (2026-11-26: no counters, CPU, memory, temperature, BGP, NTP
+  state, configuration text; telemetry only as push to the switch's own
+  agent, `subscription/stats`).
+- Follow NAPALM's NX-OS driver (NX-API) for the structure: transport code in
+  a few primitives (`open`, `close`, `is_alive`, `_api_get`, `api.post`;
+  they reach the API through `_api`). Converters live in
+  `openapi_parsers.py`, take decoded JSON and return plain data.
+- Every converter change needs a real API response in `mocked_data/` (or
+  inline in a unit test) that covers it; inventing content is not allowed
+  (trimming is fine).
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
-- The CLI operation starts every request in privileged EXEC mode, rejects
-  pipes and answers (y/n) questions itself (see the safety rules).
 
 ## Working with a test switch
 
 1. **Capture** (read-only): for each getter, make the requests listed in
    `docs/fe.rst` and save the raw response into
-   `test/unit/mocked_data/test_<getter>/<case>/<file>.json` (API) or the CLI
-   operation's output into `<file>.txt`. `<file>` is the path (with query) or
-   command with every character that is not a letter or digit replaced by `_`
-   (NAPALM's `sanitize_text`): `/v0/state/system` -> `_v0_state_system.json`,
-   `show sys-info` -> `show_sys_info.txt`. Remove `debugLog` from error
-   bodies. Look at the existing
-   `fabric_engine_9.4` cases for the exact set of files per test (the
-   `test_get_config*` tests share the same files). Name the case after the
-   software, not the hardware, e.g. `fabric_engine_9.3` or `fabric_engine_9.5_chassis`.
+   `test/unit/mocked_data/test_<getter>/<case>/<file>.json`. `<file>` is the
+   path (with query) with every character that is not a letter or digit
+   replaced by `_` (NAPALM's `sanitize_text`): `/v0/state/system` ->
+   `_v0_state_system.json`. Remove `debugLog` from error bodies. In the
+   local lab `capture.py` does this (see below). Name the case after the
+   software, not the hardware, e.g. `fabric_engine_9.4_lab`.
 
 2. **Anonymise and review** before anything else: replace hostnames (own and
-   LLDP/FDB tunnel neighbours), domain names, IP addresses (use 192.0.2.0/24,
-   198.51.100.0/24, example.com), serial numbers, keys and user names
-   consistently across all files of the case. Never commit unreviewed output.
-   Never commit credentials.
+   LLDP neighbours), domain names, IP addresses (use 192.0.2.0/24,
+   198.51.100.0/24, example.com), serial numbers, SNMP communities, account
+   secrets and user names consistently across all files of the case. Never
+   commit unreviewed output. Never commit credentials.
 
 3. **Expected results**: write `expected_result.json` for each new case. It
    may be generated by calling the getter on the patched driver from
-   `test/unit/conftest.py`, but then check every value against the raw output
-   by hand. If a value is wrong, fix the parser, not the JSON.
+   `test/unit/conftest.py`, but then check every value against the raw
+   response by hand. If a value is wrong, fix the converter, not the JSON.
 
 4. **Live getter check**: run NAPALM's getter test suite against the switch:
 
@@ -125,35 +106,23 @@ Run all of them before every commit, and only commit when they pass
    bugs. (Some tests require non-empty results, e.g. ARP; an empty table on the
    test switch is not a driver bug.)
 
-5. **Live config check** (lab switch only):
-
-   ```bash
-   NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> NAPALM_PASSWORD=<pw> \
-   pytest test/unit/TestFEDriver.py -v
-   ```
-
-   Runs merge, typo and discard tests. It only changes `snmp-server
-   location`, restores it, and never saves the configuration.
-
 ### Safety rules for the switch
 
-- Only send read-only commands (`show`, `dir`, `ls`, `more`, `file-checksum`)
-  and `GET` requests, except
-  through `TestFEDriver.py` (step 5) or when the user explicitly allows
-  writing on a lab switch.
+- Against a switch: only `GET` requests, the token request and the ping /
+  traceroute operations, unless the user explicitly allows writing on a lab
+  switch (lab setup itself uses the console and the CLI operation, see
+  "Local lab").
+- Never call `auth-token/:disable` / `:enable` (they may switch token
+  authentication off for the whole switch).
 - Never send commands that ask for a password (`username <name> level <l>`,
   `cli password ...`) through the OpenAPI CLI operation: on 9.4 the main
   process `cbcp-main.x` crashed and the switch rebooted (core file in
-  `/intflash/coreFiles/1/`, 2026-11-21). The CLI operation answers (y/n)
-  questions itself, but not password prompts. The driver must never send
-  such commands.
+  `/intflash/coreFiles/1/`, 2026-11-21). Accounts: `configuration/accounts`.
 - Never ask for CLI help (`reset ?` etc.) over SSH: the line stays in the
   input buffer and a later newline runs it (9.4: `reset ?` became `reset`
   with its (y/n) question; the next command was taken as the answer).
-- Never save the configuration (`save_config=False`) and never run
-  `save config`, `boot`, `reset`, `delete`, `copy` or `source` by hand.
-- `config_method="file"` leaves `napalm_merge.cfg` and `napalm_rollback.cfg`
-  in `/intflash`.
+- Never save the configuration and never run `save config`, `boot`,
+  `reset`, `delete`, `copy` or `source` by hand.
 
 ## Open items (verify on a real switch)
 
@@ -314,8 +283,11 @@ and a reboot; then `admin` / `admin` with a forced complex password, roles
 admin / privilege / operator / security / auditor, users with `password
 create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 
-Not implemented (NotImplementedError, skipped in tests): optics, NTP
-peers (Fabric Engine has only servers), probes, firewall policies. Implement them with real captures only. What the Fabric Engine
+Not implemented in `main` (no data in the API's GET endpoints): interface
+counters, BGP (3 getters), NTP stats / peers, `get_config`, `cli()`,
+configuration management; optics (no transceiver in the lab VM to test
+`state/transceiver/{port}`), probes, firewall policies. Implement only with
+real captures. What the Fabric Engine
 9.4 VM cannot do (local lab, 2026-11-26), so it cannot provide test data:
 no transceiver ports (`state/transceiver/1:1`: 422 "not a transceiver
 port"); no IPv6 dataplane (no ping / ND answer, neither between the VMs nor
@@ -337,6 +309,32 @@ Accounts: `POST configuration/accounts` ignores `enabled: false` (PATCH
 `{"enabled": false}` alone works; with a secret: 422 "Cannot update user
 password and user state at the same time"), some passwords give 422
 without a message; accounts created later show the secret as `********`.
+
+## Native API sources (2026-11-26)
+
+- Full 9.4 schema (358 paths, 1640 schemas) searched: CPU, memory,
+  temperature and Ethernet counters (`inOctets`, `inErrors`, ...) exist only
+  as `*CallbackElement` schemas of the telemetry push: `PATCH
+  /v0/subscription/stats` with a `callbackUrl`, the switch POSTs to it.
+  The subscription is active by default and feeds the switch's own telegraf
+  (`subscription/configuration` `accessToken: tlg_access_token`, the path
+  to ExtremeCloud IQ) - not usable by a pull driver without changing the
+  switch and running a receiver.
+- `v1/state/ports` has `utilization` (min / max / avg percent), not
+  counters; `v0/state/system/debug-stats` has only API / agent statistics.
+- `last_flapped`: `state/link-flap-detect` has `lastLinkFlapTime` per port
+  (Unix time; 0 = no link change since the boot, also for ports that came
+  up at boot). The switch's time is the `Date` header of the API's replies
+  (Werkzeug on the switch; matched the flap: flap 20:32:57, header
+  20:33:25). The VM's clock differs from the host's, so never use local time.
+- System MTU: `configuration/forwarding` `l2mtu` (one value for all ports,
+  as `show interfaces` shows per port); VLAN interfaces `l3Mtu`.
+- No MAC address for VLAN interfaces in the API (the CLI's `show vlan
+  advance` has it; `mvpnIsid.macOffset` looks like base MAC + 0x100 + offset,
+  not used: not documented). Loopbacks / `mgmt-oob` have no oper state.
+- `configuration/mgmt-interface` (v0: the OOB port; v1: also the onboarding
+  VLAN's management interface) lists the management port's link-local
+  addresses (169.254.144.1/16, fe80::/10 - mask 10 as reported).
 
 ## Interface names and NetBox discovery (2026-11-26)
 
@@ -502,30 +500,23 @@ Design and state (verified on the 9.4 VM, 2026-11-20):
   the whole switch, so they are never called. Tokens and the `debugLog` of
   error bodies never reach logs or exceptions. `ssl_verify=False` disables
   urllib3's InsecureRequestWarning (like NAPALM's NX-API client)
-- getters whose data the API has completely read its JSON (`get_facts`,
-  `get_lldp_neighbors[_detail]`, `get_arp_table`, `get_mac_address_table`,
-  `get_vlans`, `get_ntp_servers`, `get_snmp_information`); all other getters
-  and `cli()` run their CLI commands through the CLI operation
-  (`_send_commands`, same output as the CLI without the `Command Execution
-  Time` banner; `get_interfaces` reads `show clock` instead). A getter's
-  result always comes from one source. `get_interfaces_ip` uses the CLI:
-  `configuration/vlan` lists other addresses (link-local of the onboarding
-  VLAN, VLAN 4092 instead of `mgmt-oob`). On 9.4 all getters equalled the
-  former SSH transport except live values and the documented differences
-  (VLANs 4092 / 4094, the cloud agent's NTP server, SNMP communities)
+- getters read JSON only (GET endpoints listed in `docs/fe.rst`); ping /
+  traceroute use the API's operations (`api.post`). Until 2026-11-26 the
+  driver also ran CLI commands through `POST /v0/operation/system/cli`
+  (counters, BGP, NTP stats, `get_config`, merge, `cli()`; in the history):
+  it returns the CLI's text without the `Command Execution Time` banner,
+  starts every request in privileged EXEC mode, rejects pipes, answers
+  (y/n) questions itself, and without `continue_on_failure` skips the
+  commands after a failed one (`statusCode` 409); any output containing
+  "Error" counts as failed (`show sys-info`: "System Error Info")
 - configuration over the API (live-tested on 9.4 with the former code):
-  merge lines (`_send_config`, `continue_on_failure=false`), `save config` /
-  `rollback_cfg` (`:save`), `source` (`config_method="file"`), `copy`,
-  `delete`, `reset -in` / `-cancel` / `-y`, `dir` and the log. `rollback()`
-  over https rebooted into `rollback_cfg`
-- no file transfer in the API: uploads (`config_method="file"`, replace)
-  need SCP, so they are not in `main`
-- tests: mocked JSON responses / CLI outputs per getter in
-  `mocked_data/<test>/<case>/` (real responses only, anonymised),
-  `FakeOpenApiSession` in `conftest.py`. The `.txt` cases captured over SSH
-  (9.3, 9.4) are still valid for the CLI getters: the CLI operation returns
-  the same text (only the banner is missing; `show_clock.txt` of those cases
-  holds the banner's time)
+  merge lines through the CLI operation, `save config` / `rollback_cfg`
+  (`:save`), `source`, `copy`, `delete`, `reset -in` / `-cancel` / `-y`.
+  `rollback()` over https rebooted into `rollback_cfg`
+- no file transfer in the API
+- tests: mocked JSON responses per getter in `mocked_data/<test>/<case>/`
+  (real responses only, anonymised), `FakeOpenApiSession` in
+  `conftest.py` (`<name>.date` files hold `Date` headers)
 
 Coverage map (step 2; from the schema and real responses of the 9.4 VM -
 LLDP and ARP were empty there, their field names are from the schema only):

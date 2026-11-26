@@ -1,68 +1,28 @@
 {
-    "cpu": {
-        "1": {
-            "%usage": 3.0
-        }
-    },
+    "cpu": {},
     "fans": {
-        "Tray 1 Fan 1": {
+        "Slot 1 Tray 1 Fan 1": {
             "status": true
         },
-        "Tray 1 Fan 2": {
+        "Slot 1 Tray 1 Fan 2": {
             "status": true
         }
     },
     "memory": {
-        "available_ram": 2076897280,
-        "used_ram": 1393530880
+        "available_ram": -1,
+        "used_ram": -1
     },
     "power": {
-        "Ps#1": {
-            "capacity": -1.0,
-            "output": -1.0,
+        "Slot 1 Unit 1": {
+            "capacity": 1100.0,
+            "output": 0.0,
             "status": true
         },
-        "Ps#2": {
-            "capacity": -1.0,
-            "output": -1.0,
+        "Slot 1 Unit 2": {
+            "capacity": 1100.0,
+            "output": 0.0,
             "status": true
         }
     },
-    "temperature": {
-        "Sensor 1": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        },
-        "Sensor 2": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        },
-        "Sensor 3": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        },
-        "Sensor 4": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        },
-        "Sensor 5": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        },
-        "Sensor 6": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        },
-        "Sensor 7": {
-            "is_alert": false,
-            "is_critical": false,
-            "temperature": 0.0
-        }
-    }
+    "temperature": {}
 }

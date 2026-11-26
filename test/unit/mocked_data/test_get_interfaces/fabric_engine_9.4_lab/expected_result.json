@@ -3,7 +3,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": true,
-        "last_flapped": 109.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:00",
         "mtu": 1950,
         "speed": 1000.0
@@ -12,7 +12,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:09",
         "mtu": 1950,
         "speed": 0.0
@@ -21,7 +21,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:0A",
         "mtu": 1950,
         "speed": 0.0
@@ -30,7 +30,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:0B",
         "mtu": 1950,
         "speed": 0.0
@@ -39,7 +39,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:0C",
         "mtu": 1950,
         "speed": 0.0
@@ -48,7 +48,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:0D",
         "mtu": 1950,
         "speed": 0.0
@@ -57,7 +57,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:0E",
         "mtu": 1950,
         "speed": 0.0
@@ -66,7 +66,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:0F",
         "mtu": 1950,
         "speed": 0.0
@@ -75,7 +75,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:10",
         "mtu": 1950,
         "speed": 0.0
@@ -84,7 +84,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:11",
         "mtu": 1950,
         "speed": 0.0
@@ -93,7 +93,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:12",
         "mtu": 1950,
         "speed": 0.0
@@ -102,7 +102,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": true,
-        "last_flapped": 109.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:01",
         "mtu": 1950,
         "speed": 1000.0
@@ -111,7 +111,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:13",
         "mtu": 1950,
         "speed": 0.0
@@ -120,7 +120,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:14",
         "mtu": 1950,
         "speed": 0.0
@@ -129,7 +129,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:15",
         "mtu": 1950,
         "speed": 0.0
@@ -138,7 +138,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:16",
         "mtu": 1950,
         "speed": 0.0
@@ -147,7 +147,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:17",
         "mtu": 1950,
         "speed": 0.0
@@ -156,7 +156,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:18",
         "mtu": 1950,
         "speed": 0.0
@@ -165,7 +165,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:1C",
         "mtu": 1950,
         "speed": 0.0
@@ -174,7 +174,7 @@
         "description": "routed-to-fe2",
         "is_enabled": true,
         "is_up": true,
-        "last_flapped": 109.0,
+        "last_flapped": 174.0,
         "mac_address": "0C:88:F9:90:00:02",
         "mtu": 1950,
         "speed": 1000.0
@@ -183,7 +183,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": true,
-        "last_flapped": 109.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:03",
         "mtu": 1950,
         "speed": 1000.0
@@ -192,7 +192,7 @@
         "description": "access-users",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 114.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:04",
         "mtu": 1950,
         "speed": 0.0
@@ -201,7 +201,7 @@
         "description": "trunk-ap",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 114.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:05",
         "mtu": 1950,
         "speed": 0.0
@@ -210,7 +210,7 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": 4762.0,
         "mac_address": "0C:88:F9:90:00:06",
         "mtu": 1950,
         "speed": 0.0
@@ -219,19 +219,19 @@
         "description": "",
         "is_enabled": true,
         "is_up": false,
-        "last_flapped": 113.0,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:07",
         "mtu": 1950,
         "speed": 0.0
     },
     "1/9": {
-        "description": "",
+        "description": "srv1",
         "is_enabled": true,
-        "is_up": false,
-        "last_flapped": 113.0,
+        "is_up": true,
+        "last_flapped": -1.0,
         "mac_address": "0C:88:F9:90:00:08",
         "mtu": 1950,
-        "speed": 0.0
+        "speed": 1000.0
     },
     "Clip1": {
         "description": "",
@@ -265,8 +265,8 @@
         "is_enabled": true,
         "is_up": true,
         "last_flapped": -1.0,
-        "mac_address": "0C:88:F9:90:01:02",
-        "mtu": -1,
+        "mac_address": "",
+        "mtu": 1500,
         "speed": 0.0
     },
     "Vlan20": {
@@ -274,8 +274,8 @@
         "is_enabled": true,
         "is_up": true,
         "last_flapped": -1.0,
-        "mac_address": "0C:88:F9:90:01:03",
-        "mtu": -1,
+        "mac_address": "",
+        "mtu": 1500,
         "speed": 0.0
     },
     "mgmt-oob": {
@@ -283,8 +283,8 @@
         "is_enabled": true,
         "is_up": true,
         "last_flapped": -1.0,
-        "mac_address": "0C:88:F9:90:00:81",
-        "mtu": 1522,
+        "mac_address": "",
+        "mtu": -1,
         "speed": 0.0
     }
 }

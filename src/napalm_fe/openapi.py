@@ -14,7 +14,9 @@ address, expiry); it is never passed on.
 
 import ipaddress
 import logging
-from typing import Any, Dict, List, Optional, Union
+from datetime import datetime
+from email.utils import parsedate_to_datetime
+from typing import Any, Dict, Optional, Union
 
 import requests
 import urllib3
@@ -24,12 +26,7 @@ logger = logging.getLogger(__name__)
 
 BASE_PATH = "/rest/openapi"
 TOKEN_PATH = "/v0/operation/auth-token/:generate"
-CLI_PATH = "/v0/operation/system/cli"
-SAVE_CONFIG_PATH = "/v0/operation/system/config/:save"
 DEFAULT_PORT = 9443
-
-# statusCode of a command the CLI operation skipped after a failed one
-SKIPPED = 409
 
 # Fields of an error body that are safe to show ("debugLog" is not)
 ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
@@ -63,6 +60,8 @@ class OpenApiSession:
         self.timeout = timeout
         self.session: Optional[requests.Session] = None
         self.token: Optional[str] = None
+        # the switch's time, from the Date header of the last reply
+        self.last_date: Optional[datetime] = None
 
     def open(self) -> None:
         if not self.verify:
@@ -118,6 +117,7 @@ class OpenApiSession:
             response = self._request(method, path, **kwargs)
         if response.status_code not in ok:
             raise CommandErrorException(f"OpenAPI {method} {path} failed: {self._error(response)}")
+        self.last_date = self._date(response)
         return response
 
     def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
@@ -131,53 +131,14 @@ class OpenApiSession:
         )
         return response.json() if response.content else None
 
-    def cli(
-        self,
-        commands: List[str],
-        continue_on_failure: bool = True,
-        timeout: Optional[int] = None,
-    ) -> List[str]:
-        """Run CLI commands (``POST /v0/operation/system/cli``), return their output.
-
-        With ``continue_on_failure`` (default) every command runs. Without it
-        the switch skips the commands after the first one it counts as failed
-        (``statusCode`` 409, Fabric Engine 9.4); they are left out, so fewer
-        outputs than commands are returned. Otherwise ``statusCode`` is not
-        used: the switch counts any output containing "Error" as failed
-        (``show sys-info`` prints ``System Error Info``), so the caller checks
-        the output like CLI output. The output is the same as on the
-        CLI, without the ``Command Execution Time`` banner. Every request
-        starts in privileged EXEC mode; pipes (``| include``) are rejected.
-        """
-        reply = self._call(
-            "POST",
-            CLI_PATH,
-            (200, 207),
-            params={"continue_on_failure": "true" if continue_on_failure else "false"},
-            json=list(commands),
-            timeout=timeout or self.timeout,
-        ).json()
-        # error messages come with "\r\n" (9.4: "^\r\n% Invalid input ..."), as on the CLI: "\n"
-        outputs = [
-            entry.get("cliOutput", "").replace("\r\n", "\n")
-            for entry in reply.get("data", [])
-            if continue_on_failure or entry.get("statusCode") != SKIPPED
-        ]
-        if len(outputs) > len(commands) or (continue_on_failure and len(outputs) != len(commands)):
-            raise CommandErrorException(
-                f"OpenAPI CLI returned {len(outputs)} outputs for {len(commands)} commands"
-            )
-        return outputs
-
-    def save_config(self, name: Optional[str] = None) -> None:
-        """Save the running configuration (``POST /v0/operation/system/config/:save``).
-
-        Without ``name`` to the boot configuration file (``save config``),
-        otherwise to the file ``name`` (``save config file <name>``). The
-        schema answers ``204`` on success.
-        """
-        body = {"name": name} if name else {}
-        self._call("POST", SAVE_CONFIG_PATH, (200, 204), json=body)
+    @staticmethod
+    def _date(response: requests.Response) -> Optional[datetime]:
+        """The ``Date`` header (the API server runs on the switch, so it is the
+        switch's clock)."""
+        try:
+            return parsedate_to_datetime(response.headers["Date"])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None
 
     @staticmethod
     def _error(response: requests.Response) -> str:

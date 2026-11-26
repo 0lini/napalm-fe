@@ -1,0 +1,24 @@
+[
+ {
+  "airFlowDirection": "BACK_TO_FRONT",
+  "fans": [
+   {
+    "fan": 1,
+    "operStatus": "OK",
+    "pwm": 0,
+    "rpm": 0
+   },
+   {
+    "fan": 2,
+    "operStatus": "OK",
+    "pwm": 0,
+    "rpm": 0
+   }
+  ],
+  "numOfFans": 2,
+  "presence": true,
+  "slot": 1,
+  "tray": 1,
+  "trayType": "MODULAR"
+ }
+]

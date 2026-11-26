@@ -1,5 +1,6 @@
 """Test fixtures for the NAPALM getter tests (mocked device)."""
 
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 
 import pytest
@@ -50,10 +51,9 @@ class FakeOpenApiSession(BaseTestDouble):
     The file name is the path (and query) with every character that is not a
     letter or digit replaced by ``_``:
     ``/v0/state/forwarding/ip-arp?vr_name=TEST`` ->
-    ``_v0_state_forwarding_ip_arp_vr_name_TEST.json``.
-
-    CLI commands return the text file of the command (same naming:
-    ``show sys-info`` -> ``show_sys_info.txt``), as NAPALM's IOS tests do.
+    ``_v0_state_forwarding_ip_arp_vr_name_TEST.json``. An optional
+    ``<name>.date`` file holds the reply's ``Date`` header (the switch's
+    time), which becomes ``last_date``.
     """
 
     token = "fake-token"
@@ -61,30 +61,21 @@ class FakeOpenApiSession(BaseTestDouble):
     def __init__(self):
         super().__init__()
         self.requests = []
-        self.config = []
-        self.saved = []
+        self.last_date = None
 
     def get(self, path, params=None):
         request = path + ("?" + urlencode(params) if params else "")
         self.requests.append(request)
-        return self.read_json_file(self.find_file(self.sanitize_text(request) + ".json"))
+        name = self.sanitize_text(request)
+        try:
+            self.last_date = parsedate_to_datetime(
+                self.read_txt_file(self.find_file(name + ".date")).strip()
+            )
+        except OSError:
+            self.last_date = None
+        return self.read_json_file(self.find_file(name + ".json"))
 
     def post(self, path, body, timeout=None):
         """POST an operation (ping / traceroute): the JSON file of the path."""
         self.requests.append(f"post: {path} {body}")
         return self.read_json_file(self.find_file(self.sanitize_text(path) + ".json"))
-
-    def cli(self, commands, continue_on_failure=True, timeout=None):
-        """POST operation/system/cli."""
-        self.requests.extend(f"cli: {command}" for command in commands)
-        if not continue_on_failure:  # configuration lines (_send_config)
-            self.config.extend(commands)
-            return ["" for _ in commands]
-        return [self._output(command) for command in commands]
-
-    def _output(self, command):
-        return self.read_txt_file(self.find_file(self.sanitize_text(command) + ".txt"))
-
-    def save_config(self, name=None):
-        """POST operation/system/config/:save (no prompt, overwrites)."""
-        self.saved.append(name)

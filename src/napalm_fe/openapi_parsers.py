@@ -1,16 +1,16 @@
 """Converters from Fabric Engine OpenAPI responses to NAPALM structures.
 
-Pure functions like ``parsers.py``: they take decoded JSON and return the
-same structures as the CLI path. Field names and formats are from real
-responses of Fabric Engine 9.4 (OpenAPI server 0.1.13.12, schema 0.2.0).
+Pure functions: they take decoded JSON and return NAPALM structures. Field
+names and formats are from real responses of Fabric Engine 9.4 (OpenAPI
+server 0.1.13.12, schema 0.2.0).
 """
 
 import ipaddress
+import re
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from napalm.base.helpers import mac as napalm_mac
-
-from napalm_fe.parsers import parse_os_version
 
 # sysCapSupported / sysCapEnabled values -> NAPALM capability names (the CLI
 # path maps the letters of the same LLDP capabilities)
@@ -26,6 +26,12 @@ LLDP_CAPABILITIES = {
 }
 
 DEFAULT_VRF = "GlobalRouter"
+
+
+def parse_os_version(sys_descr: str) -> str:
+    """``5520-24T-FabricEngine (9.4.0.0)`` -> ``9.4.0.0``."""
+    match = re.search(r"\(([\w.\-]+)\)", sys_descr)
+    return match.group(1) if match else ""
 
 
 def port_name(name: str) -> str:
@@ -464,3 +470,213 @@ def ipv6_neighbors(tables: List[Dict]) -> List[Dict]:
                 }
             )
     return result
+
+
+def speed_mbps(value: str) -> float:
+    """``operSpeed`` (``"1G"``, ``"100M"``, ``"2.5G"``, ``"0M"``) in Mbit/s, -1 if unknown."""
+    match = re.fullmatch(r"([\d.]+)\s*([MG])", str(value).strip(), re.I)
+    if not match:
+        return -1.0
+    number = float(match.group(1))
+    return number * 1000 if match.group(2).upper() == "G" else number
+
+
+def _addresses(entries: List[Dict]) -> Dict[str, Dict]:
+    """API address list -> NAPALM ``{"ipv4": {...}, "ipv6": {...}}`` (IPv6 compressed)."""
+    result: Dict[str, Dict] = {}
+    for entry in entries:
+        address = entry.get("address", {}) if "ipAddressType" not in entry else entry
+        kind = address.get("ipAddressType", "")
+        try:
+            ip = ipaddress.ip_address(address.get("address", ""))
+        except ValueError:
+            continue
+        family = "ipv6" if kind == "IPv6" or ip.version == 6 else "ipv4"
+        result.setdefault(family, {})[ip.compressed] = {
+            "prefix_length": int(address.get("maskLength", -1))
+        }
+    return result
+
+
+def ip_interfaces(vlan_config: List[Dict], loopbacks: List[Dict], mgmt: Dict) -> List[Dict]:
+    """The IP interfaces: ``{"name", "vrf", "addresses", "mtu", "vlan"}`` each.
+
+    * VLANs with an IP interface (``ipInterfaceEnabled``) -> ``Vlan<id>``; the
+      internal VLAN of a brouter port (``BROUTER``, ``BP-1:3``) -> the port.
+      VLANs without one (onboarding VLAN 4048 with a dynamic link-local
+      address, 4092 ``Mgmt`` = the management port) are left out.
+    * loopbacks (``configuration/loopback``) -> ``Clip<id>`` (the CLI's name)
+    * the out-of-band management port (``configuration/mgmt-interface``,
+      ``mode: OOB``) -> ``mgmt-oob``, VRF ``MgmtRouter``
+    """
+    result = []
+    brouter = brouter_vlans(vlan_config)
+    for vlan in vlan_config:
+        if vlan["id"] in brouter:
+            name = brouter[vlan["id"]]
+        elif vlan.get("ipInterfaceEnabled"):
+            name = f"Vlan{vlan['id']}"
+        else:
+            continue
+        result.append(
+            {
+                "name": name,
+                "vrf": vlan.get("vrName", DEFAULT_VRF),
+                "addresses": _addresses(vlan.get("addressList", [])),
+                "mtu": int(vlan.get("l3Mtu", -1)),
+                "vlan": vlan["id"],
+            }
+        )
+    for loopback in loopbacks:
+        result.append(
+            {
+                "name": f"Clip{loopback.get('id')}",
+                "vrf": loopback.get("vrName", DEFAULT_VRF),
+                "addresses": _addresses(loopback.get("ipAddressList", [])),
+                "mtu": -1,
+                "vlan": None,
+            }
+        )
+    if mgmt.get("mode") == "OOB":
+        result.append(
+            {
+                "name": "mgmt-oob",
+                "vrf": "MgmtRouter",
+                "addresses": _addresses(mgmt.get("addresses", [])),
+                "mtu": -1,
+                "vlan": None,
+                "enabled": bool(mgmt.get("enabled")),
+            }
+        )
+    return result
+
+
+def interfaces(
+    port_state: List[Dict],
+    port_config: List[Dict],
+    lags: List[Dict],
+    l3_interfaces: List[Dict],
+    vlan_state: List[Dict],
+    l2mtu: int,
+    flaps: List[Dict],
+    now: Optional[datetime],
+) -> Dict[str, Dict]:
+    """NAPALM ``get_interfaces`` from the API (Fabric Engine has one MTU for
+    all ports, ``configuration/forwarding`` ``l2mtu``).
+
+    * ports: ``v1/state/ports`` (state, speed, MAC), ``configuration/ports``
+      (enabled, description). ``last_flapped``: ``now`` (the switch's time)
+      minus ``lastLinkFlapTime`` of ``state/link-flap-detect`` (Unix time;
+      0 - no change since the boot - is -1)
+    * MLTs (``state/lag``): description = MLT name, up if a member is up,
+      speed = sum of the members that are up; no admin state
+    * IP interfaces (``ip_interfaces``): a VLAN interface is up if its VLAN is
+      (``v1/state/vlan``); loopbacks and ``mgmt-oob`` have no operational
+      state in the API, so ``is_up`` is ``is_enabled``. No MAC address.
+    """
+    config = {p.get("name"): p.get("settings", {}) for p in port_config}
+    flapped = {
+        f.get("port"): f.get("lastLinkFlapTime", 0) for f in flaps if f.get("lastLinkFlapTime")
+    }
+    result: Dict[str, Dict] = {}
+    for port in port_state:
+        settings = port.get("settings", {})
+        if settings.get("type") != "ETHERNET":
+            continue
+        name = port.get("name", "")
+        up = settings.get("operState") == "UP"
+        last_flapped = -1.0
+        if now is not None and name in flapped:
+            last_flapped = max(now.timestamp() - flapped[name], 0.0)
+        result[settings.get("localName") or port_name(name)] = {
+            "is_up": up,
+            "is_enabled": bool(config.get(name, {}).get("enabled", False)),
+            "description": config.get(name, {}).get("description", ""),
+            "last_flapped": last_flapped,
+            "speed": max(speed_mbps(settings.get("operSpeed", "")), 0.0) if up else 0.0,
+            "mtu": l2mtu,
+            "mac_address": mac(settings.get("macAddress", "")),
+        }
+    for lag in lags:
+        members = [
+            result[port_name(p)] for p in lag.get("memberPorts", []) if port_name(p) in result
+        ]
+        result[lag_name(lag["lagId"])] = {
+            "is_up": any(m["is_up"] for m in members),
+            "is_enabled": True,
+            "description": lag.get("name", ""),
+            "last_flapped": -1.0,
+            "speed": sum(m["speed"] for m in members if m["is_up"]),
+            "mtu": l2mtu,
+            "mac_address": "",
+        }
+    vlan_up = {v.get("vlanId"): v.get("state") == "UP" for v in vlan_state}
+    for l3 in l3_interfaces:
+        if l3["name"] in result:  # brouter port
+            continue
+        enabled = l3.get("enabled", True)
+        result[l3["name"]] = {
+            "is_up": vlan_up.get(l3["vlan"], False) if l3["vlan"] else enabled,
+            "is_enabled": enabled,
+            "description": "",
+            "last_flapped": -1.0,
+            "speed": 0.0,
+            "mtu": l3["mtu"],
+            "mac_address": "",
+        }
+    return result
+
+
+def interfaces_ip(l3_interfaces: List[Dict]) -> Dict[str, Dict]:
+    """NAPALM ``get_interfaces_ip`` from ``ip_interfaces`` (with the dynamic
+    IPv6 link-local addresses the API lists)."""
+    return {l3["name"]: l3["addresses"] for l3 in l3_interfaces if l3["addresses"]}
+
+
+def network_instances(vrfs: List[Dict], l3_interfaces: List[Dict]) -> Dict[str, Dict]:
+    """``configuration/vrf`` + ``ip_interfaces`` -> NAPALM network instances.
+
+    VRF 0 (``GlobalRouter``) is the ``DEFAULT_INSTANCE``, every other VRF
+    (also ``MgmtRouter``) an ``L3VRF``. No route distinguisher in the API.
+    """
+    members: Dict[str, Dict[str, Dict]] = {}
+    for l3 in l3_interfaces:
+        members.setdefault(l3["vrf"].lower(), {})[l3["name"]] = {}
+    return {
+        vrf["name"]: {
+            "name": vrf["name"],
+            "type": "DEFAULT_INSTANCE" if vrf.get("id") == 0 else "L3VRF",
+            "state": {"route_distinguisher": ""},
+            "interfaces": {"interface": members.get(vrf["name"].lower(), {})},
+        }
+        for vrf in vrfs
+        if "name" in vrf
+    }
+
+
+def environment(fans: List[Dict], power_supplies: List[Dict]) -> Dict[str, Any]:
+    """``state/system/fans`` and ``state/system/power-supplies``.
+
+    Temperature, CPU and memory are only in the telemetry the switch pushes
+    (``subscription/stats``), not in a GET endpoint: empty / -1.
+    """
+    return {
+        "fans": {
+            f"Slot {tray.get('slot')} Tray {tray.get('tray')} Fan {fan.get('fan')}": {
+                "status": fan.get("operStatus") == "OK"
+            }
+            for tray in fans
+            for fan in tray.get("fans", [])
+        },
+        "power": {
+            f"Slot {psu.get('slot')} Unit {psu.get('unit')}": {
+                "status": psu.get("operStatus") == "OK",
+                "capacity": float(psu.get("capacity", -1.0)),
+                "output": float(psu.get("outputPower", -1.0)),
+            }
+            for psu in power_supplies
+        },
+        "temperature": {},
+        "cpu": {},
+        "memory": {"available_ram": -1, "used_ram": -1},
+    }

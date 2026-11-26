@@ -3,7 +3,7 @@
 import pytest
 from napalm.base.exceptions import CommandErrorException
 
-from napalm_fe import openapi_parsers, parsers
+from napalm_fe import openapi_parsers
 
 from .conftest import PatchedFEDriver
 
@@ -105,75 +105,6 @@ def test_route_interfaces():
     assert openapi_parsers.route_interface(
         {"localInterfaceType": "LAG", "localInterfaceName": 1}
     ) == ("MLT-1")
-
-
-# Real output of a reachable server (Extreme KB 000115041, VOSS 8.10)
-NTP_REACHABLE = """\
-              NTP Server : 192.0.2.30
-------------------------------------------
-                 Stratum : 2
-                 Version : NTPv3
-               Broadcast : No
-            Auth Enabled : Disabled
-             Auth Status : Not-Auth
-             Sync Status : Discarded-not valid
-            Reachability : Reachable
-              Root Delay : 0.519
-               Root Disp : 10292.313
-                   Delay : 1.146
-              Dispersion : 3.862
-                  Offset : 32556.205
-               Precision : -23
-                  Jitter : 14.496
-              Last Event : Reachable
-"""
-
-# Real output of a server name that is not resolved (lab, Fabric Engine 9.4)
-NTP_UNKNOWN = """\
-              NTP Server : 0.aerohive.pool.ntp.org
-------------------------------------------
-                 Stratum : Unknown
-                 Version : Unknown
-               Broadcast : Unknown
-            Auth Enabled : Unknown
-             Auth Status : Unknown
-"""
-
-
-def test_ntp_statistics_values():
-    reachable, unknown = parsers.parse_ntp_statistics(NTP_REACHABLE + "\n" + NTP_UNKNOWN)
-    assert reachable == {
-        "remote": "192.0.2.30",
-        "referenceid": "",
-        "synchronized": False,
-        "stratum": 2,
-        "type": "",
-        "when": "",
-        "hostpoll": -1,
-        "reachability": -1,
-        "delay": 1.146,
-        "offset": 32556.205,
-        "jitter": 14.496,
-    }
-    assert (unknown["stratum"], unknown["delay"], unknown["reachability"]) == (-1, -1.0, -1)
-
-
-def test_bgp_not_configured():
-    driver = _driver("test_get_bgp_neighbors")
-    driver.api.cli = lambda commands, **kw: ["" for _ in commands]
-    assert driver.get_bgp_neighbors() == {}
-    assert driver.get_bgp_neighbors_detail() == {}
-    assert driver.get_bgp_config() == {}
-
-
-def test_bgp_filters():
-    driver = _driver("test_get_bgp_neighbors_detail")
-    detail = driver.get_bgp_neighbors_detail("192.0.2.2")["global"]
-    assert list(detail) == [65002] and detail[65002][0]["remote_address"] == "192.0.2.2"
-    driver = _driver("test_get_bgp_config")
-    assert list(driver.get_bgp_config(neighbor="192.0.2.10")["_"]["neighbors"]) == ["192.0.2.10"]
-    assert driver.get_bgp_config(group="nope") == {}
-    assert parsers.parse_bgp_route_count("") == -1
 
 
 def test_users_levels():
