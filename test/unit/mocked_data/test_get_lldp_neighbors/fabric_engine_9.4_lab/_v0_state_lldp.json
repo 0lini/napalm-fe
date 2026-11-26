@@ -239,6 +239,67 @@
    "sysDesc": "5520-24T-FabricEngine (9.4.0.0)",
    "sysName": "fe2",
    "timeMark": 0
+  },
+  {
+   "chassisId": "0c:2a:fd:b3:00:00",
+   "chassisIdSubtype": "MAC_ADDRESS",
+   "index": 5,
+   "ipAddressList": [
+    "192.0.2.10"
+   ],
+   "managementAddressList": [
+    {
+     "address": "192.0.2.10",
+     "addressIfId": 0,
+     "addressIfSubtype": "UNKNOWN",
+     "addressSubtype": "IPV4"
+    }
+   ],
+   "med": {
+    "capCurrent": [],
+    "capSupported": [],
+    "deviceClass": "NOT_DEFINED",
+    "inventory": {
+     "assetId": "",
+     "firmwareRev": "",
+     "hardwareRev": "",
+     "mfgName": "",
+     "modelName": "",
+     "serialNum": "",
+     "softwareRev": ""
+    },
+    "location": {},
+    "poe": {
+     "deviceType": "UNKNOWN",
+     "pd": {
+      "powerPriority": "UNKNOWN",
+      "powerReq": 0,
+      "powerSource": "UNKNOWN"
+     },
+     "pse": {
+      "powerAv": 0,
+      "powerPriority": "UNKNOWN",
+      "powerSource": "UNKNOWN"
+     }
+    },
+    "policyList": []
+   },
+   "portDesc": "eth0",
+   "portId": "0c:2a:fd:b3:00:00",
+   "portIdSubtype": "MAC_ADDRESS",
+   "portName": "1:9",
+   "sysCapEnabled": [
+    "STATION_ONLY"
+   ],
+   "sysCapSupported": [
+    "BRIDGE",
+    "WLAN_AP",
+    "ROUTER",
+    "STATION_ONLY"
+   ],
+   "sysDesc": "Alpine Linux v3.22 Linux 6.12.81-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-04-11 16:10:28 x86_64",
+   "sysName": "srv1",
+   "timeMark": 0
   }
  ]
 }

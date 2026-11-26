@@ -69,6 +69,11 @@ class FakeOpenApiSession(BaseTestDouble):
         self.requests.append(request)
         return self.read_json_file(self.find_file(self.sanitize_text(request) + ".json"))
 
+    def post(self, path, body, timeout=None):
+        """POST an operation (ping / traceroute): the JSON file of the path."""
+        self.requests.append(f"post: {path} {body}")
+        return self.read_json_file(self.find_file(self.sanitize_text(path) + ".json"))
+
     def cli(self, commands, continue_on_failure=True, timeout=None):
         """POST operation/system/cli."""
         self.requests.extend(f"cli: {command}" for command in commands)

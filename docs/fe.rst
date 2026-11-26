@@ -81,6 +81,14 @@ Method                         OpenAPI request (GET) / CLI commands (CLI operati
 ``get_snmp_information``       ``v0/configuration/snmp``, ``v0/state/system``
 ``get_network_instances``      CLI: ``show ip vrf``, ``show ip interface vrfids 0-512``
 ``get_config``                 CLI: ``show running-config [verbose]``, ``more <startup file>``
+``get_users``                  ``v0/configuration/accounts``
+``get_route_to``               ``v0/state/route``
+``get_ntp_stats``              CLI: ``show ntp statistics``
+``get_bgp_neighbors[_detail]`` CLI: ``show ip bgp summary``, ``show ip bgp neighbors``,
+                               ``show ip bgp neighbors <ip> routes|advertised-routes``
+``get_bgp_config``             CLI: ``show running-config``
+``ping``                       POST ``v0/operation/system/ping/<type>/host/<host>/:transmit``
+``traceroute``                 POST ``v0/operation/system/traceroute/<type>/host/<host>/:transmit``
 ``cli``                        any command; CLI errors are returned as output
 ============================== ==========================================================
 
@@ -114,6 +122,29 @@ reported on the port itself (``1/3``). MAC addresses are in NAPALM's format
 as ``DEFAULT_INSTANCE`` and every other VRF (also ``MgmtRouter``) as
 ``L3VRF``, with the interfaces of ``get_interfaces_ip``; VRF names are lower
 case, as the switch stores them, and there is no route distinguisher.
+
+
+Users, routes, BGP, NTP, ping
+_____________________________
+
+* ``get_users``: level ``rwa`` 15, ``rw`` 14, ``l3`` 4, ``l2`` 3, ``l1`` 2,
+  ``ro`` 1, a disabled account 0 (NAPALM has no "enabled"). ``password`` is
+  the secret as the API returns it: encrypted for the default accounts,
+  ``********`` for accounts created later. No SSH keys.
+* ``get_route_to`` searches the routing tables of all VRFs (``routing_table``
+  is the VRF); ``protocol`` is ``connected``, ``static``, ``bgp``, ``ospf``,
+  ... No protocol attributes (the API has no BGP path attributes).
+* BGP getters cover the GlobalRouter only (``global``). Fabric Engine has no
+  neighbor description and does not show received (before policy) prefix
+  counts or message counters: they are -1 / ``""``. ``get_bgp_config`` puts
+  every neighbor in the group ``_`` (like IOS) with its remote AS.
+* ``get_ntp_stats``: ``synchronized`` is true for the selected server only
+  (ntpq ``sys.peer``); ``reachability`` is 0 for an unreachable server, -1
+  otherwise (the switch shows no reach register). Fabric Engine has no NTP
+  peers (only servers), so ``get_ntp_peers`` is not implemented.
+* ``ping``: ``ttl`` and ``source_interface`` are not supported by the API's
+  operation, and ``timeout`` is not passed on (with ``timeoutInterval`` every
+  ping of Fabric Engine 9.4 times out). VRF names are sent in lower case.
 
 
 NetBox discovery

@@ -1,0 +1,82 @@
+[
+ {
+  "enabled": true,
+  "level": "ADMIN_LIMITED",
+  "removable": false,
+  "secret": {
+   "isEncrypted": true,
+   "value": "<00000000000000000000000000000000>"
+  },
+  "username": "rw"
+ },
+ {
+  "enabled": true,
+  "level": "ADMIN",
+  "removable": false,
+  "secret": {
+   "isEncrypted": true,
+   "value": "<00000000000000000000000000000000>"
+  },
+  "username": "rwa"
+ },
+ {
+  "enabled": true,
+  "level": "READ_ONLY",
+  "removable": false,
+  "secret": {
+   "isEncrypted": true,
+   "value": "<00000000000000000000000000000000>"
+  },
+  "username": "ro"
+ },
+ {
+  "enabled": false,
+  "level": "READ_ONLY",
+  "removable": true,
+  "secret": {
+   "isEncrypted": true,
+   "value": "********"
+  },
+  "username": "monitor"
+ },
+ {
+  "enabled": true,
+  "level": "ADMIN_LIMITED",
+  "removable": true,
+  "secret": {
+   "isEncrypted": true,
+   "value": "********"
+  },
+  "username": "netops"
+ },
+ {
+  "enabled": true,
+  "level": "L1_LIMITED",
+  "removable": false,
+  "secret": {
+   "isEncrypted": true,
+   "value": "<00000000000000000000000000000000>"
+  },
+  "username": "l1"
+ },
+ {
+  "enabled": true,
+  "level": "L2_LIMITED",
+  "removable": false,
+  "secret": {
+   "isEncrypted": true,
+   "value": "<00000000000000000000000000000000>"
+  },
+  "username": "l2"
+ },
+ {
+  "enabled": true,
+  "level": "L3_LIMITED",
+  "removable": false,
+  "secret": {
+   "isEncrypted": true,
+   "value": "<00000000000000000000000000000000>"
+  },
+  "username": "l3"
+ }
+]

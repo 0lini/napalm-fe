@@ -22,5 +22,11 @@
             "hostname": "fe2",
             "port": "1/4"
         }
+    ],
+    "1/9": [
+        {
+            "hostname": "srv1",
+            "port": "0c:2a:fd:b3:00:00"
+        }
     ]
 }

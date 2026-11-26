@@ -8,10 +8,11 @@ API's CLI operation (``POST /v0/operation/system/cli``), which returns the
 same text as the CLI.
 """
 
+import ipaddress
 import logging
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from napalm.base import NetworkDriver, models
 from napalm.base.exceptions import (
@@ -457,6 +458,258 @@ class FEDriver(NetworkDriver):
         if name:
             return {name: result[name]} if name in result else {}
         return result
+
+    def get_users(self) -> Dict[str, models.UsersDict]:
+        """Return the CLI accounts (``configuration/accounts``).
+
+        Levels: ``rwa`` 15, ``rw`` 14, ``l3`` 4, ``l2`` 3, ``l1`` 2, ``ro`` 1;
+        a disabled account 0. ``password`` is the encrypted secret.
+        """
+        return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))  # type: ignore[return-value]
+
+    def get_route_to(
+        self, destination: str = "", protocol: str = "", longer: bool = False
+    ) -> Dict[str, models.RouteDict]:
+        """Return the routes to ``destination`` from the routing tables of all VRFs.
+
+        Without ``longer`` the most specific matching prefixes, with
+        ``longer`` every prefix within ``destination``. No protocol attributes
+        (``state/route`` has no BGP path attributes).
+        """
+        return openapi_parsers.route_to(  # type: ignore[return-value]
+            self._api_get("/v0/state/route"), destination, protocol, longer
+        )
+
+    def get_ntp_stats(self) -> List[models.NTPStats]:
+        """Return the state of the NTP servers (``show ntp statistics``)."""
+        return parsers.parse_ntp_statistics(self._send_command("show ntp statistics"))  # type: ignore[return-value]
+
+    def _bgp_neighbors(self) -> Tuple[Dict[str, str], List[Dict]]:
+        """BGP summary, neighbors and route counts of the GlobalRouter."""
+        summary_output, neighbor_output = self._send_commands(
+            ["show ip bgp summary", "show ip bgp neighbors"]
+        )
+        summary = parsers.parse_bgp_summary(summary_output)
+        neighbors = parsers.parse_bgp_neighbors(neighbor_output) if summary["local_as"] else []
+        established = [n for n in neighbors if n.get("state") == "Established"]
+        commands = [
+            f"show ip bgp neighbors {n['address']} {kind}"
+            for n in established
+            for kind in ("routes", "advertised-routes")
+        ]
+        outputs = iter(self._send_commands(commands) if commands else [])
+        for neighbor in neighbors:
+            neighbor["accepted"] = neighbor["advertised"] = -1
+        for neighbor in established:
+            neighbor["accepted"] = parsers.parse_bgp_route_count(next(outputs))
+            neighbor["advertised"] = parsers.parse_bgp_route_count(next(outputs))
+        return summary, neighbors
+
+    def get_bgp_neighbors(self) -> Dict[str, models.BGPStateNeighborsPerVRFDict]:
+        """Return the BGP neighbors of the GlobalRouter (``global``).
+
+        Fabric Engine has no neighbor description. ``received_prefixes`` is
+        not reported (-1); ``accepted_prefixes`` and ``sent_prefixes`` come
+        from ``show ip bgp neighbors <ip> routes|advertised-routes``.
+        """
+        summary, neighbors = self._bgp_neighbors()
+        if not summary["local_as"]:
+            return {}
+        peers = {}
+        for n in neighbors:
+            peers[n["address"]] = {
+                "local_as": int(summary["local_as"]),
+                "remote_as": n["remote_as"],
+                "remote_id": n.get("remote_id", ""),
+                "is_up": n.get("state") == "Established",
+                "is_enabled": n["settings"].get("admin-state") == "BGP ON",
+                "description": "",
+                "uptime": n.get("uptime", -1) if n.get("state") == "Established" else -1,
+                "address_family": {
+                    "ipv4": {
+                        "received_prefixes": -1,
+                        "accepted_prefixes": n["accepted"],
+                        "sent_prefixes": n["advertised"],
+                    }
+                },
+            }
+        return {"global": {"router_id": summary["router_id"], "peers": peers}}  # type: ignore[dict-item]
+
+    def get_bgp_neighbors_detail(
+        self, neighbor_address: str = ""
+    ) -> Dict[str, Dict[int, List[models.PeerDetailsDict]]]:
+        """Return details of the GlobalRouter's BGP neighbors (``global``).
+
+        Values ``show ip bgp neighbors`` does not show (ports, message
+        counters, flaps, ...) are -1 / ``""``.
+        """
+        summary, neighbors = self._bgp_neighbors()
+        if not summary["local_as"]:
+            return {}
+        result: Dict[int, List] = {}
+        for n in neighbors:
+            if neighbor_address and n["address"] != neighbor_address:
+                continue
+            settings = n["settings"]
+            up = n.get("state") == "Established"
+            result.setdefault(n["remote_as"], []).append(
+                {
+                    "up": up,
+                    "local_as": int(summary["local_as"]),
+                    "remote_as": n["remote_as"],
+                    "router_id": summary["router_id"],
+                    "local_address": "",
+                    "routing_table": "global",
+                    "local_address_configured": False,
+                    "local_port": -1,
+                    "remote_address": n["address"],
+                    "remote_port": -1,
+                    "multihop": settings.get("ebgp-multihop") == "enable",
+                    "multipath": False,
+                    "remove_private_as": settings.get("remove-private-as") == "enable",
+                    "import_policy": settings.get("Route Policy In", ""),
+                    "export_policy": settings.get("Route Policy Out", ""),
+                    "input_messages": -1,
+                    "output_messages": -1,
+                    "input_updates": -1,
+                    "output_updates": -1,
+                    "messages_queued_out": -1,
+                    "connection_state": n.get("state", ""),
+                    "previous_connection_state": "",
+                    "last_event": "",
+                    "suppress_4byte_as": False,
+                    "local_as_prepend": False,
+                    "holdtime": parsers._to_int(settings.get("hold-time", "")),
+                    "configured_holdtime": parsers._to_int(
+                        settings.get("hold-time-configured", "")
+                    ),
+                    "keepalive": parsers._to_int(settings.get("keepalive-time", "")),
+                    "configured_keepalive": parsers._to_int(
+                        settings.get("keepalive-time-configured", "")
+                    ),
+                    "active_prefix_count": -1,
+                    "received_prefix_count": -1,
+                    "accepted_prefix_count": n["accepted"],
+                    "suppressed_prefix_count": -1,
+                    "advertised_prefix_count": n["advertised"],
+                    "flap_count": -1,
+                }
+            )
+        return {"global": result}
+
+    def get_bgp_config(self, group: str = "", neighbor: str = "") -> models.BGPConfigGroupDict:
+        """Return the BGP configuration of the GlobalRouter.
+
+        Neighbors without a peer group are in the group ``_`` (like IOS); only
+        the remote AS is read from the configuration, the other attributes
+        have their NAPALM defaults.
+        """
+        config = parsers.parse_bgp_config(self._send_command("show running-config"))
+        if config["local_as"] < 0:
+            return {}  # type: ignore[typeddict-item]
+        neighbors = {
+            address: {
+                "description": "",
+                "import_policy": "",
+                "export_policy": "",
+                "local_address": "",
+                "authentication_key": "",
+                "nhs": False,
+                "route_reflector_client": False,
+                "local_as": config["local_as"],
+                "remote_as": data["remote_as"],
+                "prefix_limit": {},
+            }
+            for address, data in config["neighbors"].items()
+            if not neighbor or address == neighbor
+        }
+        groups = {
+            "_": {
+                "type": "",
+                "description": "",
+                "apply_groups": [],
+                "multihop_ttl": -1,
+                "multipath": False,
+                "local_address": "",
+                "local_as": config["local_as"],
+                "remote_as": -1,
+                "import_policy": "",
+                "export_policy": "",
+                "remove_private_as": False,
+                "prefix_limit": {},
+                "neighbors": neighbors,
+            }
+        }
+        if group:
+            return {group: groups[group]} if group in groups else {}  # type: ignore[return-value]
+        return groups  # type: ignore[return-value]
+
+    def ping(
+        self,
+        destination: str,
+        source: str = "",
+        ttl: int = 255,
+        timeout: int = 2,
+        size: int = 100,
+        count: int = 5,
+        vrf: str = "",
+        source_interface: str = "",
+    ) -> models.PingResultDict:
+        """Ping through ``operation/system/ping``.
+
+        ``ttl`` and ``source_interface`` are not supported by the switch's
+        operation. ``timeout`` is not passed on: with ``timeoutInterval``
+        every ping of Fabric Engine 9.4 times out, whatever its value, so the
+        switch's default applies (``timeout`` only extends the HTTP timeout).
+        """
+        if source_interface:
+            raise NotImplementedError("source_interface is not supported, use source")
+        body: Dict[str, Any] = {"count": count, "datasize": size}
+        if vrf:
+            body["vrf"] = vrf.lower()  # the switch stores VRF names in lower case
+        if source:
+            body["sourceIpAddress"] = {"address": source, "ipAddressType": self._ip_type(source)}
+        path = (
+            f"/v0/operation/system/ping/{self._ip_type(destination)}/host/{destination}/:transmit"
+        )
+        try:
+            reply = self._api().post(path, body, timeout=self.timeout + count * timeout)
+        except CommandErrorException as exc:
+            return {"error": str(exc)}
+        return openapi_parsers.ping(reply or {}, count)  # type: ignore[return-value]
+
+    def traceroute(
+        self,
+        destination: str,
+        source: str = "",
+        ttl: int = 255,
+        timeout: int = 2,
+        vrf: str = "",
+    ) -> models.TracerouteResultDict:
+        """Traceroute through ``operation/system/traceroute``."""
+        body: Dict[str, Any] = {"TTL": min(ttl, 255), "waitTime": timeout}
+        if vrf:
+            body["vrf"] = vrf.lower()
+        if source:
+            body["sourceIpAddress"] = {"address": source, "ipAddressType": self._ip_type(source)}
+        path = (
+            f"/v0/operation/system/traceroute/{self._ip_type(destination)}"
+            f"/host/{destination}/:transmit"
+        )
+        try:
+            reply = self._api().post(path, body, timeout=self.timeout + 3 * timeout * min(ttl, 30))
+        except CommandErrorException as exc:
+            return {"error": str(exc)}
+        return openapi_parsers.traceroute(reply or [])  # type: ignore[return-value]
+
+    @staticmethod
+    def _ip_type(address: str) -> str:
+        """``IPv4`` / ``IPv6`` (host type of the ping / traceroute operations);
+        host names are ``HostName``."""
+        try:
+            return "IPv6" if ipaddress.ip_address(address).version == 6 else "IPv4"
+        except ValueError:
+            return "HostName"
 
     def get_config(
         self,

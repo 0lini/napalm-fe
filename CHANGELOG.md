@@ -27,6 +27,9 @@ First release (0.1.0). Requires Python 3.10+, NAPALM 5 and Fabric Engine
   loopbacks (`Clip1`) and `mgmt-oob` besides the ports, like IOS lists
   port-channels and SVIs; the same names in every getter. MAC addresses in
   NAPALM's format.
+- `get_users`, `get_route_to`, `get_ntp_stats`, `get_bgp_neighbors`,
+  `get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `ping` and
+  `traceroute` (the API's operations).
 - Driver `fe_discovery` for NetBox discovery (orb-agent): adds
   `get_interfaces_lag` and `get_interfaces_vlans`.
 - Configuration merge like the IOS driver: `load_merge_candidate`,

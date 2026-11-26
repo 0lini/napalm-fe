@@ -1,0 +1,42 @@
+{
+    "success": {
+        "1": {
+            "probes": {
+                "1": {
+                    "host_name": "",
+                    "ip_address": "",
+                    "rtt": -1.0
+                },
+                "2": {
+                    "host_name": "",
+                    "ip_address": "",
+                    "rtt": -1.0
+                },
+                "3": {
+                    "host_name": "",
+                    "ip_address": "",
+                    "rtt": -1.0
+                }
+            }
+        },
+        "2": {
+            "probes": {
+                "1": {
+                    "host_name": "8.8.8.8",
+                    "ip_address": "8.8.8.8",
+                    "rtt": 134.604
+                },
+                "2": {
+                    "host_name": "8.8.8.8",
+                    "ip_address": "8.8.8.8",
+                    "rtt": 138.377
+                },
+                "3": {
+                    "host_name": "8.8.8.8",
+                    "ip_address": "8.8.8.8",
+                    "rtt": 132.593
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,111 @@
+
+====================================================================================================
+                        BGP Neighbor Info - GlobalRouter
+====================================================================================================
+
+
+BGP neighbor is 192.0.2.99 remote AS 65099, External Peer,
+BGP state [Active] UP Time 0 day(s), 00:00:00
+remote router ID 0.0.0.0
+
+	                            vrf instance - 0
+	                             admin-state - BGP ON
+	                  connect-retry-interval - 120
+	                           ebgp-multihop - disable
+	                               hold-time - 0
+	                          keepalive-time - 0
+	                    hold-time-configured - 180
+	               keepalive-time-configured - 60
+	                              max-prefix - 12000
+	                         ipv6-max-prefix - 8000
+	                            nexthop-self - disable
+	                     originate-def-route - disable
+	                  originate-v6-def-route - disable
+	                      MD5-authentication - disable
+	                          neighbor-debug - none
+	                       remove-private-as - disable
+	            route-advertisement-interval - 5
+	                  route-reflector-client - disable
+	                          send-community - disable
+	                 soft-reconfiguration-in - enable
+	                   updt-source-interface - 0.0.0.0
+	                                  weight - 100
+	                         Route Policy In - 
+	                        Route Policy Out - 
+	                     IPv6Route Policy In - 
+	                    IPv6Route Policy Out - 
+	                     address-family ipv6 - disable
+	                    address-family vpnv4 - disable
+	                           route-refresh - disable
+	                              bfd-enable - disable
+BGP neighbor is 192.0.2.10 remote AS 65010, External Peer, BGP-capable, 
+BGP state [Established] UP Time 0 day(s), 00:18:22
+remote router ID 192.0.2.10
+
+	                            vrf instance - 0
+	                             admin-state - BGP ON
+	                  connect-retry-interval - 120
+	                           ebgp-multihop - disable
+	                               hold-time - 180
+	                          keepalive-time - 60
+	                    hold-time-configured - 180
+	               keepalive-time-configured - 60
+	                              max-prefix - 12000
+	                         ipv6-max-prefix - 8000
+	                            nexthop-self - disable
+	                     originate-def-route - disable
+	                  originate-v6-def-route - disable
+	                      MD5-authentication - disable
+	                          neighbor-debug - none
+	                       remove-private-as - disable
+	            route-advertisement-interval - 5
+	                  route-reflector-client - disable
+	                          send-community - disable
+	                 soft-reconfiguration-in - enable
+	                   updt-source-interface - 0.0.0.0
+	                                  weight - 100
+	                         Route Policy In - 
+	                        Route Policy Out - 
+	                     IPv6Route Policy In - 
+	                    IPv6Route Policy Out - 
+	                     address-family ipv6 - disable
+	                    address-family vpnv4 - disable
+	                           route-refresh - disable
+	                              bfd-enable - disable
+	         negotiated-session-capabilities -   
+BGP neighbor is 192.0.2.2 remote AS 65002, External Peer, BGP-capable, 
+BGP state [Established] UP Time 0 day(s), 00:47:21
+remote router ID 55.153.1.0
+
+	                            vrf instance - 0
+	                             admin-state - BGP ON
+	                  connect-retry-interval - 120
+	                           ebgp-multihop - disable
+	                               hold-time - 180
+	                          keepalive-time - 60
+	                    hold-time-configured - 180
+	               keepalive-time-configured - 60
+	                              max-prefix - 12000
+	                         ipv6-max-prefix - 8000
+	                            nexthop-self - disable
+	                     originate-def-route - disable
+	                  originate-v6-def-route - disable
+	                      MD5-authentication - disable
+	                          neighbor-debug - none
+	                       remove-private-as - disable
+	            route-advertisement-interval - 5
+	                  route-reflector-client - disable
+	                          send-community - disable
+	                 soft-reconfiguration-in - enable
+	                   updt-source-interface - 0.0.0.0
+	                                  weight - 100
+	                         Route Policy In - 
+	                        Route Policy Out - 
+	                     IPv6Route Policy In - 
+	                    IPv6Route Policy Out - 
+	                     address-family ipv6 - disable
+	                    address-family vpnv4 - disable
+	                           route-refresh - disable
+	                              bfd-enable - disable
+	         negotiated-session-capabilities -   
+Total bgp neighbors: 3

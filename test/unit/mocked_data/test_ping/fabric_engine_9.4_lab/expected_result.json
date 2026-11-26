@@ -1,0 +1,20 @@
+{
+    "success": {
+        "packet_loss": 3,
+        "probes_sent": 5,
+        "results": [
+            {
+                "ip_address": "8.8.8.8",
+                "rtt": 49.726
+            },
+            {
+                "ip_address": "8.8.8.8",
+                "rtt": 118.124
+            }
+        ],
+        "rtt_avg": 83.925,
+        "rtt_max": 118.124,
+        "rtt_min": 49.726,
+        "rtt_stddev": 34.199
+    }
+}

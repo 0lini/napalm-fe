@@ -1,0 +1,18 @@
+
+              NTP Server : 192.0.2.10
+------------------------------------------
+                 Stratum : 16
+                 Version : Unknown
+               Broadcast : No
+            Auth Enabled : Disabled
+             Auth Status : Not-Auth
+             Sync Status : Discarded-not valid
+            Reachability : Unreachable
+              Root Delay : 0.000
+               Root Disp : 0.000
+                   Delay : 0.000
+              Dispersion : 15937.500
+                  Offset : +0.000
+               Precision : -23
+                  Jitter : 0.000
+              Last Event : Mobilize

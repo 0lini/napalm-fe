@@ -1,0 +1,26 @@
+{
+ "icmpPackets": [
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 3,
+   "roundtripTime": 49.726
+  },
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 4,
+   "roundtripTime": 118.124
+  }
+ ],
+ "isTimeout": false,
+ "packetLoss": "60%",
+ "packetsReceived": 2,
+ "packetsTransmitted": 5
+}

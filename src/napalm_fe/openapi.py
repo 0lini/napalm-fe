@@ -124,6 +124,13 @@ class OpenApiSession:
         """GET ``path`` (below ``/rest/openapi``) and return the decoded JSON."""
         return self._call("GET", path, (200,), params=params).json()
 
+    def post(self, path: str, body: Any, timeout: Optional[int] = None) -> Any:
+        """POST JSON to ``path`` (an operation) and return the decoded reply."""
+        response = self._call(
+            "POST", path, (200, 201, 204), json=body, timeout=timeout or self.timeout
+        )
+        return response.json() if response.content else None
+
     def cli(
         self,
         commands: List[str],

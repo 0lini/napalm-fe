@@ -1,0 +1,54 @@
+{
+    "_": {
+        "apply_groups": [],
+        "description": "",
+        "export_policy": "",
+        "import_policy": "",
+        "local_address": "",
+        "local_as": 65001,
+        "multihop_ttl": -1,
+        "multipath": false,
+        "neighbors": {
+            "192.0.2.10": {
+                "authentication_key": "",
+                "description": "",
+                "export_policy": "",
+                "import_policy": "",
+                "local_address": "",
+                "local_as": 65001,
+                "nhs": false,
+                "prefix_limit": {},
+                "remote_as": 65010,
+                "route_reflector_client": false
+            },
+            "192.0.2.2": {
+                "authentication_key": "",
+                "description": "",
+                "export_policy": "",
+                "import_policy": "",
+                "local_address": "",
+                "local_as": 65001,
+                "nhs": false,
+                "prefix_limit": {},
+                "remote_as": 65002,
+                "route_reflector_client": false
+            },
+            "192.0.2.99": {
+                "authentication_key": "",
+                "description": "",
+                "export_policy": "",
+                "import_policy": "",
+                "local_address": "",
+                "local_as": 65001,
+                "nhs": false,
+                "prefix_limit": {},
+                "remote_as": 65099,
+                "route_reflector_client": false
+            }
+        },
+        "prefix_limit": {},
+        "remote_as": -1,
+        "remove_private_as": false,
+        "type": ""
+    }
+}

@@ -726,3 +726,147 @@ def config_lines(config: str) -> List[str]:
         for line in config.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
+
+
+def _seconds(value: str) -> int:
+    """``0 day(s), 00:14:07`` -> 847."""
+    match = re.search(r"(\d+)\s*day\S*,?\s*(\d+):(\d+):(\d+)", value)
+    if not match:
+        return -1
+    days, hours, minutes, seconds = (int(x) for x in match.groups())
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+
+
+def parse_bgp_summary(output: str) -> Dict[str, str]:
+    """``show ip bgp summary``: ``local_as`` and ``router_id`` (``Identifier``),
+    ``""`` if BGP is not configured."""
+    local_as = re.search(r"^\s*local-as - (\d+)", output, re.M)
+    router_id = re.search(r"^\s*Identifier - (\S+)", output, re.M)
+    return {
+        "local_as": local_as.group(1) if local_as else "",
+        "router_id": router_id.group(1) if router_id else "",
+    }
+
+
+def parse_bgp_neighbors(output: str) -> List[Dict]:
+    """Parse ``show ip bgp neighbors`` (Fabric Engine 9.4).
+
+    Each neighbor starts with ``BGP neighbor is <ip> remote AS <as>,
+    External|Internal Peer, ...``, then ``BGP state [<state>] UP Time <d>
+    day(s), hh:mm:ss``, ``remote router ID <id>`` and ``key - value`` lines
+    (``admin-state - BGP ON``, ``hold-time``, ``ebgp-multihop``, ...).
+    """
+    neighbors: List[Dict] = []
+    current: Optional[Dict] = None
+    for line in output.splitlines():
+        start = re.match(r"^BGP neighbor is (\S+) remote AS (\d+), (\w+) Peer", line)
+        if start:
+            current = {
+                "address": start.group(1),
+                "remote_as": int(start.group(2)),
+                "type": start.group(3).lower(),
+                "settings": {},
+            }
+            neighbors.append(current)
+            continue
+        if current is None:
+            continue
+        state = re.match(r"^BGP state \[(\w+)\](?:\s+UP Time (.*))?$", line.strip())
+        if state:
+            current["state"] = state.group(1)
+            current["uptime"] = _seconds(state.group(2) or "")
+            continue
+        remote = re.match(r"^remote router ID (\S+)", line.strip())
+        if remote:
+            current["remote_id"] = remote.group(1)
+            continue
+        setting = re.match(r"^\s*([\w -]+?) - (.*)$", line)
+        if setting:
+            current["settings"][setting.group(1).strip()] = setting.group(2).strip()
+    return neighbors
+
+
+def parse_bgp_route_count(output: str) -> int:
+    """The route count of ``show ip bgp neighbors <ip> routes`` (``The total
+    number of accepted routes ...``) or ``... advertised-routes``; -1 without."""
+    match = re.search(r"The total number of (?:accepted|routes advertised)\D*?(\d+)", output)
+    return int(match.group(1)) if match else -1
+
+
+def _float(value: str) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return -1.0
+
+
+def parse_ntp_statistics(output: str) -> List[Dict]:
+    """Parse ``show ntp statistics`` into NAPALM NTP stats.
+
+    One block per server (``NTP Server : <address>`` + ``Key : Value``
+    lines). ``Sync Status`` is ntpq's peer condition (``Rejected``,
+    ``Candidate``, ``Discarded-not valid``, ...); only the selected server
+    (ntpq ``sys.peer``) is synchronized. ``Reachability`` is only
+    ``Reachable`` / ``Unreachable``: ``0`` for unreachable, otherwise -1 (the
+    reach register is not shown). No reference ID, poll or last-packet time.
+    Values ``Unknown`` (e.g. a host name not resolved yet) are -1.
+    """
+    blocks: List[Dict[str, str]] = []
+    for line in output.splitlines():
+        match = re.match(r"^\s*([\w ]+?)\s*:\s*(.*?)\s*$", line)
+        if not match:
+            continue
+        key, value = match.groups()
+        if key == "NTP Server":
+            blocks.append({"NTP Server": value})
+        elif blocks:
+            blocks[-1][key] = value
+    stats = []
+    for block in blocks:
+        stratum = block.get("Stratum", "")
+        stats.append(
+            {
+                "remote": block["NTP Server"],
+                "referenceid": "",
+                "synchronized": "peer" in block.get("Sync Status", "").lower(),
+                "stratum": int(stratum) if stratum.isdigit() else -1,
+                "type": "",
+                "when": "",
+                "hostpoll": -1,
+                "reachability": 0 if block.get("Reachability") == "Unreachable" else -1,
+                "delay": _float(block.get("Delay", "")),
+                "offset": _float(block.get("Offset", "")),
+                "jitter": _float(block.get("Jitter", "")),
+            }
+        )
+    return stats
+
+
+def parse_bgp_config(running_config: str) -> Dict:
+    """BGP of the GlobalRouter from the running configuration.
+
+    The section ``# BGP CONFIGURATION - GlobalRouter`` holds ``router bgp
+    <as> enable`` and, in ``router bgp``, ``neighbor <ip> remote-as <as>``
+    (Fabric Engine 9.4). Returns ``{"local_as": int | -1, "neighbors": {ip:
+    {"remote_as": int}}}``.
+    """
+    section: List[str] = []
+    inside = False
+    for line in running_config.splitlines():
+        if line.startswith("# BGP CONFIGURATION - "):
+            inside = line.strip().endswith("GlobalRouter")
+            continue
+        if inside and line.startswith("# ") and "CONFIGURATION" in line:
+            break
+        if inside:
+            section.append(line.strip())
+    local_as = -1
+    neighbors: Dict[str, Dict] = {}
+    for line in section:
+        enable = re.match(r"^router bgp (\d+) enable$", line)
+        if enable:
+            local_as = int(enable.group(1))
+        remote = re.match(r'^neighbor "?([^"\s]+)"? remote-as (\d+)$', line)
+        if remote:
+            neighbors[remote.group(1)] = {"remote_as": int(remote.group(2))}
+    return {"local_as": local_as, "neighbors": neighbors}

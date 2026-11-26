@@ -314,13 +314,30 @@ and a reboot; then `admin` / `admin` with a forced complex password, roles
 admin / privilege / operator / security / auditor, users with `password
 create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 
-Not implemented yet (NotImplementedError, skipped in tests): BGP, users,
-optics, route table, NTP stats/peers, ping/traceroute, IPv6 neighbours.
-Implement them with real captures only. In the local lab (below) the VMs
-have no transceiver ports (`state/transceiver/1:1`: 422 "not a transceiver
-port"), IPv6 between the two VMs gets no answer (ping / ND; only the
-switch's own `LOCAL` entries in `show ipv6 neighbor`), and LACP finds no
-partner (the MLT is static); NTP servers are unreachable (`restrict=on`).
+Not implemented (NotImplementedError, skipped in tests): optics, IPv6
+neighbours, NTP peers (Fabric Engine has only servers), probes, firewall
+policies. Implement them with real captures only. What the Fabric Engine
+9.4 VM cannot do (local lab, 2026-11-26), so it cannot provide test data:
+no transceiver ports (`state/transceiver/1:1`: 422 "not a transceiver
+port"); no IPv6 dataplane (no ping / ND answer, neither between the VMs nor
+with a Linux host; only the switch's own `LOCAL` entries in `show ipv6
+neighbor`); no LACP (no partner, neither between the VMs nor with Linux
+bonding); the NTP client sends nothing (no packet on the data port or on
+mgmt-oob, also after `no ntp` / `ntp` and without the cloud agent's server:
+`show ntp statistics` stays `Unreachable`).
+
+Findings (9.4 VM): the API's `operation/system/ping` times out with any
+`timeoutInterval` (1, 10, 30: `{"isTimeout": true}` only), so the driver
+does not send it; VRF names in the operations are case-sensitive (stored
+lower case: `vrf: "TEST"` -> 422 "VRF does not exist"). Ping / traceroute
+through the lab are flaky (~100 ms RTT, random timeouts): repeat a capture
+until it has answers. No BGP endpoints in the API (CLI only); BGP neighbors
+have no `description` (`% Invalid input`); after `redistribute direct
+enable` routes are only injected after `ip bgp apply redistribute direct`.
+Accounts: `POST configuration/accounts` ignores `enabled: false` (PATCH
+`{"enabled": false}` alone works; with a secret: 422 "Cannot update user
+password and user state at the same time"), some passwords give 422
+without a message; accounts created later show the secret as `********`.
 
 ## Interface names and NetBox discovery (2026-11-26)
 
@@ -366,7 +383,25 @@ Cloud UDP tunnel; `mgmt_gw.sh N` bridges it to a qemu user network (`qemu
 -machine none` with two hubports, `restrict=on`): DHCP 10.0.2.15, OpenAPI on
 127.0.0.1:944N, SSH on 220N (not used). Links: 1/1-1/2 static MLT 1, 1/3
 brouter in VRF `TEST`, 1/4 auto-sense fabric (AUTO-MLT-512), 1/5 access, 1/6
-trunk (configs in `labcfg/feN.cfg`).
+trunk (configs in `labcfg/feN.cfg`). BGP: fe1 AS 65001 with fe2 (65002),
+srv1 (65010) and 192.0.2.99 (never up); static routes on fe1; NTP server
+192.0.2.10; accounts `netops` (rw) and `monitor` (ro, disabled) created
+through the API by `lab_init.py`.
+
+`srv1`: Alpine cloud image (`nocloud_alpine-3.22.4`, overlay disk resized to
+2 GiB - the image's 200 MiB fill up during `apk add` and give I/O errors),
+cloud-init seed `images/QEMU/srv1-seed.iso` from `srv1-seed/` (setup in
+`/etc/local.d/lab.start`, runs on every boot; bump `instance-id` in
+`meta-data` after changing it). eth0 -> fe1 1/9 (VLAN 10, 192.0.2.10,
+chrony, lldpd, FRR AS 65010 announcing 1.0.4.0/24, 1.0.4.128/25 and
+8.8.8.8/32 for NAPALM's route / ping tests), eth1+eth2 -> fe2 1/9-1/10 (LACP
+bond, MLT 2), eth3 -> Cloud UDP -> `wan_gw.sh` (internet for apk, resolver
+1.1.1.1: slirp's DNS proxy is flaky). Console: `srvcmd.py '<cmd>'` (busybox
+ash waits for an answer to ESC[6n, so TERM=dumb); if the console shows
+nothing, POST `/nodes/<id>/console/reset`. GNS3 3.0 forbids `-nic` in node
+options and keeps a port "used" after a failed link deletion (then the
+compute API with basic auth gns3/gns3lab: DELETE
+`/v3/compute/projects/<p>/qemu/nodes/<n>/adapters/<a>/ports/0/nio`).
 
 - `./lab_up.sh` starts server, gateways and nodes and runs `lab_init.py`
   (console: rwa/rwa + forced password change, `openapi local-mgmt enable`;

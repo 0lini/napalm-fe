@@ -1,0 +1,15 @@
+[
+    {
+        "delay": 0.0,
+        "hostpoll": -1,
+        "jitter": 0.0,
+        "offset": 0.0,
+        "reachability": 0,
+        "referenceid": "",
+        "remote": "192.0.2.10",
+        "stratum": 16,
+        "synchronized": false,
+        "type": "",
+        "when": ""
+    }
+]

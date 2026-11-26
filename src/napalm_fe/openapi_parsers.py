@@ -5,6 +5,7 @@ same structures as the CLI path. Field names and formats are from real
 responses of Fabric Engine 9.4 (OpenAPI server 0.1.13.12, schema 0.2.0).
 """
 
+import ipaddress
 from typing import Any, Dict, List, Optional
 
 from napalm.base.helpers import mac as napalm_mac
@@ -265,3 +266,168 @@ def snmp_information(snmp: Dict, system: Dict) -> Dict[str, Any]:
             if access.get("community")
         },
     }
+
+
+# configuration/accounts levels -> NAPALM privilege level (0 - 15, like the
+# Junos driver's mapping of its login classes)
+USER_LEVELS = {
+    "ADMIN": 15,  # rwa
+    "ADMIN_LIMITED": 14,  # rw
+    "L3_LIMITED": 4,
+    "L2_LIMITED": 3,
+    "L1_LIMITED": 2,
+    "READ_ONLY": 1,  # ro
+}
+
+
+def users(accounts: List[Dict]) -> Dict[str, Dict]:
+    """``configuration/accounts`` -> NAPALM users.
+
+    ``password`` is the encrypted secret as the switch returns it. A disabled
+    account has level 0 (no access); the switch has no SSH keys per user in
+    the API.
+    """
+    result: Dict[str, Dict] = {}
+    for account in accounts:
+        name = account.get("username")
+        if not name:
+            continue
+        level = USER_LEVELS.get(account.get("level", ""), 0)
+        result[name] = {
+            "level": level if account.get("enabled", True) else 0,
+            "password": account.get("secret", {}).get("value", ""),
+            "sshkeys": [],
+        }
+    return result
+
+
+# state/route origins -> NAPALM protocol names
+ROUTE_PROTOCOLS = {"DIRECT": "connected", "STATIC": "static", "LOCAL": "local"}
+
+
+def route_interface(route: Dict) -> str:
+    """Outgoing interface of a ``state/route`` entry, named as in ``get_interfaces``."""
+    kind, name = route.get("localInterfaceType", ""), str(route.get("localInterfaceName", ""))
+    if kind == "VLAN" and name:
+        return f"Vlan{name}"
+    if kind == "PORT":
+        return port_name(name)
+    if kind == "OOB":
+        return "mgmt-oob"
+    if kind == "LAG" and name:
+        return lag_name(name)
+    return ""
+
+
+def route_to(
+    routes: List[Dict], destination: str, protocol: str = "", longer: bool = False
+) -> Dict[str, List[Dict]]:
+    """``state/route`` (all VRFs) -> NAPALM ``get_route_to``.
+
+    Without ``longer`` the most specific prefixes containing ``destination``
+    (an address or a prefix); with ``longer`` every prefix within it.
+    ``protocol`` filters by origin (``bgp``, ``static``, ``connected``, ...).
+    """
+    target = ipaddress.ip_network(destination, strict=False) if destination else None
+    candidates = []
+    for route in routes:
+        prefix = route.get("prefix", {})
+        try:
+            network = ipaddress.ip_network(
+                f"{prefix['address']}/{prefix['maskLength']}", strict=False
+            )
+        except (KeyError, ValueError):
+            continue
+        origin = route.get("origin", "")
+        name = ROUTE_PROTOCOLS.get(origin, origin.lower())
+        if protocol and name != protocol.lower():
+            continue
+        if target is not None:
+            if network.version != target.version:
+                continue
+            if longer:
+                if not network.subnet_of(target):  # type: ignore[arg-type]
+                    continue
+            elif not target.subnet_of(network):  # type: ignore[arg-type]
+                continue
+        candidates.append((network, name, route))
+    if target is not None and not longer and candidates:
+        best = max(n.prefixlen for n, _, _ in candidates)
+        candidates = [c for c in candidates if c[0].prefixlen == best]
+    result: Dict[str, List[Dict]] = {}
+    for network, name, route in candidates:
+        active = route.get("status") == "ACTIVE"
+        result.setdefault(str(network), []).append(
+            {
+                "protocol": name,
+                "current_active": active,
+                "last_active": False,
+                "age": int(route.get("age", -1)),
+                "next_hop": route.get("nextHop", {}).get("address", ""),
+                "outgoing_interface": route_interface(route),
+                "selected_next_hop": active,
+                "preference": int(route.get("preference", -1)),
+                "inactive_reason": "",
+                "routing_table": route.get("vrName", ""),
+                "protocol_attributes": {},
+            }
+        )
+    return result
+
+
+def ping(reply: Dict, count: int) -> Dict:
+    """Reply of ``operation/system/ping/...:transmit`` -> NAPALM ``ping``.
+
+    Without an answer the switch only says ``{"isTimeout": true}``: every
+    probe is lost.
+    """
+    packets = reply.get("icmpPackets", [])
+    rtts = [float(p["roundtripTime"]) for p in packets if "roundtripTime" in p]
+    sent = int(reply.get("packetsTransmitted", count))
+    received = int(reply.get("packetsReceived", len(rtts)))
+    avg = sum(rtts) / len(rtts) if rtts else 0.0
+    stddev = (sum((r - avg) ** 2 for r in rtts) / len(rtts)) ** 0.5 if rtts else 0.0
+    return {
+        "success": {
+            "probes_sent": sent,
+            "packet_loss": sent - received,
+            "rtt_min": min(rtts) if rtts else 0.0,
+            "rtt_max": max(rtts) if rtts else 0.0,
+            "rtt_avg": avg,
+            "rtt_stddev": stddev,
+            "results": [
+                {
+                    "ip_address": p.get("host", {}).get("address", ""),
+                    "rtt": float(p["roundtripTime"]),
+                }
+                for p in packets
+                if "roundtripTime" in p
+            ],
+        }
+    }
+
+
+def traceroute(hops: List[Dict]) -> Dict:
+    """Reply of ``operation/system/traceroute/...:transmit`` -> NAPALM ``traceroute``.
+
+    A probe without an answer (``RTT`` not a number, e.g. ``*``) has rtt -1
+    and no address.
+    """
+    result: Dict[int, Dict] = {}
+    for hop in hops:
+        probes: Dict[int, Dict] = {}
+        for server in hop.get("servers", []):
+            address = server.get("serverIpAddr", {}).get("address", "")
+            for probe in server.get("probePackets", []):
+                try:
+                    rtt = float(probe.get("RTT", ""))
+                except ValueError:
+                    probes[len(probes) + 1] = {"rtt": -1.0, "ip_address": "", "host_name": ""}
+                    continue
+                probes[len(probes) + 1] = {
+                    "rtt": rtt,
+                    "ip_address": address,
+                    "host_name": server.get("serverName", address),
+                }
+        result[int(hop.get("hopNumber", len(result) + 1))] = {"probes": probes}
+    return {"success": result}

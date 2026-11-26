@@ -1,0 +1,43 @@
+[
+ {
+  "hopNumber": 1,
+  "servers": [
+   {
+    "probePackets": [
+     {
+      "RTT": "*"
+     },
+     {
+      "RTT": "*"
+     },
+     {
+      "RTT": "*"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "hopNumber": 2,
+  "servers": [
+   {
+    "probePackets": [
+     {
+      "RTT": "134.604"
+     },
+     {
+      "RTT": "138.377"
+     },
+     {
+      "RTT": "132.593"
+     }
+    ],
+    "serverIpAddr": {
+     "address": "8.8.8.8",
+     "hostType": "IPv4"
+    },
+    "serverName": "8.8.8.8"
+   }
+  ]
+ }
+]

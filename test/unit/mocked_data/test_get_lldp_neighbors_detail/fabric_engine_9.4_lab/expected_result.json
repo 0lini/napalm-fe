@@ -70,5 +70,20 @@
             ],
             "remote_system_name": "fe2"
         }
+    ],
+    "1/9": [
+        {
+            "parent_interface": "",
+            "remote_chassis_id": "0c:2a:fd:b3:00:00",
+            "remote_port": "0c:2a:fd:b3:00:00",
+            "remote_port_description": "eth0",
+            "remote_system_capab": [
+                "bridge",
+                "router"
+            ],
+            "remote_system_description": "Alpine Linux v3.22 Linux 6.12.81-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-04-11 16:10:28 x86_64",
+            "remote_system_enable_capab": [],
+            "remote_system_name": "srv1"
+        }
     ]
 }

@@ -29,6 +29,7 @@ class FakeResponse:
     def __init__(self, status, body=None):
         self.status_code = status
         self.body = body
+        self.content = b"" if body is None else b"{}"
 
     def json(self):
         if self.body is None:
@@ -337,3 +338,18 @@ def test_insecure_warning_disabled_without_verify(monkeypatch):
     session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
     session.open()
     assert len(disabled) == 1
+
+
+def test_post_operation(monkeypatch):
+    reply = {"isTimeout": True}  # real reply (9.4) of a ping without answer
+    session, http = _session(
+        monkeypatch,
+        [FakeResponse(200, {"token": "t1"}), FakeResponse(200, reply), FakeResponse(204)],
+    )
+    session.open()
+    path = "/v0/operation/system/ping/IPv4/host/192.0.2.99/:transmit"
+    assert session.post(path, {"count": 2}, timeout=30) == reply
+    method, url, _, kwargs = http.requests[1]
+    assert (method, url.rsplit("/rest/openapi", 1)[1]) == ("POST", path)
+    assert kwargs["json"] == {"count": 2} and kwargs["timeout"] == 30
+    assert session.post(path, {}) is None  # 204 without a body
