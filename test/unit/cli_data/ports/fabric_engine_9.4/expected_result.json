@@ -1,0 +1,38 @@
+{
+    "1/1": {
+        "description": "Default settings for auto-sense port",
+        "is_enabled": true,
+        "is_up": true,
+        "last_flapped": 82690.0,
+        "mac_address": "AC:4D:D9:43:D8:00",
+        "mtu": 9600,
+        "speed": 100.0
+    },
+    "1/2": {
+        "description": "Default settings for auto-sense port",
+        "is_enabled": true,
+        "is_up": false,
+        "last_flapped": 672656.0,
+        "mac_address": "AC:4D:D9:43:D8:01",
+        "mtu": 9600,
+        "speed": 0.0
+    },
+    "1/52": {
+        "description": "Default settings for auto-sense port",
+        "is_enabled": true,
+        "is_up": false,
+        "last_flapped": 672656.0,
+        "mac_address": "AC:4D:D9:43:D8:33",
+        "mtu": 9600,
+        "speed": 0.0
+    },
+    "1/56": {
+        "description": "Default settings for auto-sense port",
+        "is_enabled": true,
+        "is_up": true,
+        "last_flapped": 672655.0,
+        "mac_address": "AC:4D:D9:43:D8:37",
+        "mtu": 9600,
+        "speed": 10000.0
+    }
+}

@@ -10,6 +10,7 @@ same text as the CLI.
 
 import logging
 import re
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
 
 from napalm.base import NetworkDriver, models
@@ -196,6 +197,11 @@ class FEDriver(NetworkDriver):
         return output.strip() + "\n" if output.strip() else ""
 
     @staticmethod
+    def _mac(value: str) -> str:
+        """MAC address in NAPALM's format (``AC:4D:D9:43:D8:00``), ``""`` if empty."""
+        return openapi_parsers.mac(value)
+
+    @staticmethod
     def _has_cli_error(output: str) -> bool:
         return bool(CLI_ERROR_RE.search(output))
 
@@ -223,12 +229,15 @@ class FEDriver(NetworkDriver):
     # ------------------------------------------------------------------
 
     def get_facts(self) -> models.FactsDict:
-        """Return a set of facts about the device."""
-        return openapi_parsers.facts(  # type: ignore[return-value]
-            self._api_get("/v0/state/system"),
-            self._api_get("/v0/configuration/dns"),
-            self._api_get("/v1/state/ports"),
+        """Return a set of facts about the device.
+
+        ``interface_list`` holds the interfaces of ``get_interfaces``.
+        """
+        facts = openapi_parsers.facts(
+            self._api_get("/v0/state/system"), self._api_get("/v0/configuration/dns")
         )
+        facts["interface_list"] = list(self.get_interfaces())
+        return facts  # type: ignore[return-value]
 
     def get_environment(self) -> models.EnvironmentDict:
         """Return fans, temperatures, power supplies, CPU and memory.
@@ -248,13 +257,76 @@ class FEDriver(NetworkDriver):
         }
 
     def get_interfaces(self) -> Dict[str, models.InterfaceDict]:
-        """Return the physical interfaces of the device."""
-        output, clock = self._send_commands(["show interfaces gigabitEthernet", "show clock"])
+        """Return all interfaces: ports, MLTs and IP interfaces (like IOS).
+
+        * ports (``1/1``) from ``show interfaces gigabitEthernet``
+        * MLTs (``MLT-1``): description = MLT name, up if a member is up,
+          speed = sum of the members that are up, MTU of the members.
+          Fabric Engine has no administrative state for an MLT.
+        * IP interfaces of ``show ip interface`` (``Vlan10``, ``Clip1``
+          loopbacks, ``mgmt-oob``): state from that table, the MAC address of
+          a VLAN interface from ``show vlan advance``, ``mgmt-oob`` from
+          ``show interfaces mgmt``. A brouter port's IP is on the port itself.
+        """
+        commands = [
+            "show interfaces gigabitEthernet",
+            "show clock",
+            "show mlt",
+            "show ip interface vrfids 0-512",
+            "show vlan advance",
+            "show interfaces mgmt",
+        ]
+        output, clock, mlt_output, ip_output, vlan_output, mgmt_output = self._send_commands(
+            commands
+        )
+        result = self._port_interfaces(output, parsers.parse_clock(clock))
+        for mlt_id, mlt in parsers.parse_mlt(mlt_output).items():
+            members = [result[p] for p in mlt["members"] if p in result]
+            result[f"MLT-{mlt_id}"] = {
+                "is_up": any(m["is_up"] for m in members),
+                "is_enabled": True,
+                "description": mlt["name"],
+                "last_flapped": -1.0,
+                "speed": sum(m["speed"] for m in members if m["is_up"]),
+                "mtu": min((m["mtu"] for m in members), default=-1),
+                "mac_address": "",
+            }
+
+        vlan_macs = parsers.parse_vlan_advance(vlan_output)
+        mgmt = parsers.parse_interfaces(mgmt_output).get("mgmt", {})
+        for row in parsers.parse_ip_interface_rows(ip_output):
+            intf = row["interface"]
+            if intf in result:  # a brouter port, or a second address
+                continue
+            vlan = re.fullmatch(r"Vlan(\d+)", intf)
+            mac = vlan_macs.get(int(vlan.group(1)), "") if vlan else ""
+            mtu = -1
+            if intf == "mgmt-oob" and mgmt:
+                mac, mtu = mgmt["mac_address"], mgmt["mtu"]
+            result[intf] = {
+                "is_up": row["oper"].lower() == "up",
+                "is_enabled": row["admin"].lower() == "enable",
+                "description": "",
+                "last_flapped": -1.0,
+                "speed": 0.0,
+                "mtu": mtu,
+                "mac_address": self._mac(mac),
+            }
+        return result
+
+    @classmethod
+    def _port_interfaces(
+        cls, output: str, clock: Optional[datetime] = None
+    ) -> Dict[str, models.InterfaceDict]:
+        """The ports of ``show interfaces gigabitEthernet``.
+
+        ``last_flapped`` is computed from the switch's time: the ``Command
+        Execution Time`` banner when the output has one (CLI sessions; the
+        CLI operation prints none), otherwise ``clock`` (``show clock``).
+        """
         interfaces = parsers.parse_interfaces(output)
         names = parsers.parse_interfaces_name(output)
-        # the CLI operation prints no "Command Execution Time" banner; test
-        # data captured over SSH has one
-        now = parsers.command_execution_time(output) or parsers.parse_clock(clock)
+        now = parsers.command_execution_time(output) or clock
         state_changes = parsers.parse_port_state(output)
 
         result: Dict[str, models.InterfaceDict] = {}
@@ -270,7 +342,7 @@ class FEDriver(NetworkDriver):
                 "last_flapped": last_flapped,
                 "speed": name.get("speed", 0.0) if data["is_up"] else 0.0,
                 "mtu": data["mtu"],
-                "mac_address": data["mac_address"],
+                "mac_address": cls._mac(data["mac_address"]),
             }
         return result
 
@@ -328,7 +400,12 @@ class FEDriver(NetworkDriver):
             configured = self._api_get("/v0/configuration/vrf")
             if vrf.lower() not in {v.get("name", "").lower() for v in configured}:
                 raise CommandErrorException(f"VRF {vrf!r} does not exist")
-        return openapi_parsers.arp_table(arp, vrf)  # type: ignore[return-value]
+        return openapi_parsers.arp_table(  # type: ignore[return-value]
+            arp,
+            vrf,
+            lags=self._api_get("/v0/configuration/lag"),
+            vlan_config=self._api_get("/v0/configuration/vlan"),
+        )
 
     def get_mac_address_table(self) -> List[models.MACAdressTable]:
         """Return the MAC address table."""
@@ -354,6 +431,32 @@ class FEDriver(NetworkDriver):
         return openapi_parsers.snmp_information(  # type: ignore[return-value]
             self._api_get("/v0/configuration/snmp"), self._api_get("/v0/state/system")
         )
+
+    def get_network_instances(self, name: str = "") -> Dict[str, models.NetworkInstanceDict]:
+        """Return the VRFs and their IP interfaces.
+
+        ``GlobalRouter`` (VRF 0) is the ``DEFAULT_INSTANCE``, every other VRF
+        (also ``MgmtRouter``, 512) an ``L3VRF``. The interfaces are those of
+        ``get_interfaces_ip`` (same names). No route distinguisher: the CLI
+        lists none for a VRF (it belongs to the IP VPN of an L3 VSN).
+        """
+        vrf_output, ip_output = self._send_commands(
+            ["show ip vrf", "show ip interface vrfids 0-512"]
+        )
+        members: Dict[str, Dict[str, Dict]] = {}
+        for row in parsers.parse_ip_interface_rows(ip_output):
+            members.setdefault(row["vrf"].lower(), {})[row["interface"]] = {}
+        result: Dict[str, models.NetworkInstanceDict] = {}
+        for vrf, vrf_id in parsers.parse_ip_vrf(vrf_output).items():
+            result[vrf] = {
+                "name": vrf,
+                "type": "DEFAULT_INSTANCE" if vrf_id == 0 else "L3VRF",
+                "state": {"route_distinguisher": ""},
+                "interfaces": {"interface": members.get(vrf.lower(), {})},
+            }
+        if name:
+            return {name: result[name]} if name in result else {}
+        return result
 
     def get_config(
         self,

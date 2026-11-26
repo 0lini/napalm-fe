@@ -189,18 +189,19 @@ def test_cli_output_count_checked(monkeypatch):
 def test_cli_getter_without_banner():
     """The CLI operation prints no "Command Execution Time" banner:
     last_flapped then comes from "show clock"."""
-    driver = _api_driver("test_get_interfaces", "fabric_engine_9.3")
+    import os
+    from datetime import datetime
+
+    path = os.path.join(os.path.dirname(__file__), "cli_data", "ports", "fabric_engine_9.3")
+    with open(os.path.join(path, "show_interfaces_gigabitEthernet.txt")) as handle:
+        output = handle.read()
     banner = re.compile(r"^\*+\n\s*Command Execution Time:.*\n\*+\n", re.M)
-    files = {
-        "show interfaces gigabitEthernet": banner.sub(
-            "",
-            driver.api.read_txt_file(driver.api.find_file("show_interfaces_gigabitEthernet.txt")),
-        ),
-        "show clock": "\nWed Nov 18 19:21:18 2026 UTC\n\n",
-    }
-    driver.api.cli = lambda commands: [files[c] for c in commands]
-    interfaces = driver.get_interfaces()
-    assert interfaces["1/1"]["last_flapped"] == 782.0  # as with the banner
+    without = banner.sub("", output)
+    assert without != output
+    clock = datetime(2026, 11, 18, 19, 21, 18)  # the banner's time
+    ports = FEDriver._port_interfaces(without, clock)
+    assert ports["1/1"]["last_flapped"] == 782.0  # as with the banner
+    assert FEDriver._port_interfaces(without)["1/1"]["last_flapped"] == -1.0
 
 
 def test_not_open():
@@ -262,11 +263,11 @@ def test_lldp_detail_for_one_port():
 
 
 def test_arp_vrf_case_and_unknown_vrf():
-    driver = _api_driver("test_get_arp_table_with_vrf")
+    driver = _api_driver("test_get_arp_table_with_vrf", "fabric_engine_9.4_lab")
     # the switch stores VRF names in lower case ("test"); the lookup ignores the case
     assert driver.get_arp_table(vrf="test") == driver.get_arp_table(vrf="TEST")
     driver.api.get = lambda path, params=None: (
-        [] if path.endswith("/ip-arp") else [{"name": "GlobalRouter"}, {"name": "test"}]
+        [{"name": "GlobalRouter"}, {"name": "test"}] if path.endswith("/vrf") else []
     )
     assert driver.get_arp_table(vrf="TEST") == []  # VRF exists, no entries
     with pytest.raises(CommandErrorException, match="does not exist"):

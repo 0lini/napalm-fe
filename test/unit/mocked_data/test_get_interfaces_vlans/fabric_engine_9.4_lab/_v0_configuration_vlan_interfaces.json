@@ -1,0 +1,360 @@
+[
+ {
+  "interfaceType": "LAG",
+  "interfaceName": "1",
+  "interfaceSettings": {
+   "portType": "TRUNK",
+   "portVlan": 10,
+   "allowedVlans": [
+    10,
+    20
+   ],
+   "dynamicVlans": [],
+   "pvlan": "NONE",
+   "untaggedEgress": false
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:3",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "LAG",
+  "interfaceName": "512",
+  "interfaceSettings": {
+   "portType": "TRUNK",
+   "portVlan": 0,
+   "allowedVlans": [
+    4051,
+    4052
+   ],
+   "dynamicVlans": [
+    4051,
+    4052
+   ],
+   "pvlan": "NONE",
+   "untaggedEgress": false
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:5",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 10,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:6",
+  "interfaceSettings": {
+   "portType": "TRUNK",
+   "portVlan": 30,
+   "allowedVlans": [
+    10,
+    20
+   ],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": true,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:7",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:8",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:9",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:10",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:11",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:12",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:13",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:14",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:15",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:16",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:17",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:18",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:19",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:20",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:21",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:22",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:23",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:24",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:25",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ },
+ {
+  "interfaceType": "PORT",
+  "interfaceName": "1:26",
+  "interfaceSettings": {
+   "portType": "ACCESS",
+   "portVlan": 0,
+   "allowedVlans": [],
+   "dynamicVlans": [],
+   "spbMcastEnabled": false,
+   "isBrouter": false,
+   "untaggedEgress": false,
+   "pvlan": "NONE"
+  }
+ }
+]

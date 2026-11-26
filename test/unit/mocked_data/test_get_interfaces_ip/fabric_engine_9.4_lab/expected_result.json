@@ -1,0 +1,45 @@
+{
+    "1/3": {
+        "ipv4": {
+            "10.3.0.1": {
+                "prefix_length": 30
+            }
+        }
+    },
+    "Clip1": {
+        "ipv4": {
+            "203.0.113.1": {
+                "prefix_length": 32
+            }
+        }
+    },
+    "Vlan10": {
+        "ipv4": {
+            "192.0.2.1": {
+                "prefix_length": 24
+            }
+        },
+        "ipv6": {
+            "2001:db8:10::1": {
+                "prefix_length": 64
+            },
+            "fe80::e88:f9ff:fe90:102": {
+                "prefix_length": 64
+            }
+        }
+    },
+    "Vlan20": {
+        "ipv4": {
+            "198.51.100.1": {
+                "prefix_length": 24
+            }
+        }
+    },
+    "mgmt-oob": {
+        "ipv4": {
+            "10.0.2.15": {
+                "prefix_length": 24
+            }
+        }
+    }
+}

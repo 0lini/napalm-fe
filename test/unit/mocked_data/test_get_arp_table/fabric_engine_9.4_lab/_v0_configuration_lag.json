@@ -1,0 +1,29 @@
+[
+ {
+  "lagId": "1",
+  "name": "to-fe2",
+  "lacpKey": "0",
+  "mode": "STATIC",
+  "dynamic": false,
+  "origin": "CONFIG",
+  "loadBalanceAlgo": "CUSTOM",
+  "flexUni": false,
+  "memberPorts": [
+   "1:1",
+   "1:2"
+  ]
+ },
+ {
+  "lagId": "512",
+  "name": "AUTO-MLT-512",
+  "lacpKey": "0",
+  "mode": "STATIC",
+  "dynamic": true,
+  "origin": "AUTO-SENSE",
+  "loadBalanceAlgo": "CUSTOM",
+  "flexUni": false,
+  "memberPorts": [
+   "1:4"
+  ]
+ }
+]

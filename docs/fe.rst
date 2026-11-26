@@ -61,28 +61,103 @@ Data source per getter
 ============================== ==========================================================
 Method                         OpenAPI request (GET) / CLI commands (CLI operation)
 ============================== ==========================================================
-``get_facts``                  ``v0/state/system``, ``v0/configuration/dns``,
-                               ``v1/state/ports``
+``get_facts``                  ``v0/state/system``, ``v0/configuration/dns``;
+                               ``interface_list`` = the interfaces of ``get_interfaces``
 ``get_environment``            CLI: ``show sys-info``, ``show khi performance cpu|memory``
-``get_interfaces``             CLI: ``show interfaces gigabitEthernet``, ``show clock``
+``get_interfaces``             CLI: ``show interfaces gigabitEthernet``, ``show clock``,
+                               ``show mlt``, ``show ip interface vrfids 0-512``,
+                               ``show vlan advance``, ``show interfaces mgmt``
 ``get_interfaces_ip``          CLI: ``show ip interface vrfids 0-512``,
                                ``show ipv6 address interface``
 ``get_interfaces_counters``    CLI: ``show interfaces gigabitEthernet statistics|statistics
                                verbose|error``
 ``get_lldp_neighbors[_detail]`` ``v0/state/lldp``
-``get_arp_table``              ``v0/state/forwarding/ip-arp`` (``v0/configuration/vrf``
-                               to tell an unknown VRF from an empty one)
+``get_arp_table``              ``v0/state/forwarding/ip-arp``, ``v0/configuration/lag``,
+                               ``v0/configuration/vlan`` (``v0/configuration/vrf`` to tell
+                               an unknown VRF from an empty one)
 ``get_mac_address_table``      ``v0/state/forwarding/mac-fdb``
 ``get_vlans``                  ``v0/configuration/vlan``, ``v1/state/vlan``
 ``get_ntp_servers``            ``v0/configuration/ntp``
 ``get_snmp_information``       ``v0/configuration/snmp``, ``v0/state/system``
+``get_network_instances``      CLI: ``show ip vrf``, ``show ip interface vrfids 0-512``
 ``get_config``                 CLI: ``show running-config [verbose]``, ``more <startup file>``
 ``cli``                        any command; CLI errors are returned as output
 ============================== ==========================================================
 
 ``get_snmp_information`` returns the SNMPv1/v2c community strings: unlike
-the CLI, the API shows them in plain text. ``get_vlans`` also lists the
-internal VLANs ``show vlan basic`` hides (4092 ``Mgmt``, 4094 ``Null``).
+the CLI, the API shows them in plain text, once per context (``public``,
+``public::1``, ...). ``get_vlans`` also lists the internal VLANs ``show vlan
+basic`` hides (4092 ``Mgmt``, 4094 ``Null``), but not the internal VLAN of a
+brouter port.
+
+
+Interface names
+_______________
+
+The names the switch's CLI uses, the same in every getter:
+
+============== ==============================================================
+``1/1``        ports (``show interfaces gigabitEthernet``)
+``MLT-1``      MLTs (as in the CLI's ARP / FDB tables): description = MLT name,
+               up if a member is up, speed = sum of the members that are up.
+               An MLT has no administrative state (``is_enabled`` is always
+               true).
+``Vlan10``     VLAN IP interfaces
+``Clip1``      loopbacks (``interface loopback 1``)
+``mgmt-oob``   the out-of-band management port's IP interface (MAC address and
+               MTU of ``show interfaces mgmt``)
+============== ==============================================================
+
+The IP address of a brouter port (``show ip interface``: ``Port1/3``) is
+reported on the port itself (``1/3``). MAC addresses are in NAPALM's format
+(``AC:4D:D9:43:D8:00``). ``get_network_instances`` reports ``GlobalRouter``
+as ``DEFAULT_INSTANCE`` and every other VRF (also ``MgmtRouter``) as
+``L3VRF``, with the interfaces of ``get_interfaces_ip``; VRF names are lower
+case, as the switch stores them, and there is no route distinguisher.
+
+
+NetBox discovery
+~~~~~~~~~~~~~~~~
+
+NetBox Labs' discovery agent (orb-agent, ``device_discovery`` backend) finds
+installed NAPALM community drivers. Use the driver ``fe_discovery``: it is
+``fe`` plus the two optional getters the agent calls when a driver has them
+(not part of NAPALM, so they are not on ``fe``):
+
+* ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}`` (``v0/state/lag``)
+* ``get_interfaces_vlans()`` - 802.1Q mode per port / MLT:
+  ``{"1/5": {"mode": "access", "tagged": [], "untagged": 10}, "MLT-1":
+  {"mode": "trunk", "tagged": [10, 20], "untagged": None}, "1/3": {"mode":
+  "routed", ...}}`` (``v0/configuration/vlan/interfaces``, brouter ports from
+  ``v0/configuration/vlan/ports``). A trunk's untagged VLAN is the port's
+  default VLAN if it is sent untagged (``untag-port-default-vlan``).
+  Members of an MLT are not listed.
+
+Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
+only accepts a LAG member if the aggregate has the type ``lag``; the agent's
+built-in name patterns do not know Fabric Engine's names, so add them to the
+policy::
+
+    policies:
+      device_discovery:
+        fabric_engine:
+          config:
+            defaults:
+              site: DC1
+              interface_patterns:
+                - match: "^MLT-\\d+$"
+                  type: lag
+                - match: "^(Clip\\d+|Vlan\\d+)$"
+                  type: virtual
+            options:
+              discover_vrfs: true
+          scope:
+            - driver: fe_discovery
+              hostname: 192.0.2.10
+              username: rwa
+              password: ${FE_PASSWORD}
+
+Ports are typed by their speed (``get_interfaces``).
 
 
 Notes on configuration merging

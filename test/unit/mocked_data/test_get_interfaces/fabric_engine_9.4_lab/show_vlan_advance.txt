@@ -1,0 +1,17 @@
+
+====================================================================================================
+                                  Vlan Advance
+====================================================================================================
+VLAN                       IF    AGING MAC                USER      L3                                   
+ID    NAME                 INDEX TIME  ADDRESS            DEFINEPID ACCESS             ENCAP  DSAP/SSAP  
+-----------------------------------------------------------------------------------------------------------
+1     Default              2049  0     00:00:00:00:00:00  0x0000    GlobalRouter        
+10    users                2058  0     0c:88:f9:90:01:02  0x0000    GlobalRouter        
+20    servers              2068  0     0c:88:f9:90:01:03  0x0000    test                
+30    voice                2078  0     00:00:00:00:00:00  0x0000    GlobalRouter        
+4048  onboarding-vlan      6096  0     0c:88:f9:90:01:00  0x0000    GlobalRouter        
+4051  VLAN-4051            6099  0     00:00:00:00:00:00  0x0000    GlobalRouter        
+4052  VLAN-4052            6100  0     00:00:00:00:00:00  0x0000    GlobalRouter        
+
+All 7 out of 7 Total Num of Vlan Advance Entries displayed
+

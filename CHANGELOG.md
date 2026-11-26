@@ -22,6 +22,13 @@ First release (0.1.0). Requires Python 3.10+, NAPALM 5 and Fabric Engine
   `get_vlans`, `get_ntp_servers`, `get_snmp_information` (with the
   community strings, which only the API shows), `get_config`
   (with `sanitized`), `cli`, `is_alive`.
+- `get_network_instances` (VRFs with their IP interfaces).
+- `get_interfaces` lists MLTs (`MLT-1`), VLAN interfaces (`Vlan10`),
+  loopbacks (`Clip1`) and `mgmt-oob` besides the ports, like IOS lists
+  port-channels and SVIs; the same names in every getter. MAC addresses in
+  NAPALM's format.
+- Driver `fe_discovery` for NetBox discovery (orb-agent): adds
+  `get_interfaces_lag` and `get_interfaces_vlans`.
 - Configuration merge like the IOS driver: `load_merge_candidate`,
   incremental `compare_config`, `commit_config` (saves with `save config`
   unless `save_config=False`), `discard_config`.

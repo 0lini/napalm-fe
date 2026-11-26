@@ -1,0 +1,244 @@
+{
+ "neighbors": [
+  {
+   "chassisId": "0c:55:37:99:00:00",
+   "chassisIdSubtype": "MAC_ADDRESS",
+   "index": 1,
+   "ipAddressList": [
+    "10.0.2.15"
+   ],
+   "managementAddressList": [
+    {
+     "address": "10.0.2.15",
+     "addressIfId": 0,
+     "addressIfSubtype": "UNKNOWN",
+     "addressSubtype": "IPV4"
+    }
+   ],
+   "med": {
+    "capCurrent": [],
+    "capSupported": [],
+    "deviceClass": "NOT_DEFINED",
+    "inventory": {
+     "assetId": "",
+     "firmwareRev": "",
+     "hardwareRev": "",
+     "mfgName": "",
+     "modelName": "",
+     "serialNum": "",
+     "softwareRev": ""
+    },
+    "location": {},
+    "poe": {
+     "deviceType": "UNKNOWN",
+     "pd": {
+      "powerPriority": "UNKNOWN",
+      "powerReq": 0,
+      "powerSource": "UNKNOWN"
+     },
+     "pse": {
+      "powerAv": 0,
+      "powerPriority": "UNKNOWN",
+      "powerSource": "UNKNOWN"
+     }
+    },
+    "policyList": []
+   },
+   "portDesc": "Extreme Networks 5520-24T-FabricEngine - 1000BaseTX Port 1/1",
+   "portId": "1/1",
+   "portIdSubtype": "INTERFACE_NAME",
+   "portName": "1:1",
+   "sysCapEnabled": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysCapSupported": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysDesc": "5520-24T-FabricEngine (9.4.0.0)",
+   "sysName": "fe2",
+   "timeMark": 0
+  },
+  {
+   "chassisId": "0c:55:37:99:00:00",
+   "chassisIdSubtype": "MAC_ADDRESS",
+   "index": 4,
+   "ipAddressList": [
+    "10.0.2.15"
+   ],
+   "managementAddressList": [
+    {
+     "address": "10.0.2.15",
+     "addressIfId": 0,
+     "addressIfSubtype": "UNKNOWN",
+     "addressSubtype": "IPV4"
+    }
+   ],
+   "med": {
+    "capCurrent": [],
+    "capSupported": [],
+    "deviceClass": "NOT_DEFINED",
+    "inventory": {
+     "assetId": "",
+     "firmwareRev": "",
+     "hardwareRev": "",
+     "mfgName": "",
+     "modelName": "",
+     "serialNum": "",
+     "softwareRev": ""
+    },
+    "location": {},
+    "poe": {
+     "deviceType": "UNKNOWN",
+     "pd": {
+      "powerPriority": "UNKNOWN",
+      "powerReq": 0,
+      "powerSource": "UNKNOWN"
+     },
+     "pse": {
+      "powerAv": 0,
+      "powerPriority": "UNKNOWN",
+      "powerSource": "UNKNOWN"
+     }
+    },
+    "policyList": []
+   },
+   "portDesc": "Extreme Networks 5520-24T-FabricEngine - 1000BaseTX Port 1/2",
+   "portId": "1/2",
+   "portIdSubtype": "INTERFACE_NAME",
+   "portName": "1:2",
+   "sysCapEnabled": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysCapSupported": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysDesc": "5520-24T-FabricEngine (9.4.0.0)",
+   "sysName": "fe2",
+   "timeMark": 0
+  },
+  {
+   "chassisId": "0c:55:37:99:00:00",
+   "chassisIdSubtype": "MAC_ADDRESS",
+   "index": 3,
+   "ipAddressList": [
+    "10.0.2.15"
+   ],
+   "managementAddressList": [
+    {
+     "address": "10.0.2.15",
+     "addressIfId": 0,
+     "addressIfSubtype": "UNKNOWN",
+     "addressSubtype": "IPV4"
+    }
+   ],
+   "med": {
+    "capCurrent": [],
+    "capSupported": [],
+    "deviceClass": "NOT_DEFINED",
+    "inventory": {
+     "assetId": "",
+     "firmwareRev": "",
+     "hardwareRev": "",
+     "mfgName": "",
+     "modelName": "",
+     "serialNum": "",
+     "softwareRev": ""
+    },
+    "location": {},
+    "poe": {
+     "deviceType": "UNKNOWN",
+     "pd": {
+      "powerPriority": "UNKNOWN",
+      "powerReq": 0,
+      "powerSource": "UNKNOWN"
+     },
+     "pse": {
+      "powerAv": 0,
+      "powerPriority": "UNKNOWN",
+      "powerSource": "UNKNOWN"
+     }
+    },
+    "policyList": []
+   },
+   "portDesc": "Extreme Networks 5520-24T-FabricEngine - 1000BaseTX Port 1/3",
+   "portId": "1/3",
+   "portIdSubtype": "INTERFACE_NAME",
+   "portName": "1:3",
+   "sysCapEnabled": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysCapSupported": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysDesc": "5520-24T-FabricEngine (9.4.0.0)",
+   "sysName": "fe2",
+   "timeMark": 0
+  },
+  {
+   "chassisId": "0c:55:37:99:00:00",
+   "chassisIdSubtype": "MAC_ADDRESS",
+   "index": 2,
+   "ipAddressList": [
+    "10.0.2.15"
+   ],
+   "managementAddressList": [
+    {
+     "address": "10.0.2.15",
+     "addressIfId": 0,
+     "addressIfSubtype": "UNKNOWN",
+     "addressSubtype": "IPV4"
+    }
+   ],
+   "med": {
+    "capCurrent": [],
+    "capSupported": [],
+    "deviceClass": "NOT_DEFINED",
+    "inventory": {
+     "assetId": "",
+     "firmwareRev": "",
+     "hardwareRev": "",
+     "mfgName": "",
+     "modelName": "",
+     "serialNum": "",
+     "softwareRev": ""
+    },
+    "location": {},
+    "poe": {
+     "deviceType": "UNKNOWN",
+     "pd": {
+      "powerPriority": "UNKNOWN",
+      "powerReq": 0,
+      "powerSource": "UNKNOWN"
+     },
+     "pse": {
+      "powerAv": 0,
+      "powerPriority": "UNKNOWN",
+      "powerSource": "UNKNOWN"
+     }
+    },
+    "policyList": []
+   },
+   "portDesc": "Extreme Networks 5520-24T-FabricEngine - 1000BaseTX Port 1/4",
+   "portId": "1/4",
+   "portIdSubtype": "INTERFACE_NAME",
+   "portName": "1:4",
+   "sysCapEnabled": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysCapSupported": [
+    "BRIDGE",
+    "ROUTER"
+   ],
+   "sysDesc": "5520-24T-FabricEngine (9.4.0.0)",
+   "sysName": "fe2",
+   "timeMark": 0
+  }
+ ]
+}

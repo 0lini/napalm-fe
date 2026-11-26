@@ -107,9 +107,9 @@ def test_header_columns():
 
 
 def test_iter_tables_dash_before_header_and_subtables():
-    output = _mocked(
-        "test_get_interfaces", "fabric_engine_9.4", "show_interfaces_gigabitEthernet.txt"
-    )
+    path = os.path.join(os.path.dirname(__file__), "cli_data", "ports", "fabric_engine_9.4")
+    with open(os.path.join(path, "show_interfaces_gigabitEthernet.txt")) as handle:
+        output = handle.read()
     titles = [t[0] for t in parsers.iter_tables(output)]
     assert titles.count("Port Config") == 2  # table + untitled sub-table
     autosense = parsers.tables_by_title(output, "Port Auto-sense")[0]
@@ -137,3 +137,23 @@ def test_temperature_without_description():
     result = parsers.parse_sys_info_temperature(SYS_INFO_VM_TEMPERATURE)
     assert list(result) == ["Sensor 1", "Sensor 2", "Sensor 3"]
     assert result["Sensor 1"] == {"temperature": 0.0, "is_alert": False, "is_critical": False}
+
+
+CLI_DATA = os.path.join(os.path.dirname(__file__), "cli_data")
+
+
+@pytest.mark.parametrize("case", sorted(os.listdir(os.path.join(CLI_DATA, "ports"))))
+def test_port_interfaces(case):
+    """Ports of ``show interfaces gigabitEthernet`` (real output captured over
+    SSH before the driver needed more commands for get_interfaces; the banner
+    gives the time for last_flapped)."""
+    import json
+
+    from napalm_fe.fe import FEDriver
+
+    path = os.path.join(CLI_DATA, "ports", case)
+    with open(os.path.join(path, "show_interfaces_gigabitEthernet.txt")) as handle:
+        output = handle.read()
+    with open(os.path.join(path, "expected_result.json")) as handle:
+        expected = json.load(handle)
+    assert FEDriver._port_interfaces(output) == expected

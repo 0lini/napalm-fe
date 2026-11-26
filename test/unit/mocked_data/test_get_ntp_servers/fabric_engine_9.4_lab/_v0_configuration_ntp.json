@@ -1,0 +1,18 @@
+{
+ "vrBasedSettings": [
+  {
+   "enabled": false,
+   "pollInterval": 8,
+   "servers": [
+    {
+     "enabled": true,
+     "ipAddress": {
+      "address": "0.aerohive.pool.ntp.org",
+      "hostType": "hostname"
+     }
+    }
+   ],
+   "vrName": "GlobalRouter"
+  }
+ ]
+}

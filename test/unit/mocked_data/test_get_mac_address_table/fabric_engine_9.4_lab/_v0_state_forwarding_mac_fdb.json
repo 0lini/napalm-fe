@@ -1,0 +1,162 @@
+[
+ {
+  "vlanId": 10,
+  "macAddress": "0c:55:37:99:01:02",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "1",
+  "interfaceType": "LAG",
+  "smltRemote": false,
+  "status": "LEARNED"
+ },
+ {
+  "vlanId": 10,
+  "macAddress": "0c:88:f9:90:01:02",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 20,
+  "macAddress": "0c:55:37:99:01:03",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "1",
+  "interfaceType": "LAG",
+  "smltRemote": false,
+  "status": "LEARNED"
+ },
+ {
+  "vlanId": 20,
+  "macAddress": "0c:88:f9:90:01:03",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 2003,
+  "macAddress": "0c:55:37:99:01:01",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "1:3",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "LEARNED"
+ },
+ {
+  "vlanId": 2003,
+  "macAddress": "0c:88:f9:90:01:01",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4051,
+  "macAddress": "09:00:2b:00:00:05",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4051,
+  "macAddress": "0c:55:37:99:00:84",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "512",
+  "interfaceType": "LAG",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4051,
+  "macAddress": "0c:88:f9:90:00:84",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4051,
+  "macAddress": "f2:f4:3e:ff:ff:ff",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4051,
+  "macAddress": "f2:ff:56:ff:ff:ff",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "512",
+  "interfaceType": "LAG",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4052,
+  "macAddress": "09:00:2b:00:00:05",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4052,
+  "macAddress": "0c:55:37:99:00:84",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "512",
+  "interfaceType": "LAG",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4052,
+  "macAddress": "0c:88:f9:90:00:84",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4052,
+  "macAddress": "f2:f4:3e:ff:ff:ff",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "cpp",
+  "interfaceType": "ETHERNET",
+  "smltRemote": false,
+  "status": "SELF"
+ },
+ {
+  "vlanId": 4052,
+  "macAddress": "f2:ff:56:ff:ff:ff",
+  "bmac": "00:00:00:00:00:00",
+  "cvid": 0,
+  "interfaceName": "512",
+  "interfaceType": "LAG",
+  "smltRemote": false,
+  "status": "SELF"
+ }
+]

@@ -202,6 +202,42 @@ def table_rows(output: str) -> List[str]:
     return [row for _, _, data in iter_tables(output) for row in data]
 
 
+def _split_port(port: str) -> Tuple[str, int]:
+    prefix, _, last = port.rpartition("/")
+    return prefix, int(last)
+
+
+def expand_port_list(ports: str) -> List[str]:
+    """Expand a Fabric Engine port list into individual ports.
+
+    ``"1/1-1/3,1/5,1/49/1-1/49/2"`` ->
+    ``["1/1", "1/2", "1/3", "1/5", "1/49/1", "1/49/2"]``
+    """
+    result: List[str] = []
+    ports = ports.strip()
+    if not ports or ports in ("-", "none", "N/A"):
+        return result
+    for item in ports.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if "-" in item:
+            start, end = (x.strip() for x in item.split("-", 1))
+            try:
+                start_prefix, start_num = _split_port(start)
+                end_prefix, end_num = _split_port(end)
+            except ValueError:
+                result.append(item)
+                continue
+            if start_prefix != end_prefix or end_num < start_num:
+                result.extend([start, end])
+                continue
+            result.extend(f"{start_prefix}/{num}" for num in range(start_num, end_num + 1))
+        else:
+            result.append(item)
+    return result
+
+
 def _to_int(value: str, default: int = -1) -> int:
     try:
         return int(value)
@@ -229,7 +265,8 @@ def parse_os_version(sys_descr: str) -> str:
 
 
 def parse_interfaces(output: str) -> Dict[str, Dict]:
-    """Parse ``show interfaces gigabitEthernet``.
+    """Parse ``show interfaces gigabitEthernet`` (and ``show interfaces mgmt``,
+    port ``mgmt``).
 
     Columns: PORT NUM, INDEX, DESCRIPTION, LINK TRAP, PORT LOCK, MTU,
     PHYSICAL ADDRESS, ADMIN STATUS, OPERATE STATUS.
@@ -237,7 +274,7 @@ def parse_interfaces(output: str) -> Dict[str, Dict]:
     result: Dict[str, Dict] = {}
     for row in _rows_of(output, "Port Interface"):
         match = re.match(
-            r"^(?P<port>\d+/\d+(?:/\d+)?)\s+\d+\s+.*?\s+"
+            r"^(?P<port>\d+/\d+(?:/\d+)?|mgmt)\s+\d+\s+.*?\s+"
             r"(?P<mtu>\d+)\s+(?P<mac>" + MAC_RE + r")\s+"
             r"(?P<admin>up|down)\s+(?P<oper>up|down)",
             row.strip(),
@@ -289,24 +326,115 @@ def parse_port_state(output: str) -> Dict[str, datetime]:
     return result
 
 
+def parse_mlt(output: str) -> Dict[int, Dict]:
+    """Parse the ``Mlt Info`` table of ``show mlt``.
+
+    Columns: MLTID, IFINDEX, NAME, PORT TYPE, MLT ADMIN, MLT CURRENT, PORT
+    MEMBERS, ORIGIN, VLAN IDS. Names may contain spaces, members and VLAN IDs
+    may be empty, so the row is split at the port type (``trunk`` /
+    ``access``). Returns ``{mlt id: {"name": ..., "members": [ports]}}``.
+    """
+    result: Dict[int, Dict] = {}
+    for row in _rows_of(output, "Mlt Info"):
+        match = re.match(
+            r"^(\d+)\s+\d+\s+(.*?)\s+(?:trunk|access)\s+\S+\s+\S+\s*(.*)$", row.strip()
+        )
+        if not match:
+            continue
+        rest = match.group(3).split()
+        members = rest[0] if rest and re.match(r"^\d+/\d+", rest[0]) else ""
+        result[int(match.group(1))] = {
+            "name": match.group(2).strip(),
+            "members": expand_port_list(members),
+        }
+    return result
+
+
+def ip_interface_name(name: str) -> str:
+    """Name of an IP interface as in ``get_interfaces``.
+
+    ``show ip interface`` calls a brouter port ``Port1/3``; its address is
+    reported on the port itself (``1/3``). ``Vlan10``, ``Clip1`` (loopback)
+    and ``mgmt-oob`` are kept.
+    """
+    return re.sub(r"^Port(\d+/\d+(?:/\d+)?)$", r"\1", name)
+
+
+def parse_ip_interface_rows(output: str) -> List[Dict[str, str]]:
+    """Parse the rows of ``show ip interface [vrfids ...]``.
+
+    One table per VRF, titled ``IP Interface - GlobalRouter`` or ``IP
+    Interface - VRF <name>``. Columns (9.3, 9.4): INTERFACE, IP ADDRESS, NET
+    MASK, ADMIN STATUS, OPER STATE, VLAN ID, BROUTER PORT, IPSEC STATE, ...
+    Returns dicts with ``interface`` (see ``ip_interface_name``), ``ip``,
+    ``mask``, ``admin``, ``oper``, ``vlan``, ``brouter`` and ``vrf`` (``""``
+    without a title).
+    """
+    rows: List[Dict[str, str]] = []
+    for title, _, data in iter_tables(output):
+        title_match = re.match(r"^IP Interface - (?:VRF )?(\S+)$", title)
+        vrf = title_match.group(1) if title_match else ""
+        for row in data:
+            match = re.match(
+                r"^(?P<intf>\S+)\s+(?P<ip>" + IPV4_RE + r")\s+(?P<mask>" + IPV4_RE + r")"
+                r"(?:\s+(?P<admin>\S+)\s+(?P<oper>\S+)\s+(?P<vlan>\S+)\s+(?P<brouter>\S+))?",
+                row.strip(),
+            )
+            if not match:
+                continue
+            rows.append(
+                {
+                    "interface": ip_interface_name(match.group("intf")),
+                    "ip": match.group("ip"),
+                    "mask": match.group("mask"),
+                    "admin": match.group("admin") or "",
+                    "oper": match.group("oper") or "",
+                    "vlan": match.group("vlan") or "",
+                    "brouter": match.group("brouter") or "",
+                    "vrf": vrf,
+                }
+            )
+    return rows
+
+
 def parse_ip_interfaces(output: str) -> Dict[str, Dict]:
     """Parse ``show ip interface``.
 
     Returns ``{interface: {"ipv4": {address: {"prefix_length": n}}}}``.
     """
     result: Dict[str, Dict] = {}
-    for row in table_rows(output):
-        match = re.match(
-            r"^(?P<intf>\S+)\s+(?P<ip>" + IPV4_RE + r")\s+(?P<mask>" + IPV4_RE + r")",
-            row.strip(),
-        )
-        if not match:
-            continue
-        intf = match.group("intf")
-        entry = result.setdefault(intf, {"ipv4": {}})
-        entry["ipv4"][match.group("ip")] = {
-            "prefix_length": netmask_to_prefixlen(match.group("mask"))
-        }
+    for row in parse_ip_interface_rows(output):
+        entry = result.setdefault(row["interface"], {"ipv4": {}})
+        entry["ipv4"][row["ip"]] = {"prefix_length": netmask_to_prefixlen(row["mask"])}
+    return result
+
+
+def parse_vlan_advance(output: str) -> Dict[int, str]:
+    """Parse ``show vlan advance``: ``{vlan id: MAC address}`` of the VLAN's IP
+    interface (``00:00:00:00:00:00`` - no IP interface - is left out).
+
+    Columns: VLAN ID, NAME, IF INDEX, AGING TIME, MAC ADDRESS, ... (9.4).
+    """
+    result: Dict[int, str] = {}
+    for row in _rows_of(output, "Vlan Advance"):
+        match = re.match(r"^(\d+)\s.*?\s(" + MAC_RE + r")\s", row.strip() + " ")
+        if match and match.group(2) != "00:00:00:00:00:00":
+            result[int(match.group(1))] = match.group(2)
+    return result
+
+
+def parse_ip_vrf(output: str) -> Dict[str, int]:
+    """Parse the VRF list of ``show ip vrf``: ``{name: VRF id}``.
+
+    The ``VRF INFORMATION`` table has a summary row (counts only) and one row
+    per VRF: VRF NAME, VRF ID, VLAN COUNT, ARP COUNT, RIP (TRUE / FALSE), ...
+    (Fabric Engine 9.4).
+    """
+    result: Dict[str, int] = {}
+    for row in _rows_of(output, "VRF INFORMATION"):
+        match = re.match(r"^(\S+)\s+(\d+)\s+\d+\s+\d+\s+(?:TRUE|FALSE)\b", row.strip())
+        if match:
+            result[match.group(1)] = int(match.group(2))
     return result
 
 

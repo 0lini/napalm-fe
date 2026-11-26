@@ -315,8 +315,67 @@ admin / privilege / operator / security / auditor, users with `password
 create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 
 Not implemented yet (NotImplementedError, skipped in tests): BGP, users,
-optics, route table, NTP stats/peers, network instances, ping/traceroute,
-IPv6 neighbours. Implement them with real captures only.
+optics, route table, NTP stats/peers, ping/traceroute, IPv6 neighbours.
+Implement them with real captures only. In the local lab (below) the VMs
+have no transceiver ports (`state/transceiver/1:1`: 422 "not a transceiver
+port"), IPv6 between the two VMs gets no answer (ping / ND; only the
+switch's own `LOCAL` entries in `show ipv6 neighbor`), and LACP finds no
+partner (the MLT is static); NTP servers are unreachable (`restrict=on`).
+
+## Interface names and NetBox discovery (2026-11-26)
+
+- Names are the CLI's, the same in every getter: ports `1/1`, MLTs `MLT-1`
+  (as in the CLI's ARP / FDB tables), `Vlan10`, loopbacks `Clip1`,
+  `mgmt-oob`. `get_interfaces` lists all of them (like IOS lists
+  port-channels and SVIs); `get_facts` `interface_list` is its keys. A
+  brouter port's IP (`Port1/3` in `show ip interface`) is reported on the
+  port (`1/3`). MACs through `napalm.base.helpers.mac` (upper case).
+- API naming of MLTs is inconsistent (9.4): `mac-fdb` and `vlan/*` use
+  `interfaceType: LAG` + `interfaceName: "1"`, `ip-arp` puts the MLT *name*
+  in `port` (`"to-fe2"`), mapped through `configuration/lag`. Brouter ports
+  have an internal VLAN (`configuration/vlan`: `vlanType: BROUTER`, name
+  `BP-1:3`), whose `LOCAL` ARP entry is reported on the port;
+  `configuration/vlan/interfaces` says `isBrouter: false` for a brouter port,
+  only `configuration/vlan/ports` has it right. An MLT has no admin state
+  (`mlt 1 enable` creates it, `no mlt 1 enable` is invalid).
+- NetBox discovery (orb-agent `device_discovery`, `netboxlabs/orb-agent`,
+  `orb-discovery/device-discovery/`; its `custom_napalm/CLAUDE.md` documents
+  the optional getters): required `get_facts`, `get_interfaces`,
+  `get_interfaces_ip`, `get_vlans`, `get_config(sanitized=True)`; optional
+  `get_interfaces_lag`, `get_interfaces_vlans`, `get_network_instances`
+  (`discover_vrfs`), `get_interfaces_vlan_id` (not implemented: only for
+  interfaces whose name does not carry the VLAN), `get_modules`,
+  `get_chassis_members` (no stacking). NAPALM's `test_method_signatures`
+  rejects public methods `NetworkDriver` does not have, so the optional
+  ones are on `FEDiscoveryDriver` (`napalm_fe/discovery.py`, driver
+  `fe_discovery` through the package `napalm_fe_discovery`), like
+  orb-agent's own subclasses of the Cisco drivers. NetBox only links a LAG
+  member to an aggregate of type `lag`; orb-agent's built-in patterns do not
+  know `MLT-`, so users add `interface_patterns` (docs/fe.rst). orb-agent
+  also ships its own `extreme_vsp` driver (untested on devices by its own
+  note).
+
+## Local lab (this machine, 2026-11-26)
+
+Rootless: distrobox `gns3lab` (Fedora 43, `/dev/kvm`) with gns3-server
+3.0.6 (`--local`, admin/admin, API v3 on 127.0.0.1:3080), qemu and ubridge;
+files in `~/vms/gns3`. Two Fabric Engine 9.4 VMs `fe1` / `fe2` (image
+`FEGNS3.9.4.0.0.qcow2`, from the akamai link in the appliance file - it
+answers 403 to curl, download in a browser). Mgmt of each VM is linked to a
+Cloud UDP tunnel; `mgmt_gw.sh N` bridges it to a qemu user network (`qemu
+-machine none` with two hubports, `restrict=on`): DHCP 10.0.2.15, OpenAPI on
+127.0.0.1:944N, SSH on 220N (not used). Links: 1/1-1/2 static MLT 1, 1/3
+brouter in VRF `TEST`, 1/4 auto-sense fabric (AUTO-MLT-512), 1/5 access, 1/6
+trunk (configs in `labcfg/feN.cfg`).
+
+- `./lab_up.sh` starts server, gateways and nodes and runs `lab_init.py`
+  (console: rwa/rwa + forced password change, `openapi local-mgmt enable`;
+  then `labcfg/feN.cfg` through the API). The config is never saved, so
+  run it after every start. Password in `credentials.txt` (not in git).
+- `feapi.py N get <path>` / `cli "<cmd>"` / `config <file>` for manual
+  requests; `capture.py N <case> [test ...]` runs the real driver and writes
+  `mocked_data/<test>/<case>/` (requests + expected_result.json) - review
+  every value afterwards (step 3 above).
 
 ## OpenAPI (the driver's only transport since 2026-11-26)
 

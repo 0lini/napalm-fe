@@ -1,0 +1,38 @@
+
+==========================================================================================================================================================================
+                                                                                 Mlt Info
+==========================================================================================================================================================================
+                                     PORT    MLT   MLT       PORT                                                  VLAN 
+MLTID IFINDEX NAME                   TYPE   ADMIN CURRENT   MEMBERS                                   ORIGIN        IDS 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+1     6144    to-fe2                trunk   norm   norm     1/1-1/2                                   CONFIG        10 20
+512   6655    AUTO-MLT-512          trunk   norm   norm     1/4                                       AUTO-SENSE    4051 4052
+
+All 2 out of 2 Total Num of mlt displayed
+
+               DESIGNATED   LACP      LACP
+MLTID IFINDEX  PORTS        ADMIN     OPER
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+1      6144    1/1          disable   down
+512    6655    1/4          disable   down
+
+All 2 out of 2 Total Num of mlt displayed
+
+                                                                                                                         WHICH PORTS
+                             WHERE     LOCAL                                    REMOTE                                   PROGRAMMED
+MLTID NAME                  CREATED    PORT MEMBERS                             PORT MEMBERS                             IN DATA PATH
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+1     to-fe2                LOCAL      1/1-1/2                                                                           LOCAL         
+512   AUTO-MLT-512          LOCAL      1/4                                                                               LOCAL         
+
+All 2 out of 2 Total Num of mlt displayed
+
+               ENCAP                          PVLAN        VID
+MLTID IFINDEX  DOT1Q     LOSSLESS   PVLAN     TYPE         TYPE         FLEX-UNI
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+1     6144     enable    disable    disable   -            -            disable  
+512   6655     enable    disable    disable   -            -            disable  
+
+All 2 out of 2 Total Num of mlt displayed
+
+

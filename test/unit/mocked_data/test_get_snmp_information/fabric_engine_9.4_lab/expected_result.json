@@ -1,0 +1,39 @@
+{
+    "chassis_id": "SIMF990-0000",
+    "community": {
+        "private": {
+            "acl": "N/A",
+            "mode": "rw"
+        },
+        "private::1": {
+            "acl": "N/A",
+            "mode": "rw"
+        },
+        "private::512": {
+            "acl": "N/A",
+            "mode": "rw"
+        },
+        "private::isisRemote": {
+            "acl": "N/A",
+            "mode": "rw"
+        },
+        "public": {
+            "acl": "N/A",
+            "mode": "ro"
+        },
+        "public::1": {
+            "acl": "N/A",
+            "mode": "ro"
+        },
+        "public::512": {
+            "acl": "N/A",
+            "mode": "ro"
+        },
+        "public::isisRemote": {
+            "acl": "N/A",
+            "mode": "ro"
+        }
+    },
+    "contact": "http://www.extremenetworks.com/contact/",
+    "location": ""
+}
