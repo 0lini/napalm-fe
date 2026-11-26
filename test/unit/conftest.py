@@ -1,5 +1,7 @@
 """Test fixtures for the NAPALM getter tests (mocked device)."""
 
+from urllib.parse import urlencode
+
 import pytest
 from napalm.base.test import conftest as parent_conftest
 from napalm.base.test.double import BaseTestDouble
@@ -28,12 +30,12 @@ def pytest_generate_tests(metafunc):
 
 
 class PatchedFEDriver(fe.FEDriver):
-    """Driver whose SSH session is replaced by a fake."""
+    """Driver whose API session is replaced by a fake."""
 
     def __init__(self, hostname, username, password, timeout=60, optional_args=None):
         super().__init__(hostname, username, password, timeout, optional_args)
-        self.patched_attrs = ["device"]
-        self.device = FakeFEDevice()
+        self.patched_attrs = ["api"]
+        self.api = FakeOpenApiSession()
 
     def open(self):
         pass
@@ -42,46 +44,42 @@ class PatchedFEDriver(fe.FEDriver):
         pass
 
 
-class _FakeTransport:
-    def is_active(self):
-        return True
+class FakeOpenApiSession(BaseTestDouble):
+    """OpenApiSession replacement: GET returns the JSON file of the request.
 
+    The file name is the path (and query) with every character that is not a
+    letter or digit replaced by ``_``:
+    ``/v0/state/forwarding/ip-arp?vr_name=TEST`` ->
+    ``_v0_state_forwarding_ip_arp_vr_name_TEST.json``.
 
-class _FakeRemoteConn:
-    transport = _FakeTransport()
-
-
-class FakeFEDevice(BaseTestDouble):
-    """Netmiko replacement.
-
-    ``show`` commands return the content of the mocked_data files.
+    CLI commands return the text file of the command (same naming:
+    ``show sys-info`` -> ``show_sys_info.txt``), as NAPALM's IOS tests do.
     """
 
-    remote_conn = _FakeRemoteConn()
+    token = "fake-token"
 
     def __init__(self):
         super().__init__()
-        self.sent_config = []
-        self.commands = []
+        self.requests = []
+        self.config = []
+        self.saved = []
 
-    def write_channel(self, data):
-        pass
+    def get(self, path, params=None):
+        request = path + ("?" + urlencode(params) if params else "")
+        self.requests.append(request)
+        return self.read_json_file(self.find_file(self.sanitize_text(request) + ".json"))
 
-    def find_prompt(self, *args, **kwargs):
-        return "5520-24T-FabricEngine:1#"
+    def cli(self, commands, continue_on_failure=True, timeout=None):
+        """POST operation/system/cli."""
+        self.requests.extend(f"cli: {command}" for command in commands)
+        if not continue_on_failure:  # configuration lines (_send_config)
+            self.config.extend(commands)
+            return ["" for _ in commands]
+        return [self._output(command) for command in commands]
 
-    def send_command(self, command, **kwargs):
-        self.commands.append(command)
-        filename = "{}.txt".format(self.sanitize_text(command))
-        return self.read_txt_file(self.find_file(filename))
+    def _output(self, command):
+        return self.read_txt_file(self.find_file(self.sanitize_text(command) + ".txt"))
 
-    def send_config_set(self, config_commands, **kwargs):
-        self.sent_config.extend(config_commands)
-        return "\n".join(config_commands)
-
-    def exit_config_mode(self, *args, **kwargs):
-        return ""
-
-    def save_config(self, *args, **kwargs):
-        self.commands.append("save config")
-        return "save config\nSave config to file /intflash/config.cfg successful."
+    def save_config(self, name=None):
+        """POST operation/system/config/:save (no prompt, overwrites)."""
+        self.saved.append(name)

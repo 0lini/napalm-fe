@@ -9,89 +9,96 @@ Engine (formerly VOSS), in the format of NAPALM's driver caveats
 Minimum Version
 ~~~~~~~~~~~~~~~
 
-Fabric Engine 9.x.
+Fabric Engine 9.3.1 with a Premier (or Pilot / Extreme Platform ONE)
+license: the driver uses only the switch's OpenAPI, which older releases
+do not have (9.1 / 9.2: no ``openapi`` command; 9.3.0: refused for the
+license of the image).
 
 Tested releases (GNS3 VMs of Extreme, 2026-11; hardware not tested):
 
 =================== ======================== =========================
 Release             NAPALM getter suite      config tests
 =================== ======================== =========================
-VOSS 8.10.1.0       pass [#v1]_              pass [#v1]_
-Fabric Engine 9.1   pass                     pass
-Fabric Engine 9.2   pass                     pass
-Fabric Engine 9.3   pass                     pass
 Fabric Engine 9.3.1 pass                     pass
 Fabric Engine 9.4   pass                     pass
 =================== ======================== =========================
-
-.. [#v1] VOSS 8.10 only offers the SSH host key types ``ssh-rsa`` and
-   ``ssh-dss``, which paramiko 4 and later reject (``Incompatible ssh peer
-   (no acceptable host key)``); it works with paramiko 3.x. VOSS 8.x is end
-   of life and not supported.
 
 
 Prerequisites
 _____________
 
-Like NAPALM's IOS driver, the driver connects over SSH (Netmiko device type
-``extreme_vsp``) and parses the CLI output. ``show running-config`` needs
-privileged mode, which the driver enters after the login (``enable``).
+Enable the OpenAPI on the switch (application mode)::
+
+    application
+    openapi local-mgmt enable
+
+The server then listens on TCP 9443 (TLS, self-signed certificate). It can
+take a few minutes until it answers (``show application openapi``:
+``Server State Local Port : Enabled``).
+
+The driver gets a token (``POST /v0/operation/auth-token/:generate``,
+valid 24 hours) on ``open()`` and renews it once when it expires. Getters
+whose data the API returns completely read its JSON; all others, ``cli()``
+and configuration changes run CLI commands through the API's CLI operation
+(``POST /v0/operation/system/cli``). It returns the same text as the CLI
+and starts every request in privileged EXEC mode.
 
 
 Optional arguments
 __________________
 
+* :code:`port` - TCP port of the OpenAPI (default: ``9443``).
+* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``, like NX-API).
 * :code:`save_config` - Run ``save config`` after a successful commit (default: ``True``).
 * :code:`startup_config_file` - File returned as ``startup`` by ``get_config()`` (default: ``/intflash/config.cfg``).
-* :code:`force_no_enable` - Do not enter privileged mode (``enable``). ``show running-config`` needs it (default: ``False``).
 
-All Netmiko arguments (``port``, ``secret``, ``key_file``, ``use_keys``,
-``ssh_config_file``, ``conn_timeout``, ...) are passed to the SSH connection.
-The driver ``timeout`` (default 60 s) is also the read timeout of every
-command.
+The driver ``timeout`` (default 60 s) is the timeout of every request.
 
 
-Commands per getter
-~~~~~~~~~~~~~~~~~~~
+Data source per getter
+~~~~~~~~~~~~~~~~~~~~~~
 
 ============================== ==========================================================
-Method                         CLI commands
+Method                         OpenAPI request (GET) / CLI commands (CLI operation)
 ============================== ==========================================================
-``get_facts``                  ``show sys-info``, ``show interfaces gigabitEthernet name``,
-                               ``show ip dns``
-``get_environment``            ``show sys-info``, ``show khi performance cpu|memory``
-``get_interfaces``             ``show interfaces gigabitEthernet``
-``get_interfaces_ip``          ``show ip interface vrfids 0-512``,
+``get_facts``                  ``v0/state/system``, ``v0/configuration/dns``,
+                               ``v1/state/ports``
+``get_environment``            CLI: ``show sys-info``, ``show khi performance cpu|memory``
+``get_interfaces``             CLI: ``show interfaces gigabitEthernet``, ``show clock``
+``get_interfaces_ip``          CLI: ``show ip interface vrfids 0-512``,
                                ``show ipv6 address interface``
-``get_interfaces_counters``    ``show interfaces gigabitEthernet statistics|statistics
+``get_interfaces_counters``    CLI: ``show interfaces gigabitEthernet statistics|statistics
                                verbose|error``
-``get_lldp_neighbors[_detail]`` ``show lldp neighbor [port <port>]``
-``get_arp_table``              ``show ip arp [vrf <name>]``
-``get_mac_address_table``      ``show vlan mac-address-entry``
-``get_vlans``                  ``show vlan basic``, ``show vlan members``
-``get_ntp_servers``            ``show ntp server``
-``get_snmp_information``       ``show sys-info``
-``get_config``                 ``show running-config [verbose]``, ``more <startup file>``
+``get_lldp_neighbors[_detail]`` ``v0/state/lldp``
+``get_arp_table``              ``v0/state/forwarding/ip-arp`` (``v0/configuration/vrf``
+                               to tell an unknown VRF from an empty one)
+``get_mac_address_table``      ``v0/state/forwarding/mac-fdb``
+``get_vlans``                  ``v0/configuration/vlan``, ``v1/state/vlan``
+``get_ntp_servers``            ``v0/configuration/ntp``
+``get_snmp_information``       ``v0/configuration/snmp``, ``v0/state/system``
+``get_config``                 CLI: ``show running-config [verbose]``, ``more <startup file>``
 ``cli``                        any command; CLI errors are returned as output
 ============================== ==========================================================
 
-``get_snmp_information`` returns an empty ``community``: the CLI never
-displays SNMPv1/v2c community strings (``show snmp-server community`` masks
-them).
+``get_snmp_information`` returns the SNMPv1/v2c community strings: unlike
+the CLI, the API shows them in plain text. ``get_vlans`` also lists the
+internal VLANs ``show vlan basic`` hides (4092 ``Mgmt``, 4094 ``Null``).
 
 
 Notes on configuration merging
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 ``load_merge_candidate`` keeps the lines in memory; ``commit_config`` sends
-them in configuration mode. The first line the switch rejects stops the merge
-and raises ``MergeConfigException``; the lines before it stay applied.
+them in configuration mode through the CLI operation. The first line the
+switch rejects stops the merge and raises ``MergeConfigException``; the
+lines before it stay applied.
 
 A merge is **not atomic**. Fabric Engine can only roll back by rebooting, so
 a failed merge is not rolled back automatically (like napalm-dellos10). The
-configuration is saved (``save config``) after a successful merge unless
-``save_config`` is ``False``. Replace, ``rollback()`` and commit confirm
-(``revert_in``) are not supported.
+configuration is saved (``POST /v0/operation/system/config/:save``, like
+``save config``) after a successful merge unless ``save_config`` is
+``False``. Replace, ``rollback()`` and commit confirm (``revert_in``) are not
+supported.
 
 Diffs
 _____
@@ -111,13 +118,12 @@ Known gotchas
 _____________
 
 * VRF names are stored in lower case (``ip vrf TEST`` becomes ``test``).
-* Log messages do not appear in the driver's output: ``logging screen`` is a
-  setting of the CLI session (on for the serial console, off for every new
-  SSH session, not stored in the configuration), and the driver never
-  enables it.
-* A new system name (``prompt "<name>"`` or ``sys name``) changes the SSH
-  prompt; the driver updates Netmiko's base prompt after a commit (like
-  NX-OS).
+* The CLI operation rejects pipes (``show running-config | include ...``).
+* Commands that ask for a password (``username ... level ...``, ``cli
+  password ...``) must never be sent: the CLI operation answers (y/n)
+  questions itself, but not password prompts (on 9.4 the switch rebooted).
+* API responses contain secrets (SNMP communities); error bodies contain the
+  decoded token (``debugLog``), which the driver never passes on.
 * Values the switch does not report are ``-1`` / ``-1.0`` / ``""``, never
   guessed (NAPALM convention), e.g. ``tx_errors`` in
   ``get_interfaces_counters``.

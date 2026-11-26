@@ -5,7 +5,7 @@ start with ``test_``, so the normal test run (and CI) does not collect it.
 Run it explicitly against a LAB switch::
 
     NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> NAPALM_PASSWORD=<password> \\
-    NAPALM_OPTIONAL_ARGS='{"port": 22}' pytest test/unit/TestFEDriver.py
+    NAPALM_OPTIONAL_ARGS='{"port": 9443}' pytest test/unit/TestFEDriver.py
 
 The tests only change ``snmp-server location`` and restore the original value
 afterwards. ``save_config`` is disabled, so nothing is written to the startup

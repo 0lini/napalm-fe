@@ -5,14 +5,17 @@ Read `README.md` first for the user-facing behaviour.
 
 ## Branches
 
-`main` is the core: SSH only (like NAPALM's IOS driver), the getters and the
-merge workflow. Features are developed on their own branches, each `main` plus
-exactly that feature (created by reverting its "Remove ..." commit on `main`);
-merge one back when it is ready:
+`main` is the core: the OpenAPI only (no SSH since 2026-11-26, the user's
+decision; the former SSH transport is in the history before that and in
+`archive/full`), the getters and the merge workflow. Features are developed
+on their own branches, each the former SSH `main` plus exactly that feature
+(created by reverting its "Remove ..." commit); port one to the API when it
+is merged. `feature/file-method` and `feature/replace-rollback` need SCP
+(SSH), which `main` no longer has: the API has no file transfer.
 
 | Branch | Feature |
 |--------|---------|
-| `feature/openapi` | `transport="https"` (OpenAPI, Fabric Engine 9.3.1+, Premier license) |
+| `feature/openapi` | merged into `main` (2026-11-26), then SSH removed |
 | `feature/file-method` | `config_method="file"` (SCP upload + `source`), `ExtremeVspFileTransfer` for Netmiko |
 | `feature/replace-rollback` | replace + `rollback()` (boot config + reboot, `allow_reboot`); needs the SCP upload, so it contains `feature/file-method` |
 | `feature/commit-confirm` | `revert_in`, `confirm_commit`, `has_pending_commit` (`reset -in`, switch log) |
@@ -30,8 +33,11 @@ of a feature (README, `docs/fe.rst`, CHANGELOG) come back with its merge
 | Path | What |
 |------|------|
 | `src/napalm_fe/fe.py` | The driver (`FEDriver`): connection, getters, config management |
+| `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, CLI operation, save) |
+| `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
 | `src/napalm_fe/parsers.py` | Pure text parsers, one per CLI output; no device access |
-| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw output per command + `expected_result.json` (same layout as NAPALM's IOS tests) |
+| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response (`.json`) / CLI output (`.txt`) per request + `expected_result.json` (same layout as NAPALM's IOS tests) |
+| `test/unit/openapi/` | Trimmed schema and the list of supported operations (9.4) |
 | `test/unit/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
 | `test/unit/test_*.py` | Unit tests for parsers and config management |
 | `docs/fe.rst` | User docs / caveats in the format of NAPALM's `docs/support/<driver>.rst` (keep in sync with the code) |
@@ -53,11 +59,14 @@ Run all of them before every commit, and only commit when they pass
 
 - Follow NAPALM's Cisco drivers for behaviour and naming where Fabric Engine
   allows it: IOS (`napalm/ios/ios.py`) for the CLI workflow and NX-OS
-  (`napalm/nxos/nxos.py`, `nxos_ssh`) for the structure. Like NX-OS, all
+  (`napalm/nxos/nxos.py`, NX-API) for the structure. Like NX-OS, all
   transport specific code is in a few primitives (`open`, `close`, `is_alive`,
-  `_send_command`, `_send_config`, `_copy_run_start`; they reach SSH through
-  `_ssh`), so that a second transport (`feature/openapi`) only implements
-  those. A reference checkout of NAPALM may be in `napalm/` (ignored by git).
+  `_api_get`, `_send_commands` / `_send_command`, `_send_config`,
+  `_copy_run_start`; they reach the API through `_api`). A getter whose data
+  the API has completely reads its JSON (`openapi_parsers.py`), otherwise
+  CLI text through the CLI operation (`parsers.py`); a getter's result always
+  comes from one source. Send the CLI commands of a getter in one request
+  (`_send_commands`). A reference checkout of NAPALM may be in `napalm/` (ignored by git).
   Known deviations: a failed
   merge is not rolled back automatically (rollback reboots the switch). IOS and
   NX-OS roll back because their devices can do it without a reboot; community
@@ -77,19 +86,19 @@ Run all of them before every commit, and only commit when they pass
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
-- `show running-config` (and so most config related commands) needs
-  privileged mode; the driver enters it after login (`enable`), as Netmiko /
-  the IOS driver do. `show logging file` also works in user mode.
+- The CLI operation starts every request in privileged EXEC mode, rejects
+  pipes and answers (y/n) questions itself (see the safety rules).
 
 ## Working with a test switch
 
-1. **Capture** (read-only): for each getter, run the commands listed in the
-   README table and save the raw output into
-   `test/unit/mocked_data/test_<getter>/<case>/<file>.txt`. `<file>` is the
+1. **Capture** (read-only): for each getter, make the requests listed in
+   `docs/fe.rst` and save the raw response into
+   `test/unit/mocked_data/test_<getter>/<case>/<file>.json` (API) or the CLI
+   operation's output into `<file>.txt`. `<file>` is the path (with query) or
    command with every character that is not a letter or digit replaced by `_`
-   (NAPALM's `sanitize_text`): `show sys-info` -> `show_sys_info.txt`,
-   `show running-config | include domain-name` ->
-   `show_running_config___include_domain_name.txt`. Look at the existing
+   (NAPALM's `sanitize_text`): `/v0/state/system` -> `_v0_state_system.json`,
+   `show sys-info` -> `show_sys_info.txt`. Remove `debugLog` from error
+   bodies. Look at the existing
    `fabric_engine_9.4` cases for the exact set of files per test (the
    `test_get_config*` tests share the same files). Name the case after the
    software, not the hardware, e.g. `fabric_engine_9.3` or `fabric_engine_9.5_chassis`.
@@ -109,8 +118,7 @@ Run all of them before every commit, and only commit when they pass
 
    ```bash
    NAPALM_TEST_MOCK=0 NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> \
-   NAPALM_PASSWORD=<pw> NAPALM_OPTIONAL_ARGS='{"port": 22}' \
-   pytest test/unit/test_getters.py
+   NAPALM_PASSWORD=<pw> pytest test/unit/test_getters.py
    ```
 
    Getters that fail, or return empty results where the switch has data, are
@@ -121,7 +129,7 @@ Run all of them before every commit, and only commit when they pass
 
    ```bash
    NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> NAPALM_PASSWORD=<pw> \
-   NAPALM_OPTIONAL_ARGS='{"port": 22}' pytest test/unit/TestFEDriver.py -v
+   pytest test/unit/TestFEDriver.py -v
    ```
 
    Runs merge, typo and discard tests. It only changes `snmp-server
@@ -129,7 +137,8 @@ Run all of them before every commit, and only commit when they pass
 
 ### Safety rules for the switch
 
-- Only send read-only commands (`show`, `dir`, `ls`, `more`, `file-checksum`), except
+- Only send read-only commands (`show`, `dir`, `ls`, `more`, `file-checksum`)
+  and `GET` requests, except
   through `TestFEDriver.py` (step 5) or when the user explicitly allows
   writing on a lab switch.
 - Never send commands that ask for a password (`username <name> level <l>`,
@@ -137,7 +146,7 @@ Run all of them before every commit, and only commit when they pass
   process `cbcp-main.x` crashed and the switch rebooted (core file in
   `/intflash/coreFiles/1/`, 2026-11-21). The CLI operation answers (y/n)
   questions itself, but not password prompts. The driver must never send
-  such commands over `https`.
+  such commands.
 - Never ask for CLI help (`reset ?` etc.) over SSH: the line stays in the
   input buffer and a later newline runs it (9.4: `reset ?` became `reset`
   with its (y/n) question; the next command was taken as the answer).
@@ -309,14 +318,13 @@ Not implemented yet (NotImplementedError, skipped in tests): BGP, users,
 optics, route table, NTP stats/peers, network instances, ping/traceroute,
 IPv6 neighbours. Implement them with real captures only.
 
-## OpenAPI transport (`transport="https"`, branch `feature/openapi`)
+## OpenAPI (the driver's only transport since 2026-11-26)
 
-One driver with a `transport` option like EOS / NX-OS; `ssh` (default) is
-the CLI over Netmiko, `https` the switch's OpenAPI. History (never
-released): `transport="openapi"` with `openapi_port` / `verify`; then
-`https` as the default; back to `ssh` as the default on 2026-11-20 after the
-version matrix showed that OpenAPI only exists from 9.3.1 (with a Premier
-license). Without OpenAPI the login error says what is needed.
+History (never released): `transport="openapi"` with `openapi_port` /
+`verify`; then `https` as the default; back to `ssh` as the default on
+2026-11-20 after the version matrix showed that OpenAPI only exists from
+9.3.1 (with a Premier license); on 2026-11-26 the user decided to drop SSH:
+OpenAPI only. Without OpenAPI the login error says what is needed.
 
 Verified on the Fabric Engine 9.4.0.0 VM (GNS3 image FEGNS3.9.4.0.0, OpenAPI
 server 0.1.13.12, schema "Extreme NOS API" 0.2.0, OpenAPI 3.0.3):
@@ -405,25 +413,26 @@ Design and state (verified on the 9.4 VM, 2026-11-20):
   `get_lldp_neighbors[_detail]`, `get_arp_table`, `get_mac_address_table`,
   `get_vlans`, `get_ntp_servers`, `get_snmp_information`); all other getters
   and `cli()` run their CLI commands through the CLI operation
-  (`_send_command`, same output as SSH without the `Command Execution Time`
-  banner; `get_interfaces` then reads `show clock`). A getter's result always
-  comes from one source. `get_interfaces_ip` uses the CLI: `configuration/vlan`
-  lists other addresses (link-local of the onboarding VLAN, VLAN 4092 instead
-  of `mgmt-oob`). Live on 9.4 all getters equal SSH except live values and
-  the documented differences (VLANs 4092 / 4094, the cloud agent's NTP
-  server, SNMP communities); no SSH connection is opened
-- configuration over the API (all live-tested on 9.4): merge lines
-  (`_send_config_api`, `continue_on_failure=false`), `save config` /
+  (`_send_commands`, same output as the CLI without the `Command Execution
+  Time` banner; `get_interfaces` reads `show clock` instead). A getter's
+  result always comes from one source. `get_interfaces_ip` uses the CLI:
+  `configuration/vlan` lists other addresses (link-local of the onboarding
+  VLAN, VLAN 4092 instead of `mgmt-oob`). On 9.4 all getters equalled the
+  former SSH transport except live values and the documented differences
+  (VLANs 4092 / 4094, the cloud agent's NTP server, SNMP communities)
+- configuration over the API (live-tested on 9.4 with the former code):
+  merge lines (`_send_config`, `continue_on_failure=false`), `save config` /
   `rollback_cfg` (`:save`), `source` (`config_method="file"`), `copy`,
-  `delete`, `reset -in` / `-cancel` / `-y` (`_send_command_timing`),
-  `dir` and the log. `rollback()` over https rebooted into `rollback_cfg`
-- SSH (port 22, like NX-OS `ensure_netmiko_conn`): only SCP uploads. In the
-  GNS3 lab SSH is forwarded to another port, so uploads cannot be tested
-  with `https` there (set `driver.netmiko_optional_args["port"]` by hand in
-  a lab script)
-- tests: mocked JSON responses per getter in `mocked_data/<test>/<case>_openapi/`
-  (real responses only, anonymised), `FakeOpenApiSession` in `conftest.py`,
-  the getter suite runs for both transports
+  `delete`, `reset -in` / `-cancel` / `-y`, `dir` and the log. `rollback()`
+  over https rebooted into `rollback_cfg`
+- no file transfer in the API: uploads (`config_method="file"`, replace)
+  need SCP, so they are not in `main`
+- tests: mocked JSON responses / CLI outputs per getter in
+  `mocked_data/<test>/<case>/` (real responses only, anonymised),
+  `FakeOpenApiSession` in `conftest.py`. The `.txt` cases captured over SSH
+  (9.3, 9.4) are still valid for the CLI getters: the CLI operation returns
+  the same text (only the banner is missing; `show_clock.txt` of those cases
+  holds the banner's time)
 
 Coverage map (step 2; from the schema and real responses of the 9.4 VM -
 LLDP and ARP were empty there, their field names are from the schema only):
