@@ -8,7 +8,6 @@ text) are not implemented, and so are ``cli()`` and configuration changes.
 """
 
 import ipaddress
-import logging
 from typing import Any, Dict, List, Optional, Union
 
 from napalm.base import NetworkDriver, models
@@ -16,8 +15,6 @@ from napalm.base.exceptions import CommandErrorException, ConnectionClosedExcept
 
 from napalm_fe import openapi_parsers
 from napalm_fe.openapi import DEFAULT_PORT, OpenApiSession
-
-logger = logging.getLogger(__name__)
 
 
 class FEDriver(NetworkDriver):
@@ -267,16 +264,9 @@ class FEDriver(NetworkDriver):
         """
         if source_interface:
             raise NotImplementedError("source_interface is not supported, use source")
-        body: Dict[str, Any] = {"count": count, "datasize": size}
-        if vrf:
-            body["vrf"] = vrf.lower()  # the switch stores VRF names in lower case
-        if source:
-            body["sourceIpAddress"] = {"address": source, "ipAddressType": self._ip_type(source)}
-        path = (
-            f"/v0/operation/system/ping/{self._ip_type(destination)}/host/{destination}/:transmit"
-        )
+        body = {"count": count, "datasize": size}
         try:
-            reply = self._api().post(path, body, timeout=self.timeout + count * timeout)
+            reply = self._operation("ping", destination, body, source, vrf, count * timeout)
         except CommandErrorException as exc:
             return {"error": str(exc)}
         return openapi_parsers.ping(reply or {}, count)  # type: ignore[return-value]
@@ -290,20 +280,31 @@ class FEDriver(NetworkDriver):
         vrf: str = "",
     ) -> models.TracerouteResultDict:
         """Traceroute through ``operation/system/traceroute``."""
-        body: Dict[str, Any] = {"TTL": min(ttl, 255), "waitTime": timeout}
+        body = {"TTL": min(ttl, 255), "waitTime": timeout}
+        try:
+            reply = self._operation(
+                "traceroute", destination, body, source, vrf, 3 * timeout * min(ttl, 30)
+            )
+        except CommandErrorException as exc:
+            return {"error": str(exc)}
+        return openapi_parsers.traceroute(reply or [])  # type: ignore[return-value]
+
+    def _operation(
+        self, kind: str, destination: str, body: Dict[str, Any], source: str, vrf: str, wait: int
+    ) -> Any:
+        """POST ``operation/system/<kind>/<IPv4|IPv6|HostName>/host/<destination>/:transmit``.
+
+        The switch stores VRF names in lower case and only accepts those;
+        ``wait`` (seconds) is added to the HTTP timeout.
+        """
         if vrf:
             body["vrf"] = vrf.lower()
         if source:
             body["sourceIpAddress"] = {"address": source, "ipAddressType": self._ip_type(source)}
         path = (
-            f"/v0/operation/system/traceroute/{self._ip_type(destination)}"
-            f"/host/{destination}/:transmit"
+            f"/v0/operation/system/{kind}/{self._ip_type(destination)}/host/{destination}/:transmit"
         )
-        try:
-            reply = self._api().post(path, body, timeout=self.timeout + 3 * timeout * min(ttl, 30))
-        except CommandErrorException as exc:
-            return {"error": str(exc)}
-        return openapi_parsers.traceroute(reply or [])  # type: ignore[return-value]
+        return self._api().post(path, body, timeout=self.timeout + wait)
 
     @staticmethod
     def _ip_type(address: str) -> str:

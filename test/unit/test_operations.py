@@ -102,9 +102,14 @@ def test_route_interfaces():
     assert routes["10.0.2.0/24"][0]["routing_table"] == "MgmtRouter"
     loopback = driver.get_route_to("203.0.113.1")["203.0.113.1/32"][0]
     assert (loopback["protocol"], loopback["outgoing_interface"]) == ("connected", "")
-    assert openapi_parsers.route_interface(
-        {"localInterfaceType": "LAG", "localInterfaceName": 1}
-    ) == ("MLT-1")
+    names = [("LAG", 1), ("VLAN", 10), ("OOB", "Mgmt-oob1"), ("PORT", "1:3"), ("NONE", "")]
+    assert [openapi_parsers.interface_name(k, n) for k, n in names] == [
+        "MLT-1",
+        "Vlan10",
+        "mgmt-oob",
+        "1/3",
+        "",
+    ]
 
 
 def test_users_levels():

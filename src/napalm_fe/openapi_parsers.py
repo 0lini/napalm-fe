@@ -44,9 +44,18 @@ def lag_name(lag_id: Any) -> str:
     return f"MLT-{lag_id}"
 
 
-def interface_name(interface_type: str, name: str) -> str:
-    """``{"interfaceType": "LAG", "interfaceName": "1"}`` -> ``MLT-1``; ports ``1:2`` -> ``1/2``."""
-    return lag_name(name) if interface_type == "LAG" else port_name(name)
+def interface_name(kind: str, name: Any) -> str:
+    """An API interface (``interfaceType`` / ``localInterfaceType`` + name) named
+    as in ``get_interfaces``: ``LAG 1`` -> ``MLT-1``, ``VLAN 10`` -> ``Vlan10``,
+    ``OOB`` -> ``mgmt-oob``, ports ``1:2`` -> ``1/2``; ``""`` for none."""
+    name = str(name or "")
+    if kind == "LAG":
+        return lag_name(name)
+    if kind == "VLAN":
+        return f"Vlan{name}"
+    if kind == "OOB":
+        return "mgmt-oob"
+    return port_name(name) if kind in ("PORT", "ETHERNET", "") else ""
 
 
 def mac(value: str) -> str:
@@ -134,7 +143,7 @@ def arp_table(
             port = entry.get("port", "")
             vlan_id = entry.get("vlanId")
             if port in ("cpp", "") and vlan_id:
-                interface = brouter.get(vlan_id, f"Vlan{vlan_id}")
+                interface = brouter.get(vlan_id) or interface_name("VLAN", vlan_id)
             elif port in ("cpp", ""):
                 interface = ""
             else:
@@ -181,7 +190,7 @@ def vlans(config: List[Dict], state: List[Dict]) -> Dict[int, Dict]:
     """
     members = {
         v["vlanId"]: [
-            interface_name(i.get("interfaceType", ""), i["interfaceName"])
+            interface_name(i.get("interfaceType", ""), i.get("interfaceName"))
             for i in v.get("memberInterfaces", [])
             if i.get("interfaceType") in ("PORT", "LAG")
         ]
@@ -311,20 +320,6 @@ def users(accounts: List[Dict]) -> Dict[str, Dict]:
 ROUTE_PROTOCOLS = {"DIRECT": "connected", "STATIC": "static", "LOCAL": "local"}
 
 
-def route_interface(route: Dict) -> str:
-    """Outgoing interface of a ``state/route`` entry, named as in ``get_interfaces``."""
-    kind, name = route.get("localInterfaceType", ""), str(route.get("localInterfaceName", ""))
-    if kind == "VLAN" and name:
-        return f"Vlan{name}"
-    if kind == "PORT":
-        return port_name(name)
-    if kind == "OOB":
-        return "mgmt-oob"
-    if kind == "LAG" and name:
-        return lag_name(name)
-    return ""
-
-
 def route_to(
     routes: List[Dict], destination: str, protocol: str = "", longer: bool = False
 ) -> Dict[str, List[Dict]]:
@@ -370,7 +365,9 @@ def route_to(
                 "last_active": False,
                 "age": int(route.get("age", -1)),
                 "next_hop": route.get("nextHop", {}).get("address", ""),
-                "outgoing_interface": route_interface(route),
+                "outgoing_interface": interface_name(
+                    route.get("localInterfaceType", ""), route.get("localInterfaceName", "")
+                ),
                 "selected_next_hop": active,
                 "preference": int(route.get("preference", -1)),
                 "inactive_reason": "",
@@ -449,13 +446,9 @@ def ipv6_neighbors(tables: List[Dict]) -> List[Dict]:
     result = []
     for table in tables:
         for entry in table.get("ipv6NdList", []):
-            kind, name = entry.get("interfaceType", ""), str(entry.get("interfaceName", ""))
-            if kind == "VLAN":
-                interface = f"Vlan{name}"
-            elif kind == "LAG":
-                interface = lag_name(name)
-            else:
-                interface = port_name(entry.get("port", name))
+            kind = entry.get("interfaceType", "")
+            name = entry.get("interfaceName") if kind in ("VLAN", "LAG") else entry.get("port")
+            interface = interface_name(kind, name)
             try:
                 address = ipaddress.IPv6Address(entry.get("ipAddress", "")).compressed
             except ValueError:
@@ -515,7 +508,7 @@ def ip_interfaces(vlan_config: List[Dict], loopbacks: List[Dict], mgmt: Dict) ->
         if vlan["id"] in brouter:
             name = brouter[vlan["id"]]
         elif vlan.get("ipInterfaceEnabled"):
-            name = f"Vlan{vlan['id']}"
+            name = interface_name("VLAN", vlan["id"])
         else:
             continue
         result.append(
