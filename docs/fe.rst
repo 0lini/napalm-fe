@@ -176,6 +176,8 @@ policy::
           config:
             defaults:
               site: DC1
+              device:
+                platform: Fabric Engine
               interface_patterns:
                 - match: "^MLT-\\d+$"
                   type: lag
@@ -192,8 +194,10 @@ policy::
 Ports are typed by their speed (``get_interfaces``; a port without link by its
 highest supported speed). There is no ``get_config``, so ``capture_running_config``
 only logs ``Error getting config: Fabric Engine's OpenAPI has no configuration as
-text``. The platform is named after the driver and the version (``FE 9.4.0.0``);
-set ``defaults.device.platform`` for another name.
+text``. orb-agent names the platform ``<DRIVER> <os_version>`` (``FE 9.4.0.0``,
+one platform per release); ``defaults.device.platform: Fabric Engine`` (as
+above) gives one platform ``Fabric Engine`` for all releases. A driver cannot
+choose this name.
 
 Tested (2026-11, Fabric Engine 9.4 VM): NetBox 4.7 with the Diode NetBox plugin
 1.17, Diode server and orb-agent (``netboxlabs/orb-agent`` with napalm-fe

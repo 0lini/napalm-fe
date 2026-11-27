@@ -359,7 +359,10 @@ without a message; accounts created later show the secret as `********`.
   interfaces whose name does not carry the VLAN), `get_modules`,
   `get_chassis_members` (no stacking). The optional ones are on `FEDriver`
   itself (driver `fe`): orb-agent names the platform `<DRIVER> <os_version>`
-  (`FE 9.4.0.0`; a separate driver `fe_discovery` gave `FE_DISCOVERY ...`).
+  (`FE 9.4.0.0`; a separate driver `fe_discovery` gave `FE_DISCOVERY ...`);
+  only the policy can change it (`defaults.device.platform: Fabric Engine`,
+  docs/fe.rst; tested: platform "Fabric Engine", manufacturer Extreme
+  Networks).
   NAPALM's `test_method_signatures` rejects public methods `NetworkDriver`
   does not have, so `test_getters.py` adds exactly these two to the check. NetBox only links a LAG
   member to an aggregate of type `lag`; orb-agent's built-in patterns do not
