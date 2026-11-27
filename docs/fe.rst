@@ -139,7 +139,8 @@ _____________
   the secret as the API returns it: encrypted for the default accounts,
   ``********`` for accounts created later. No SSH keys.
 * ``get_route_to`` searches the routing tables of all VRFs (``routing_table``
-  is the VRF); ``protocol`` is ``connected``, ``static``, ``bgp``, ``ospf``,
+  is the VRF); without ``longer`` it returns the most specific match of each
+  VRF. ``protocol`` is ``connected``, ``static``, ``bgp``, ``ospf``,
   ... No protocol attributes (the API has no BGP path attributes).
 * ``get_ipv6_neighbors_table`` lists the switch's own addresses too (as the
   switch does); ``age`` is not reported (-1).

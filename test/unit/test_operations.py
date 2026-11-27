@@ -95,6 +95,17 @@ def test_route_to_filters(destination, protocol, longer, expected):
     assert sorted(routes) == expected
 
 
+def test_route_to_longest_match_per_vrf():
+    """10.30.0.0/24 (GlobalRouter, static) and 10.30.0.0/25 (VRF test): the
+    more specific route of one VRF does not hide the other VRF's route."""
+    driver = _driver("test_get_route_to")
+    routes = driver.get_route_to("10.30.0.5")
+    assert {p: [r["routing_table"] for r in rs] for p, rs in routes.items()} == {
+        "10.30.0.0/24": ["GlobalRouter"],
+        "10.30.0.0/25": ["test"],
+    }
+
+
 def test_route_interfaces():
     driver = _driver("test_get_route_to")
     routes = driver.get_route_to("10.0.2.15")  # MgmtRouter

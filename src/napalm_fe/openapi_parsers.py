@@ -533,8 +533,8 @@ def route_to(
     """``state/route`` (all VRFs) -> NAPALM ``get_route_to``.
 
     Without ``longer`` the most specific prefixes containing ``destination``
-    (an address or a prefix); with ``longer`` every prefix within it.
-    ``protocol`` filters by origin (``bgp``, ``static``, ``connected``, ...).
+    (an address or a prefix) in each VRF; with ``longer`` every prefix within
+    it. ``protocol`` filters by origin (``bgp``, ``static``, ``connected``, ...).
     """
     target = ipaddress.ip_network(destination, strict=False) if destination else None
     matches = []
@@ -555,9 +555,12 @@ def route_to(
             if network.version != target.version or not inner.subnet_of(outer):  # type: ignore[arg-type]
                 continue
         matches.append((network, name, route))
-    if target is not None and not longer and matches:
-        best = max(network.prefixlen for network, _, _ in matches)
-        matches = [m for m in matches if m[0].prefixlen == best]
+    if target is not None and not longer:
+        best: Dict[str, int] = {}  # longest match per VRF
+        for network, _, route in matches:
+            vrf = route.get("vrName", "")
+            best[vrf] = max(best.get(vrf, 0), network.prefixlen)
+        matches = [m for m in matches if m[0].prefixlen == best[m[2].get("vrName", "")]]
     result: Dict[str, List[models.RouteDict]] = {}
     for network, name, route in matches:
         active = route.get("status") == "ACTIVE"
