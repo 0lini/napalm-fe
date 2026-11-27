@@ -25,7 +25,7 @@ First release (0.1.0). Requires Python 3.10+, NAPALM 5 and Fabric Engine
   `get_route_to`, `is_alive`; `ping` and `traceroute` through the API's
   operations. The same interface names in every getter, MAC addresses in
   NAPALM's format.
-- Driver `fe_discovery` for NetBox discovery (orb-agent): adds
-  `get_interfaces_lag` and `get_interfaces_vlans`. Tested end to end with
+- NetBox discovery (orb-agent): `get_interfaces_lag` and
+  `get_interfaces_vlans`. Tested end to end with
   NetBox 4.7, Diode and orb-agent.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.

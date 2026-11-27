@@ -152,9 +152,9 @@ NetBox discovery
 ~~~~~~~~~~~~~~~~
 
 NetBox Labs' discovery agent (orb-agent, ``device_discovery`` backend) finds
-installed NAPALM community drivers. Use the driver ``fe_discovery``: it is
-``fe`` plus the two optional getters the agent calls when a driver has them
-(not part of NAPALM, so they are not on ``fe``):
+installed NAPALM community drivers; use the driver ``fe``. Besides NAPALM's
+getters it calls two optional ones when a driver has them, and ``fe`` has
+both:
 
 * ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}`` (``v0/state/lag``)
 * ``get_interfaces_vlans()`` - 802.1Q mode per port / MLT:
@@ -184,7 +184,7 @@ policy::
             options:
               discover_vrfs: true
           scope:
-            - driver: fe_discovery
+            - driver: fe
               hostname: 192.0.2.10
               username: rwa
               password: ${FE_PASSWORD}
@@ -192,8 +192,8 @@ policy::
 Ports are typed by their speed (``get_interfaces``; a port without link by its
 highest supported speed). There is no ``get_config``, so ``capture_running_config``
 only logs ``Error getting config: Fabric Engine's OpenAPI has no configuration as
-text``. The platform is named after the driver (``FE_DISCOVERY 9.4.0.0``); set
-``defaults.device.platform`` for another name.
+text``. The platform is named after the driver and the version (``FE 9.4.0.0``);
+set ``defaults.device.platform`` for another name.
 
 Tested (2026-11, Fabric Engine 9.4 VM): NetBox 4.7 with the Diode NetBox plugin
 1.17, Diode server and orb-agent (``netboxlabs/orb-agent`` with napalm-fe

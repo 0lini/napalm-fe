@@ -52,7 +52,7 @@ napalm_fe = ["py.typed"]
 testpaths = ["test"]
 
 [tool.coverage.run]
-source = ["napalm_fe", "napalm_fe_discovery"]
+source = ["napalm_fe"]
 
 [tool.coverage.report]
 fail_under = 85

@@ -250,6 +250,23 @@ class FEDriver(NetworkDriver):
             self._api_get("/v0/state/route"), destination, protocol, longer
         )
 
+    # ------------------------------------------------------------------
+    # NetBox discovery (orb-agent device-discovery calls these when a driver
+    # has them; they are not part of NAPALM's NetworkDriver)
+    # ------------------------------------------------------------------
+
+    def get_interfaces_lag(self) -> Dict[str, str]:
+        """Return ``{member port: "MLT-<id>"}`` from the operational MLT state."""
+        return openapi_parsers.interfaces_lag(self._api_get("/v0/state/lag"))
+
+    def get_interfaces_vlans(self) -> Dict[str, Dict]:
+        """Return the 802.1Q mode of each port / MLT (members of an MLT are left
+        out): ``{"1/5": {"mode": "access", "tagged": [], "untagged": 10}, ...}``."""
+        return openapi_parsers.interfaces_vlans(
+            self._api_get("/v0/configuration/vlan/interfaces"),
+            self._api_get("/v0/configuration/vlan/ports"),
+        )
+
     def ping(
         self,
         destination: str,

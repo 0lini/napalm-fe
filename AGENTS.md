@@ -32,7 +32,6 @@ behaviour, safety rules) stay here so they are not lost.
 | Path | What |
 |------|------|
 | `src/napalm_fe/fe.py` | The driver (`FEDriver`): connection and getters |
-| `src/napalm_fe_discovery/__init__.py` | `FEDiscoveryDriver` (driver `fe_discovery`): NetBox discovery's extra getters |
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, POST operations, `Date` header) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
 | `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` |
@@ -358,10 +357,11 @@ without a message; accounts created later show the secret as `********`.
   `get_interfaces_lag`, `get_interfaces_vlans`, `get_network_instances`
   (`discover_vrfs`), `get_interfaces_vlan_id` (not implemented: only for
   interfaces whose name does not carry the VLAN), `get_modules`,
-  `get_chassis_members` (no stacking). NAPALM's `test_method_signatures`
-  rejects public methods `NetworkDriver` does not have, so the optional
-  ones are on `FEDiscoveryDriver` (package `napalm_fe_discovery`, driver
-  `fe_discovery`). NetBox only links a LAG
+  `get_chassis_members` (no stacking). The optional ones are on `FEDriver`
+  itself (driver `fe`): orb-agent names the platform `<DRIVER> <os_version>`
+  (`FE 9.4.0.0`; a separate driver `fe_discovery` gave `FE_DISCOVERY ...`).
+  NAPALM's `test_method_signatures` rejects public methods `NetworkDriver`
+  does not have, so `test_getters.py` adds exactly these two to the check. NetBox only links a LAG
   member to an aggregate of type `lag`; orb-agent's built-in patterns do not
   know `MLT-`, so users add `interface_patterns` (docs/fe.rst). 
 
@@ -423,7 +423,7 @@ never in git):
   `~/vms/netbox/credentials.txt`, API token header in `api_auth.txt`
   (`POST /api/users/tokens/provision/`, v2 token).
 - `orb/`: `Containerfile` (`netboxlabs/orb-agent` + the napalm-fe wheel),
-  `agent.yaml` (policy `fabric_engine`, driver `fe_discovery`, fe1 on
+  `agent.yaml` (policy `fabric_engine`, driver `fe`, fe1 on
   127.0.0.1:9441, no schedule = one run). Run with `podman run --net=host
   --oom-score-adj 100 -v $PWD:/opt/orb/:z -e DIODE_CLIENT_ID=diode-ingest -e
   DIODE_CLIENT_SECRET -e FE_PASSWORD orb-agent-fe run -c /opt/orb/agent.yaml`.

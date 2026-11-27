@@ -63,9 +63,9 @@ Not implemented (no data in the API): `get_interfaces_counters`,
 `get_ntp_stats`, `get_ntp_peers`, `get_optics`, `get_config`, `cli`, and
 configuration management (merge, replace, rollback).
 
-**NetBox discovery** (orb-agent and Diode): use the driver `fe_discovery`, which
-adds the agent's optional `get_interfaces_lag` and `get_interfaces_vlans`
-(tested with NetBox 4.7 and Diode). Policy example and interface type patterns
+**NetBox discovery** (orb-agent and Diode): the driver also has the agent's
+optional `get_interfaces_lag` and `get_interfaces_vlans`; NetBox gets the
+platform `FE <version>` (tested with NetBox 4.7 and Diode). Policy example and interface type patterns
 in [docs/fe.rst](docs/fe.rst#netbox-discovery).
 
 ## Reporting problems
