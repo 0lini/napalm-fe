@@ -216,15 +216,30 @@ def test_driver_without_connection():
         driver._api_get("/v0/state/system")
 
 
-def test_insecure_warning_disabled_without_verify(monkeypatch):
-    disabled = []
-    monkeypatch.setattr(openapi.urllib3, "disable_warnings", disabled.append)
-    session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
-    session.open()  # verify=False is the default
-    assert disabled == [openapi.urllib3.exceptions.InsecureRequestWarning]
-    session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
-    session.open()
-    assert len(disabled) == 1
+def test_insecure_warning_only_for_own_requests(monkeypatch):
+    """verify=False mutes urllib3's warning for the session's requests, not
+    process-wide."""
+    import warnings
+
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
+
+    def request(method, url, **kwargs):
+        warnings.warn("unverified", openapi.urllib3.exceptions.InsecureRequestWarning, stacklevel=1)
+        return FakeHttp.request(http, method, url, **kwargs)
+
+    http.request = request
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        session.open()  # verify=False is the default
+        assert caught == []
+        warnings.warn("other", openapi.urllib3.exceptions.InsecureRequestWarning, stacklevel=1)
+        assert len(caught) == 1
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
+    http.request = request
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        session.open()
+        assert len(caught) == 1
 
 
 def test_post_operation(monkeypatch):

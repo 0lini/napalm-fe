@@ -532,8 +532,9 @@ Design and state (verified on the 9.4 VM, 2026-11-20):
   per client). `close()` does not end the token: `auth-token/:disable` and
   `:enable` have no description and may switch token authentication off for
   the whole switch, so they are never called. Tokens and the `debugLog` of
-  error bodies never reach logs or exceptions. `ssl_verify=False` disables
-  urllib3's InsecureRequestWarning
+  error bodies never reach logs or exceptions. `ssl_verify=False` mutes
+  urllib3's InsecureRequestWarning for the session's own requests (not
+  process-wide)
 - getters read JSON only (GET endpoints listed in `docs/fe.rst`); ping /
   traceroute use the API's operations (`api.post`). Until 2026-11-26 the
   driver also ran CLI commands through `POST /v0/operation/system/cli`

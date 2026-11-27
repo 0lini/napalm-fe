@@ -297,6 +297,8 @@ def interfaces(
             mac_address=mac(settings.get("macAddress", "")),
         )
     for lag in lags:
+        if "lagId" not in lag:
+            continue
         members = [result[m] for m in map(port_name, lag.get("memberPorts", [])) if m in result]
         up_members = [m for m in members if m["is_up"]]
         result[lag_name(lag["lagId"])] = entry(

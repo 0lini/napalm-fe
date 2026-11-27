@@ -13,6 +13,7 @@ address, expiry); it is never passed on.
 """
 
 import logging
+import warnings
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from typing import Any, Optional, Union
@@ -55,9 +56,6 @@ class OpenApiSession:
         self.last_date: Optional[datetime] = None
 
     def open(self) -> None:
-        if not self.verify:
-            # self-signed certificate: no warning on every request
-            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         self.session = requests.Session()
         self.session.verify = self.verify
         self.session.headers["Accept"] = "application/json"
@@ -82,7 +80,12 @@ class OpenApiSession:
         logger.debug("%s %s%s", method, self.base_url, path)
         kwargs.setdefault("timeout", self.timeout)
         try:
-            return self.session.request(method, self.base_url + path, **kwargs)
+            with warnings.catch_warnings():
+                if not self.verify:
+                    # self-signed certificate: no warning on every request (only
+                    # for this session's requests, not process-wide)
+                    warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+                return self.session.request(method, self.base_url + path, **kwargs)
         except requests.RequestException as exc:
             raise ConnectionException(f"OpenAPI {method} {path} failed: {exc}") from exc
 
