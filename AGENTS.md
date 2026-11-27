@@ -405,6 +405,38 @@ compute API with basic auth gns3/gns3lab: DELETE
   `mocked_data/<test>/<case>/` (requests + expected_result.json) - review
   every value afterwards (step 3 above).
 
+## NetBox + Diode lab (this machine, 2026-11-27)
+
+Rootless podman (`podman compose` with the docker-compose v5 binary in
+`~/.docker/cli-plugins`), files in `~/vms/netbox` (mode 700; secrets there,
+never in git):
+
+- `diode/`: Diode quickstart (`quickstart.sh http://netbox:8080`),
+  `docker-compose.override.yaml`: nginx only on 127.0.0.1:8080, nginx (alias
+  `diode`) and the reconciler also on the podman network `netbox-lab`.
+  OAuth clients in `oauth2/client/client-credentials.json` (`diode-ingest`
+  for the agent, `netbox-to-diode` for the plugin).
+- `netbox-docker/`: netbox-docker release (NetBox 4.7), image
+  `netbox-diode:v4.7-5.1.2` (`Dockerfile-Plugins`: + Diode plugin 1.17),
+  `configuration/plugins.py` (`diode_target_override:
+  grpc://diode:80/diode`), NetBox on 127.0.0.1:8000, admin password in
+  `~/vms/netbox/credentials.txt`, API token header in `api_auth.txt`
+  (`POST /api/users/tokens/provision/`, v2 token).
+- `orb/`: `Containerfile` (`netboxlabs/orb-agent` + the napalm-fe wheel),
+  `agent.yaml` (policy `fabric_engine`, driver `fe_discovery`, fe1 on
+  127.0.0.1:9441, no schedule = one run). Run with `podman run --net=host
+  --oom-score-adj 100 -v $PWD:/opt/orb/:z -e DIODE_CLIENT_ID=diode-ingest -e
+  DIODE_CLIENT_SECRET -e FE_PASSWORD orb-agent-fe run -c /opt/orb/agent.yaml`.
+- Pitfalls: containers the podman API creates get `oom_score_adj` 200 and
+  rootless podman then cannot `exec` into them (health checks fail:
+  `write to /proc/self/oom_score_adj: Permission denied`), so every service
+  has `oom_score_adj: 100` (0 is not passed on by compose). Mounted config
+  files must be readable by the container user (`plugins.py` mode 600 ->
+  NetBox fails with PermissionError). Postgres of Diode may miss its health
+  check on the first start: run `podman compose up -d` again.
+- Result: 59 entities per run; ports without link were typed `other` until
+  `get_interfaces` reported their highest supported speed.
+
 ## OpenAPI (the driver's only transport since 2026-11-26)
 
 History (never released): `transport="openapi"` with `openapi_port` /

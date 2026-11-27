@@ -76,11 +76,26 @@ def mac(value: str) -> str:
 
 
 def speed_mbps(value: str) -> float:
-    """``operSpeed`` (``"1G"``, ``"100M"``, ``"2.5G"``, ``"0M"``) in Mbit/s, -1 if unknown."""
+    """``operSpeed`` (``"1G"``, ``"100M"``, ``"2.5G"``) in Mbit/s, 0 if unknown."""
     match = re.fullmatch(r"([\d.]+)\s*([MG])", str(value).strip(), re.I)
     if not match:
-        return -1.0
+        return 0.0
     return float(match.group(1)) * (1000 if match.group(2).upper() == "G" else 1)
+
+
+def nominal_speeds(capabilities: List[Dict]) -> Dict[str, float]:
+    """``state/capabilities/system/ports`` -> the highest speed each port supports
+    (Mbit/s, from ``"1000-FULL"`` / ``"40000-FULL"`` ...), by NAPALM port name."""
+    result: Dict[str, float] = {}
+    for port in capabilities:
+        caps = port.get("capabilities", {})
+        modes = caps.get("autoNegOnSupportedAdvList", []) + caps.get(
+            "autoNegOffSupportedSpeedDuplexList", []
+        )
+        speeds = [float(m.split("-")[0]) for m in modes if m.split("-")[0].isdigit()]
+        if speeds and "port" in port:
+            result[port_name(port["port"])] = max(speeds)
+    return result
 
 
 def _card(system: Dict) -> Dict:
@@ -229,18 +244,22 @@ def interfaces(
     l2mtu: int,
     flaps: List[Dict],
     now: Optional[datetime],
+    nominal: Dict[str, float],
 ) -> Dict[str, models.InterfaceDict]:
     """NAPALM ``get_interfaces`` (one MTU for all ports: ``l2mtu``).
 
     * ports: ``v1/state/ports`` (state, speed, MAC), ``configuration/ports``
-      (enabled, description). ``last_flapped``: ``now`` (the switch's time)
+      (enabled, description). ``speed`` is the operational speed, for a port
+      without link its highest supported speed (``nominal_speeds``), so that a
+      port that is down still has its type. ``last_flapped``: ``now`` (the switch's time)
       minus ``lastLinkFlapTime`` of ``state/link-flap-detect`` (Unix time;
       0 - no change since the boot - is -1)
     * MLTs (``state/lag``): description = MLT name, up if a member is up,
       speed = sum of the members that are up; no admin state
     * IP interfaces (``ip_interfaces``): a VLAN interface is up if its VLAN is
       (``v1/state/vlan``); loopbacks and ``mgmt-oob`` have no operational
-      state in the API, so ``is_up`` is ``is_enabled``. No MAC address.
+      state in the API, so ``is_up`` is ``is_enabled``. ``mgmt-oob`` has the
+      speed of the management port. No MAC address.
     """
     config = {p.get("name"): p.get("settings", {}) for p in port_config}
     flapped = {f.get("port"): f["lastLinkFlapTime"] for f in flaps if f.get("lastLinkFlapTime")}
@@ -272,7 +291,9 @@ def interfaces(
             last_flapped=(
                 max(now.timestamp() - flapped[name], 0.0) if now and name in flapped else -1.0
             ),
-            speed=max(speed_mbps(settings.get("operSpeed", "")), 0.0) if up else 0.0,
+            speed=speed_mbps(settings.get("operSpeed", ""))
+            if up
+            else nominal.get(port_name(name), 0.0),
             mac_address=mac(settings.get("macAddress", "")),
         )
     for lag in lags:
@@ -288,7 +309,8 @@ def interfaces(
     for l3 in l3_interfaces:
         if l3["name"] not in result:  # brouter ports are already there
             up = vlan_up.get(l3["vlan"], False) if l3["vlan"] else l3["enabled"]
-            result[l3["name"]] = entry(up, l3["enabled"], l3["mtu"])
+            speed = nominal.get("mgmt", 0.0) if l3["name"] == "mgmt-oob" else 0.0
+            result[l3["name"]] = entry(up, l3["enabled"], l3["mtu"], speed=speed)
     return result
 
 

@@ -27,9 +27,9 @@
   "totalLinkFlaps": 0
  },
  {
-  "currentLinkFlaps": 0,
+  "currentLinkFlaps": 1,
   "enabled": true,
-  "lastLinkFlapTime": 1795725177,
+  "lastLinkFlapTime": 1795791718,
   "port": "1:3",
   "portAdminState": "ENABLED",
   "thresholdExceeded": 0,
@@ -65,11 +65,11 @@
  {
   "currentLinkFlaps": 0,
   "enabled": true,
-  "lastLinkFlapTime": 1795720589,
+  "lastLinkFlapTime": 0,
   "port": "1:7",
   "portAdminState": "ENABLED",
   "thresholdExceeded": 0,
-  "totalLinkFlaps": 1
+  "totalLinkFlaps": 0
  },
  {
   "currentLinkFlaps": 0,

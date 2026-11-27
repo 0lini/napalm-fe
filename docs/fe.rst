@@ -59,7 +59,8 @@ Method                         OpenAPI request (GET unless noted, below ``/rest/
                                ``v1/state/vlan``, ``v0/configuration/loopback``,
                                ``v0/configuration/mgmt-interface``,
                                ``v0/configuration/forwarding``,
-                               ``v0/state/link-flap-detect``
+                               ``v0/state/link-flap-detect``,
+                               ``v0/state/capabilities/system/ports``
 ``get_interfaces_ip``          ``v0/configuration/vlan``, ``v0/configuration/loopback``,
                                ``v0/configuration/mgmt-interface``
 ``get_lldp_neighbors[_detail]`` ``v0/state/lldp``
@@ -94,7 +95,8 @@ The names the switch's CLI uses, the same in every getter:
 ============== ==============================================================
 ``1/1``        ports: state, speed and MAC from ``v1/state/ports``, admin state
                and description from ``v0/configuration/ports``; MTU is the
-               switch's single MTU (``l2mtu``)
+               switch's single MTU (``l2mtu``). A port without link reports
+               its highest supported speed (``v0/state/capabilities/system/ports``)
 ``MLT-1``      MLTs (as in the CLI's ARP / FDB tables): description = MLT name,
                up if a member is up, speed = sum of the members that are up.
                An MLT has no administrative state (``is_enabled`` is always
@@ -102,7 +104,8 @@ The names the switch's CLI uses, the same in every getter:
 ``Vlan10``     VLANs with an IP interface: up if the VLAN is up, MTU = the
                VLAN's L3 MTU
 ``Clip1``      loopbacks (``interface loopback 1``)
-``mgmt-oob``   the out-of-band management port's IP interface
+``mgmt-oob``   the out-of-band management port's IP interface (speed of the
+               management port)
 ============== ==============================================================
 
 The IP address of a brouter port is reported on the port itself (``1/3``).
@@ -186,7 +189,18 @@ policy::
               username: rwa
               password: ${FE_PASSWORD}
 
-Ports are typed by their speed (``get_interfaces``).
+Ports are typed by their speed (``get_interfaces``; a port without link by its
+highest supported speed). There is no ``get_config``, so ``capture_running_config``
+only logs ``Error getting config: Fabric Engine's OpenAPI has no configuration as
+text``. The platform is named after the driver (``FE_DISCOVERY 9.4.0.0``); set
+``defaults.device.platform`` for another name.
+
+Tested (2026-11, Fabric Engine 9.4 VM): NetBox 4.7 with the Diode NetBox plugin
+1.17, Diode server and orb-agent (``netboxlabs/orb-agent`` with napalm-fe
+installed). One run created the device (type, manufacturer, serial), all
+interfaces with type, speed, MTU, MAC address, description, LAG membership and
+802.1Q mode / VLANs, the IP addresses on their interfaces, the VRFs, VLANs and
+prefixes.
 
 
 Known gotchas

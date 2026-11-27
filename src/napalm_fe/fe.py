@@ -123,7 +123,8 @@ class FEDriver(NetworkDriver):
         Names as on the CLI: ports ``1/1``, MLTs ``MLT-1``, ``Vlan10``,
         loopbacks ``Clip1``, ``mgmt-oob``. ``last_flapped`` is only known for
         ports that changed state since the boot (``state/link-flap-detect``);
-        ``is_up`` of loopbacks and ``mgmt-oob`` is their admin state.
+        ``is_up`` of loopbacks and ``mgmt-oob`` is their admin state. A port
+        without link reports its highest supported speed.
         """
         flaps = self._api_get("/v0/state/link-flap-detect")
         now = self._api().last_date  # the switch's clock (Date header)
@@ -136,7 +137,18 @@ class FEDriver(NetworkDriver):
             int(self._api_get("/v0/configuration/forwarding").get("l2mtu", -1)),
             flaps,
             now,
+            openapi_parsers.nominal_speeds(self._api_get("/v0/state/capabilities/system/ports")),
         )
+
+    def get_config(
+        self,
+        retrieve: str = "all",
+        full: bool = False,
+        sanitized: bool = False,
+        format: str = "text",
+    ) -> models.ConfigDict:
+        """Not available: the OpenAPI has no configuration as text."""
+        raise NotImplementedError("Fabric Engine's OpenAPI has no configuration as text")
 
     def get_interfaces_ip(self) -> Dict[str, models.InterfacesIPDict]:
         """Return the IPv4 and IPv6 addresses of the IP interfaces."""
