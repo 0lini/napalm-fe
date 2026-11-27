@@ -1,7 +1,7 @@
 """Unit tests for ping / traceroute, routes, BGP and NTP beyond NAPALM's suite."""
 
 import pytest
-from napalm.base.exceptions import CommandErrorException
+from napalm.base.exceptions import CommandErrorException, ConnectionException
 
 from napalm_fe import openapi_parsers
 
@@ -50,6 +50,19 @@ def test_ping_request_body():
     }
     with pytest.raises(NotImplementedError):
         driver.ping("192.0.2.2", source_interface="Vlan10")
+    with pytest.raises(NotImplementedError):
+        driver.ping("192.0.2.2", ttl=10)
+
+
+def test_destination_is_quoted():
+    """A host name cannot change the operation's path."""
+    driver = _driver("test_ping")
+    sent = []
+    driver.api.post = lambda path, body, timeout=None: sent.append(path) or {"isTimeout": True}
+    driver.ping("../../configuration/x?y")
+    assert sent == [
+        "/v0/operation/system/ping/HostName/host/..%2F..%2Fconfiguration%2Fx%3Fy/:transmit"
+    ]
 
 
 def test_ping_and_traceroute_errors():
@@ -62,6 +75,18 @@ def test_ping_and_traceroute_errors():
     driver.api.post = post
     assert "VRF does not exist" in driver.ping("192.0.2.2", vrf="nope")["error"]
     assert "VRF does not exist" in driver.traceroute("192.0.2.2", vrf="nope")["error"]
+
+
+def test_ping_and_traceroute_http_timeout():
+    """An operation that does not answer in time is an error, not an exception."""
+    driver = _driver("test_ping")
+
+    def post(path, body, timeout=None):
+        raise ConnectionException("OpenAPI POST ... failed: Read timed out")
+
+    driver.api.post = post
+    assert "timed out" in driver.ping("192.0.2.2")["error"]
+    assert "timed out" in driver.traceroute("192.0.2.2")["error"]
 
 
 def test_traceroute_request_body():

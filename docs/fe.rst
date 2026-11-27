@@ -145,8 +145,10 @@ _____________
 * ``get_ipv6_neighbors_table`` lists the switch's own addresses too (as the
   switch does); ``age`` is not reported (-1).
 * ``ping``: ``ttl`` and ``source_interface`` are not supported by the API's
-  operation, and ``timeout`` is not passed on (with ``timeoutInterval`` every
-  ping of Fabric Engine 9.4 times out). VRF names are sent in lower case.
+  operation (``NotImplementedError`` unless left at their defaults), and
+  ``timeout`` is not passed on (with ``timeoutInterval`` every ping of Fabric
+  Engine 9.4 times out). VRF names are sent in lower case. ``ping`` and
+  ``traceroute`` return a refused or timed-out operation as ``error``.
 
 
 NetBox discovery
