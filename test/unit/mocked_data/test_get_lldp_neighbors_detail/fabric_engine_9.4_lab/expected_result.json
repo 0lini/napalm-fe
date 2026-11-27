@@ -79,10 +79,14 @@
             "remote_port_description": "eth0",
             "remote_system_capab": [
                 "bridge",
-                "router"
+                "router",
+                "station",
+                "wlan-access-point"
             ],
             "remote_system_description": "Alpine Linux v3.22 Linux 6.12.81-0-virt #1-Alpine SMP PREEMPT_DYNAMIC 2026-04-11 16:10:28 x86_64",
-            "remote_system_enable_capab": [],
+            "remote_system_enable_capab": [
+                "station"
+            ],
             "remote_system_name": "srv1"
         }
     ]

@@ -15,16 +15,16 @@ from napalm.base.helpers import mac as napalm_mac
 
 DEFAULT_VRF = "GlobalRouter"
 
-# LLDP capabilities NAPALM knows; the API spells them in upper case with "_"
+# LLDP capabilities of the API (schema enum) -> NAPALM's names
 LLDP_CAPABILITIES = {
-    "other",
-    "repeater",
-    "bridge",
-    "wlan-access-point",
-    "router",
-    "telephone",
-    "docsis-cable-device",
-    "station",
+    "OTHER": "other",
+    "REPEATER": "repeater",
+    "BRIDGE": "bridge",
+    "WLAN_AP": "wlan-access-point",
+    "ROUTER": "router",
+    "TELEPHONE": "telephone",
+    "DOCSIS": "docsis-cable-device",
+    "STATION_ONLY": "station",
 }
 
 # configuration/accounts levels -> NAPALM privilege level (0 - 15)
@@ -346,9 +346,9 @@ def network_instances(
 
 
 def _capabilities(values: List[str]) -> List[str]:
-    """``["BRIDGE", "WLAN_ACCESS_POINT"]`` -> ``["bridge", "wlan-access-point"]``."""
-    names = {v.lower().replace("_", "-") for v in values}
-    return sorted(names & LLDP_CAPABILITIES)
+    """``["BRIDGE", "WLAN_AP", "STATION_ONLY"]`` -> ``["bridge", "station",
+    "wlan-access-point"]`` (unknown values are left out)."""
+    return sorted({LLDP_CAPABILITIES[v] for v in values if v in LLDP_CAPABILITIES})
 
 
 def lldp_neighbors_detail(lldp: Dict) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
