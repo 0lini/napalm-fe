@@ -306,7 +306,7 @@ def interfaces(
             True,
             l2mtu,
             description=lag.get("name", ""),
-            speed=sum(m["speed"] for m in up_members),
+            speed=sum((m["speed"] for m in up_members), 0.0),
         )
     for l3 in l3_interfaces:
         if l3["name"] not in result:  # brouter ports are already there

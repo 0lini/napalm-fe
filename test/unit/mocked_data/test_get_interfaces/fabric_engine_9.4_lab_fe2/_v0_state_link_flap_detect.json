@@ -1,0 +1,245 @@
+[
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "mgmt",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:1",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:2",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:3",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:4",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:5",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:6",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:7",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:8",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:9",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:10",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:11",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:12",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:13",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:14",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:15",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:16",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:17",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:18",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:19",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:20",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:21",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:22",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:23",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:24",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:25",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ },
+ {
+  "currentLinkFlaps": 0,
+  "enabled": true,
+  "lastLinkFlapTime": 0,
+  "port": "1:26",
+  "portAdminState": "ENABLED",
+  "thresholdExceeded": 0,
+  "totalLinkFlaps": 0
+ }
+]

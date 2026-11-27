@@ -1,0 +1,22 @@
+[
+ {
+  "lagId": "1",
+  "memberPorts": [
+   "1:1",
+   "1:2"
+  ],
+  "name": "to-fe1"
+ },
+ {
+  "lagId": "2",
+  "memberPorts": [],
+  "name": "srv1-bond"
+ },
+ {
+  "lagId": "512",
+  "memberPorts": [
+   "1:4"
+  ],
+  "name": "AUTO-MLT-512"
+ }
+]
