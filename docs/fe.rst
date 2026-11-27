@@ -194,10 +194,18 @@ policy::
 Ports are typed by their speed (``get_interfaces``; a port without link by its
 highest supported speed). There is no ``get_config``, so ``capture_running_config``
 only logs ``Error getting config: Fabric Engine's OpenAPI has no configuration as
-text``. orb-agent names the platform ``<DRIVER> <os_version>`` (``FE 9.4.0.0``,
-one platform per release); ``defaults.device.platform: Fabric Engine`` (as
-above) gives one platform ``Fabric Engine`` for all releases. A driver cannot
-choose this name.
+text``.
+
+Platform: orb-agent names it ``<DRIVER> <os_version>`` (``FE 9.4.0.0``); a
+driver cannot choose this name. Two ways to get ``Fabric Engine``:
+
+* ``defaults.device.platform: Fabric Engine`` (as above): one platform for all
+  releases, no version.
+* Without that setting, as a platform hierarchy: create the platform ``Fabric
+  Engine`` (manufacturer Extreme Networks) in NetBox and make it the parent of
+  each ``FE <release>`` platform discovery creates. Diode does not change
+  fields orb-agent does not send, so the parent stays on later runs (tested);
+  a new release creates a new ``FE <release>`` platform without a parent.
 
 Tested (2026-11, Fabric Engine 9.4 VM): NetBox 4.7 with the Diode NetBox plugin
 1.17, Diode server and orb-agent (``netboxlabs/orb-agent`` with napalm-fe

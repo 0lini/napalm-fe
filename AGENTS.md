@@ -362,7 +362,10 @@ without a message; accounts created later show the secret as `********`.
   (`FE 9.4.0.0`; a separate driver `fe_discovery` gave `FE_DISCOVERY ...`);
   only the policy can change it (`defaults.device.platform: Fabric Engine`,
   docs/fe.rst; tested: platform "Fabric Engine", manufacturer Extreme
-  Networks).
+  Networks). Platform hierarchy (NetBox 4.3+ `parent`, Diode's Platform has
+  `parent`, orb-agent sends only name + manufacturer): a parent `Fabric
+  Engine` set by hand on `FE 9.4.0.0` survives later runs (tested
+  2026-11-27); names are unique per manufacturer, not per parent.
   NAPALM's `test_method_signatures` rejects public methods `NetworkDriver`
   does not have, so `test_getters.py` adds exactly these two to the check. NetBox only links a LAG
   member to an aggregate of type `lag`; orb-agent's built-in patterns do not
