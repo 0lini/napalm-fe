@@ -12,11 +12,10 @@ Error bodies contain a ``debugLog`` with the decoded token (user, source
 address, expiry); it is never passed on.
 """
 
-import ipaddress
 import logging
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Dict, Optional, Union
+from typing import Any, Optional, Union
 
 import requests
 import urllib3
@@ -32,15 +31,6 @@ DEFAULT_PORT = 9443
 ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
 
 
-def _host(hostname: str) -> str:
-    try:
-        if ipaddress.ip_address(hostname).version == 6:
-            return f"[{hostname}]"
-    except ValueError:
-        pass
-    return hostname
-
-
 class OpenApiSession:
     """Token-authenticated HTTPS session to the switch's OpenAPI."""
 
@@ -53,7 +43,8 @@ class OpenApiSession:
         verify: Union[bool, str] = False,
         timeout: int = 60,
     ) -> None:
-        self.base_url = f"https://{_host(hostname)}:{port}{BASE_PATH}"
+        host = f"[{hostname}]" if ":" in hostname else hostname  # IPv6 address
+        self.base_url = f"https://{host}:{port}{BASE_PATH}"
         self.username = username
         self.password = password
         self.verify = verify
@@ -65,7 +56,7 @@ class OpenApiSession:
 
     def open(self) -> None:
         if not self.verify:
-            # like NAPALM's NX-API client: no warning on every request
+            # self-signed certificate: no warning on every request
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         self.session = requests.Session()
         self.session.verify = self.verify
@@ -120,9 +111,9 @@ class OpenApiSession:
         self.last_date = self._date(response)
         return response
 
-    def get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
+    def get(self, path: str) -> Any:
         """GET ``path`` (below ``/rest/openapi``) and return the decoded JSON."""
-        return self._call("GET", path, (200,), params=params).json()
+        return self._call("GET", path, (200,)).json()
 
     def post(self, path: str, body: Any, timeout: Optional[int] = None) -> Any:
         """POST JSON to ``path`` (an operation) and return the decoded reply."""
@@ -143,12 +134,10 @@ class OpenApiSession:
     @staticmethod
     def _error(response: requests.Response) -> str:
         """Status and the safe fields of an error body (never ``debugLog``)."""
+        status = f"HTTP {response.status_code}"
         try:
             body = response.json()
         except ValueError:
-            return f"HTTP {response.status_code}"
-        if not isinstance(body, dict):
-            return f"HTTP {response.status_code}"
-        details = {k: body[k] for k in ERROR_FIELDS if k in body}
-        status = f"HTTP {response.status_code}"
+            return status
+        details = {k: body[k] for k in ERROR_FIELDS if k in body} if isinstance(body, dict) else {}
         return f"{status} {details}" if details else status

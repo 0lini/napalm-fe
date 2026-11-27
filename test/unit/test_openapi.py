@@ -106,7 +106,7 @@ def test_error_body_without_debug_log(monkeypatch):
     )
     session.open()
     with pytest.raises(CommandErrorException) as exc:
-        session.get("/v0/state/forwarding/ip-arp", {"vr_name": "TEST"})
+        session.get("/v0/state/forwarding/ip-arp?vr_name=TEST")
     message = str(exc.value)
     assert "VRF does not exist" in message and "404" in message
     assert "decoded_payload" not in message and "192.0.2.50" not in message
@@ -197,7 +197,7 @@ def test_arp_vrf_case_and_unknown_vrf():
     driver = _api_driver("test_get_arp_table_with_vrf", "fabric_engine_9.4_lab")
     # the switch stores VRF names in lower case ("test"); the lookup ignores the case
     assert driver.get_arp_table(vrf="test") == driver.get_arp_table(vrf="TEST")
-    driver.api.get = lambda path, params=None: (
+    driver.api.get = lambda path: (
         [{"name": "GlobalRouter"}, {"name": "test"}] if path.endswith("/vrf") else []
     )
     assert driver.get_arp_table(vrf="TEST") == []  # VRF exists, no entries
@@ -215,7 +215,7 @@ def test_insecure_warning_disabled_without_verify(monkeypatch):
     disabled = []
     monkeypatch.setattr(openapi.urllib3, "disable_warnings", disabled.append)
     session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
-    session.open()  # verify=False is the default, like NX-OS
+    session.open()  # verify=False is the default
     assert disabled == [openapi.urllib3.exceptions.InsecureRequestWarning]
     session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
     session.open()

@@ -2,8 +2,7 @@ Extreme Fabric Engine
 ---------------------
 
 Caveats of the ``fe`` community driver for Extreme Networks Fabric
-Engine (formerly VOSS), in the format of NAPALM's driver caveats
-(``docs/support/<driver>.rst``).
+Engine (formerly VOSS).
 
 
 Minimum Version
@@ -41,7 +40,7 @@ Optional arguments
 __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
-* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``, like NX-API).
+* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``: the switch's certificate is self-signed).
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
 

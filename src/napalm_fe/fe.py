@@ -35,8 +35,8 @@ class FEDriver(NetworkDriver):
         Supported ``optional_args``:
 
         * ``port`` (default ``9443``): TCP port of the OpenAPI.
-        * ``ssl_verify`` (default ``False``, like NX-OS): check the API's TLS
-          certificate; ``True`` or the path of a CA bundle.
+        * ``ssl_verify`` (default ``False``): check the API's TLS certificate;
+          ``True`` or the path of a CA bundle.
         """
         self.hostname = hostname
         self.username = username
@@ -72,7 +72,7 @@ class FEDriver(NetworkDriver):
             self.api = None
 
     def is_alive(self) -> models.AliveDict:
-        """Whether the session holds a token (no request, like EOS / NX-API)."""
+        """Whether the session holds a token (no request to the switch)."""
         return {"is_alive": self.api is not None and self.api.token is not None}
 
     def _api(self) -> OpenApiSession:
@@ -80,9 +80,9 @@ class FEDriver(NetworkDriver):
             raise ConnectionClosedException("Not connected to the device, call open() first")
         return self.api
 
-    def _api_get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Any:
+    def _api_get(self, path: str) -> Any:
         """GET an OpenAPI path (below ``/rest/openapi``)."""
-        return self._api().get(path, params)
+        return self._api().get(path)
 
     # ------------------------------------------------------------------
     # Getters
@@ -96,8 +96,7 @@ class FEDriver(NetworkDriver):
         facts = openapi_parsers.facts(
             self._api_get("/v0/state/system"), self._api_get("/v0/configuration/dns")
         )
-        facts["interface_list"] = list(self.get_interfaces())
-        return facts  # type: ignore[return-value]
+        return {**facts, "interface_list": list(self.get_interfaces())}  # type: ignore[typeddict-item]
 
     def get_environment(self) -> models.EnvironmentDict:
         """Return fans and power supplies.
@@ -106,7 +105,7 @@ class FEDriver(NetworkDriver):
         in the telemetry the switch pushes): ``temperature`` and ``cpu`` are
         empty, ``memory`` is -1.
         """
-        return openapi_parsers.environment(  # type: ignore[return-value]
+        return openapi_parsers.environment(
             self._api_get("/v0/state/system/fans"),
             self._api_get("/v0/state/system/power-supplies"),
         )
@@ -119,7 +118,7 @@ class FEDriver(NetworkDriver):
         )
 
     def get_interfaces(self) -> Dict[str, models.InterfaceDict]:
-        """Return all interfaces: ports, MLTs and IP interfaces (like IOS).
+        """Return all interfaces: ports, MLTs and IP interfaces.
 
         Names as on the CLI: ports ``1/1``, MLTs ``MLT-1``, ``Vlan10``,
         loopbacks ``Clip1``, ``mgmt-oob``. ``last_flapped`` is only known for
@@ -128,7 +127,7 @@ class FEDriver(NetworkDriver):
         """
         flaps = self._api_get("/v0/state/link-flap-detect")
         now = self._api().last_date  # the switch's clock (Date header)
-        return openapi_parsers.interfaces(  # type: ignore[return-value]
+        return openapi_parsers.interfaces(
             self._api_get("/v1/state/ports"),
             self._api_get("/v0/configuration/ports"),
             self._api_get("/v0/state/lag"),
@@ -141,7 +140,7 @@ class FEDriver(NetworkDriver):
 
     def get_interfaces_ip(self) -> Dict[str, models.InterfacesIPDict]:
         """Return the IPv4 and IPv6 addresses of the IP interfaces."""
-        return openapi_parsers.interfaces_ip(self._ip_interfaces())  # type: ignore[return-value]
+        return openapi_parsers.interfaces_ip(self._ip_interfaces())
 
     def get_lldp_neighbors(self) -> Dict[str, List[models.LLDPNeighborDict]]:
         """Return LLDP neighbors (the system name, or the chassis ID without one)."""
@@ -161,7 +160,7 @@ class FEDriver(NetworkDriver):
         detail = openapi_parsers.lldp_neighbors_detail(self._api_get("/v0/state/lldp"))
         if interface:
             detail = {port: n for port, n in detail.items() if port == interface}
-        return detail  # type: ignore[return-value]
+        return detail
 
     def get_arp_table(self, vrf: str = "") -> List[models.ARPTableDict]:
         """Return the ARP table, optionally for a given VRF."""
@@ -171,35 +170,34 @@ class FEDriver(NetworkDriver):
             configured = self._api_get("/v0/configuration/vrf")
             if vrf.lower() not in {v.get("name", "").lower() for v in configured}:
                 raise CommandErrorException(f"VRF {vrf!r} does not exist")
-        return openapi_parsers.arp_table(  # type: ignore[return-value]
+        return openapi_parsers.arp_table(
             arp,
             vrf,
-            lags=self._api_get("/v0/configuration/lag"),
-            vlan_config=self._api_get("/v0/configuration/vlan"),
+            self._api_get("/v0/configuration/lag"),
+            self._api_get("/v0/configuration/vlan"),
         )
 
     def get_mac_address_table(self) -> List[models.MACAdressTable]:
         """Return the MAC address table."""
-        return openapi_parsers.mac_address_table(  # type: ignore[return-value]
-            self._api_get("/v0/state/forwarding/mac-fdb")
-        )
+        return openapi_parsers.mac_address_table(self._api_get("/v0/state/forwarding/mac-fdb"))
 
     def get_vlans(self) -> Dict[str, models.VlanDict]:
-        """Return the configured VLANs and their member ports."""
+        """Return the configured VLANs (keyed by VLAN ID) and their member ports."""
+        # NAPALM annotates str keys, but its getter tests expect the VLAN ID (int)
         return openapi_parsers.vlans(  # type: ignore[return-value]
             self._api_get("/v0/configuration/vlan"), self._api_get("/v1/state/vlan")
         )
 
     def get_ntp_servers(self) -> Dict[str, models.NTPServerDict]:
         """Return the NTP servers of all VRFs (also the one the cloud agent sets)."""
-        return openapi_parsers.ntp_servers(self._api_get("/v0/configuration/ntp"))  # type: ignore[return-value]
+        return openapi_parsers.ntp_servers(self._api_get("/v0/configuration/ntp"))
 
     def get_snmp_information(self) -> models.SNMPDict:
         """Return SNMP information, including the SNMPv1/v2c communities.
 
         Unlike the CLI, the API returns the community strings in plain text.
         """
-        return openapi_parsers.snmp_information(  # type: ignore[return-value]
+        return openapi_parsers.snmp_information(
             self._api_get("/v0/configuration/snmp"), self._api_get("/v0/state/system")
         )
 
@@ -212,16 +210,12 @@ class FEDriver(NetworkDriver):
         result = openapi_parsers.network_instances(
             self._api_get("/v0/configuration/vrf"), self._ip_interfaces()
         )
-        if name:
-            return {name: result[name]} if name in result else {}  # type: ignore[dict-item]
-        return result  # type: ignore[return-value]
+        return {k: v for k, v in result.items() if k == name} if name else result
 
     def get_ipv6_neighbors_table(self) -> List[models.IPV6NeighborDict]:
         """Return the IPv6 neighbor table of all VRFs (with the switch's own
         addresses, as the switch lists them)."""
-        return openapi_parsers.ipv6_neighbors(  # type: ignore[return-value]
-            self._api_get("/v0/state/forwarding/ipv6-nd")
-        )
+        return openapi_parsers.ipv6_neighbors(self._api_get("/v0/state/forwarding/ipv6-nd"))
 
     def get_users(self) -> Dict[str, models.UsersDict]:
         """Return the CLI accounts (``configuration/accounts``).
@@ -229,7 +223,7 @@ class FEDriver(NetworkDriver):
         Levels: ``rwa`` 15, ``rw`` 14, ``l3`` 4, ``l2`` 3, ``l1`` 2, ``ro`` 1;
         a disabled account 0. ``password`` is the encrypted secret.
         """
-        return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))  # type: ignore[return-value]
+        return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))
 
     def get_route_to(
         self, destination: str = "", protocol: str = "", longer: bool = False
@@ -240,7 +234,7 @@ class FEDriver(NetworkDriver):
         ``longer`` every prefix within ``destination``. No protocol attributes
         (``state/route`` has no BGP path attributes).
         """
-        return openapi_parsers.route_to(  # type: ignore[return-value]
+        return openapi_parsers.route_to(
             self._api_get("/v0/state/route"), destination, protocol, longer
         )
 
@@ -269,7 +263,7 @@ class FEDriver(NetworkDriver):
             reply = self._operation("ping", destination, body, source, vrf, count * timeout)
         except CommandErrorException as exc:
             return {"error": str(exc)}
-        return openapi_parsers.ping(reply or {}, count)  # type: ignore[return-value]
+        return openapi_parsers.ping(reply or {}, count)
 
     def traceroute(
         self,
@@ -287,7 +281,7 @@ class FEDriver(NetworkDriver):
             )
         except CommandErrorException as exc:
             return {"error": str(exc)}
-        return openapi_parsers.traceroute(reply or [])  # type: ignore[return-value]
+        return openapi_parsers.traceroute(reply or [])
 
     def _operation(
         self, kind: str, destination: str, body: Dict[str, Any], source: str, vrf: str, wait: int

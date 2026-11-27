@@ -19,8 +19,7 @@ configuration as text) are not implemented.
 > `test/unit/mocked_data/`). If a getter fails on your switch, please open an
 > issue with the API response (see [Reporting problems](#reporting-problems)).
 
-Caveats and the optional arguments are in [docs/fe.rst](docs/fe.rst) (same
-format as NAPALM's driver caveats).
+Caveats and the optional arguments are in [docs/fe.rst](docs/fe.rst).
 
 ## Installation
 
@@ -85,7 +84,7 @@ ruff check . && ruff format --check .
 mypy src
 ```
 
-Tests are organised like NAPALM's driver tests:
+Tests:
 
 - `test/unit/test_getters.py` runs NAPALM's getter test suite against mocked
   API responses in `test/unit/mocked_data/<test>/<case>/` (one JSON file per

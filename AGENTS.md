@@ -32,11 +32,10 @@ behaviour, safety rules) stay here so they are not lost.
 | Path | What |
 |------|------|
 | `src/napalm_fe/fe.py` | The driver (`FEDriver`): connection and getters |
-| `src/napalm_fe/discovery.py` | `FEDiscoveryDriver` (driver `fe_discovery`): NetBox discovery's extra getters |
-| `src/napalm_fe_discovery/` | Package that makes `get_network_driver("fe_discovery")` work |
+| `src/napalm_fe_discovery/__init__.py` | `FEDiscoveryDriver` (driver `fe_discovery`): NetBox discovery's extra getters |
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, POST operations, `Date` header) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
-| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` (same layout as NAPALM's IOS tests) |
+| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` |
 | `test/unit/openapi/` | Trimmed schema and the list of supported operations (9.4) |
 | `test/unit/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
 | `test/unit/test_*.py` | Unit tests for the session, operations, discovery driver |
@@ -62,14 +61,15 @@ Run all of them before every commit, and only commit when they pass
   searched (2026-11-26: no counters, CPU, memory, temperature, BGP, NTP
   state, configuration text; telemetry only as push to the switch's own
   agent, `subscription/stats`).
-- Follow NAPALM's NX-OS driver (NX-API) for the structure: transport code in
-  a few primitives (`open`, `close`, `is_alive`, `_api_get`, `api.post`;
+- Structure: transport code in a few primitives (`open`, `close`, `is_alive`, `_api_get`, `api.post`;
   they reach the API through `_api`). Converters live in
   `openapi_parsers.py`, take decoded JSON and return plain data.
 - Every converter change needs a real API response in `mocked_data/` (or
   inline in a unit test) that covers it; inventing content is not allowed
   (trimming is fine).
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
+- The driver is standalone: do not refer to other NAPALM drivers ("like IOS",
+  "like NX-OS", ...) in code, tests or docs; describe the behaviour itself.
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
 
@@ -215,7 +215,7 @@ Findings there:
    change is really gone after the revert reboot, and the log on hardware
    (does it keep entries across a reboot?).
 7. **Log messages in the session**: settled - `logging screen` is a setting
-   of the CLI login session, like Cisco's `terminal monitor`, although it is
+   of the CLI login session, although it is
    entered in config mode. Verified on 9.1.0.0, 9.2.0.0, 9.3.0.0, 9.3.1.0 and
    9.4.0.0 (GNS3 VMs, three of them factory default; 2026-11-22), with the
    log entries of a second SSH login / logout as test messages
@@ -340,8 +340,7 @@ without a message; accounts created later show the secret as `********`.
 
 - Names are the CLI's, the same in every getter: ports `1/1`, MLTs `MLT-1`
   (as in the CLI's ARP / FDB tables), `Vlan10`, loopbacks `Clip1`,
-  `mgmt-oob`. `get_interfaces` lists all of them (like IOS lists
-  port-channels and SVIs); `get_facts` `interface_list` is its keys. A
+  `mgmt-oob`. `get_interfaces` lists all of them; `get_facts` `interface_list` is its keys. A
   brouter port's IP (`Port1/3` in `show ip interface`) is reported on the
   port (`1/3`). MACs through `napalm.base.helpers.mac` (upper case).
 - API naming of MLTs is inconsistent (9.4): `mac-fdb` and `vlan/*` use
@@ -361,13 +360,10 @@ without a message; accounts created later show the secret as `********`.
   interfaces whose name does not carry the VLAN), `get_modules`,
   `get_chassis_members` (no stacking). NAPALM's `test_method_signatures`
   rejects public methods `NetworkDriver` does not have, so the optional
-  ones are on `FEDiscoveryDriver` (`napalm_fe/discovery.py`, driver
-  `fe_discovery` through the package `napalm_fe_discovery`), like
-  orb-agent's own subclasses of the Cisco drivers. NetBox only links a LAG
+  ones are on `FEDiscoveryDriver` (package `napalm_fe_discovery`, driver
+  `fe_discovery`). NetBox only links a LAG
   member to an aggregate of type `lag`; orb-agent's built-in patterns do not
-  know `MLT-`, so users add `interface_patterns` (docs/fe.rst). orb-agent
-  also ships its own `extreme_vsp` driver (untested on devices by its own
-  note).
+  know `MLT-`, so users add `interface_patterns` (docs/fe.rst). 
 
 ## Local lab (this machine, 2026-11-26)
 
@@ -499,7 +495,7 @@ Design and state (verified on the 9.4 VM, 2026-11-20):
   `:enable` have no description and may switch token authentication off for
   the whole switch, so they are never called. Tokens and the `debugLog` of
   error bodies never reach logs or exceptions. `ssl_verify=False` disables
-  urllib3's InsecureRequestWarning (like NAPALM's NX-API client)
+  urllib3's InsecureRequestWarning
 - getters read JSON only (GET endpoints listed in `docs/fe.rst`); ping /
   traceroute use the API's operations (`api.post`). Until 2026-11-26 the
   driver also ran CLI commands through `POST /v0/operation/system/cli`

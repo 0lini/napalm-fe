@@ -8,7 +8,7 @@ from napalm import get_network_driver
 from napalm.base import NetworkDriver
 
 from napalm_fe import FEDriver
-from napalm_fe.discovery import FEDiscoveryDriver
+from napalm_fe_discovery import FEDiscoveryDriver
 
 from .conftest import FakeOpenApiSession
 

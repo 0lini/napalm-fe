@@ -1,7 +1,6 @@
 """Test fixtures for the NAPALM getter tests (mocked device)."""
 
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlencode
 
 import pytest
 from napalm.base.test import conftest as parent_conftest
@@ -50,8 +49,8 @@ class FakeOpenApiSession(BaseTestDouble):
 
     The file name is the path (and query) with every character that is not a
     letter or digit replaced by ``_``:
-    ``/v0/state/forwarding/ip-arp?vr_name=TEST`` ->
-    ``_v0_state_forwarding_ip_arp_vr_name_TEST.json``. An optional
+    ``/v0/state/forwarding/mac-fdb`` -> ``_v0_state_forwarding_mac_fdb.json``.
+    An optional
     ``<name>.date`` file holds the reply's ``Date`` header (the switch's
     time), which becomes ``last_date``.
     """
@@ -63,10 +62,9 @@ class FakeOpenApiSession(BaseTestDouble):
         self.requests = []
         self.last_date = None
 
-    def get(self, path, params=None):
-        request = path + ("?" + urlencode(params) if params else "")
-        self.requests.append(request)
-        name = self.sanitize_text(request)
+    def get(self, path):
+        self.requests.append(path)
+        name = self.sanitize_text(path)
         try:
             self.last_date = parsedate_to_datetime(
                 self.read_txt_file(self.find_file(name + ".date")).strip()
