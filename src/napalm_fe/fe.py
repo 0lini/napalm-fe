@@ -11,7 +11,7 @@ import ipaddress
 from typing import Any, Dict, List, Optional, Union
 from urllib.parse import quote
 
-from napalm.base import NetworkDriver, models
+from napalm.base import models
 from napalm.base.exceptions import (
     CommandErrorException,
     ConnectionClosedException,
@@ -19,16 +19,15 @@ from napalm.base.exceptions import (
 )
 
 from napalm_fe import openapi_parsers
+from napalm_fe.base import FEDriverBase
 from napalm_fe.openapi import DEFAULT_PORT, OpenApiSession
 
 # small GET endpoint for is_alive (the API's request limits)
 ALIVE_PATH = "/v0/state/capabilities/openapi"
 
 
-class FEDriver(NetworkDriver):
-    """NAPALM driver for Extreme Networks Fabric Engine."""
-
-    platform = "fe"
+class FEDriver(FEDriverBase):
+    """NAPALM driver for Extreme Networks Fabric Engine (OpenAPI)."""
 
     def __init__(
         self,
@@ -46,16 +45,10 @@ class FEDriver(NetworkDriver):
         * ``ssl_verify`` (default ``False``): check the API's TLS certificate;
           ``True`` or the path of a CA bundle.
         """
-        self.hostname = hostname
-        self.username = username
-        self.password = password
-        self.timeout = timeout
-        optional_args = optional_args or {}
-
-        self.port = int(optional_args.get("port", DEFAULT_PORT))
-        self.ssl_verify: Union[bool, str] = optional_args.get("ssl_verify", False)
+        super().__init__(hostname, username, password, timeout, optional_args)
+        self.port = int(self.optional_args.get("port", DEFAULT_PORT))
+        self.ssl_verify: Union[bool, str] = self.optional_args.get("ssl_verify", False)
         self.api: Optional[OpenApiSession] = None
-        self.profile = [self.platform]
 
     # ------------------------------------------------------------------
     # Connection handling
@@ -104,15 +97,10 @@ class FEDriver(NetworkDriver):
     # Getters
     # ------------------------------------------------------------------
 
-    def get_facts(self) -> models.FactsDict:
-        """Return a set of facts about the device.
-
-        ``interface_list`` holds the interfaces of ``get_interfaces``.
-        """
-        facts = openapi_parsers.facts(
+    def _facts(self) -> Dict[str, Any]:
+        return openapi_parsers.facts(
             self._api_get("/v0/state/system"), self._api_get("/v0/configuration/dns")
         )
-        return {**facts, "interface_list": list(self.get_interfaces())}  # type: ignore[typeddict-item]
 
     def get_environment(self) -> models.EnvironmentDict:
         """Return fans and power supplies.
@@ -170,25 +158,8 @@ class FEDriver(NetworkDriver):
         """Return the IPv4 and IPv6 addresses of the IP interfaces."""
         return openapi_parsers.interfaces_ip(self._ip_interfaces())
 
-    def get_lldp_neighbors(self) -> Dict[str, List[models.LLDPNeighborDict]]:
-        """Return LLDP neighbors (the system name, or the chassis ID without one)."""
-        return {
-            port: [
-                {
-                    "hostname": n["remote_system_name"] or n["remote_chassis_id"],
-                    "port": n["remote_port"],
-                }
-                for n in neighbors
-            ]
-            for port, neighbors in self.get_lldp_neighbors_detail().items()
-        }
-
-    def get_lldp_neighbors_detail(self, interface: str = "") -> models.LLDPNeighborsDetailDict:
-        """Return detailed LLDP neighbor information."""
-        detail = openapi_parsers.lldp_neighbors_detail(self._api_get("/v0/state/lldp"))
-        if interface:
-            detail = {port: n for port, n in detail.items() if port == interface}
-        return detail
+    def _lldp_neighbors_detail(self) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
+        return openapi_parsers.lldp_neighbors_detail(self._api_get("/v0/state/lldp"))
 
     def get_arp_table(self, vrf: str = "") -> List[models.ARPTableDict]:
         """Return the ARP table, optionally for a given VRF."""
@@ -229,16 +200,10 @@ class FEDriver(NetworkDriver):
             self._api_get("/v0/configuration/snmp"), self._api_get("/v0/state/system")
         )
 
-    def get_network_instances(self, name: str = "") -> Dict[str, models.NetworkInstanceDict]:
-        """Return the VRFs and their IP interfaces (names of ``get_interfaces_ip``).
-
-        ``GlobalRouter`` (VRF 0) is the ``DEFAULT_INSTANCE``, every other VRF
-        (also ``MgmtRouter``) an ``L3VRF``; no route distinguisher in the API.
-        """
-        result = openapi_parsers.network_instances(
+    def _network_instances(self) -> Dict[str, models.NetworkInstanceDict]:
+        return openapi_parsers.network_instances(
             self._api_get("/v0/configuration/vrf"), self._ip_interfaces()
         )
-        return {k: v for k, v in result.items() if k == name} if name else result
 
     def get_ipv6_neighbors_table(self) -> List[models.IPV6NeighborDict]:
         """Return the IPv6 neighbor table of all VRFs (with the switch's own
@@ -253,18 +218,9 @@ class FEDriver(NetworkDriver):
         """
         return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))
 
-    def get_route_to(
-        self, destination: str = "", protocol: str = "", longer: bool = False
-    ) -> Dict[str, models.RouteDict]:
-        """Return the routes to ``destination`` from the routing tables of all VRFs.
-
-        Without ``longer`` the most specific matching prefixes, with
-        ``longer`` every prefix within ``destination``. No protocol attributes
-        (``state/route`` has no BGP path attributes).
-        """
-        return openapi_parsers.route_to(
-            self._api_get("/v0/state/route"), destination, protocol, longer
-        )
+    def _routes(self) -> List[Dict[str, Any]]:
+        """``state/route`` (all VRFs; no BGP path attributes in the API)."""
+        return openapi_parsers.routes(self._api_get("/v0/state/route"))
 
     # ------------------------------------------------------------------
     # NetBox discovery (orb-agent device-discovery calls these when a driver

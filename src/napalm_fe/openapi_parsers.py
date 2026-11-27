@@ -529,18 +529,16 @@ def ipv6_neighbors(tables: List[Dict]) -> List[models.IPV6NeighborDict]:
     return result
 
 
-def route_to(
-    routes: List[Dict], destination: str, protocol: str = "", longer: bool = False
-) -> Dict[str, List[models.RouteDict]]:
-    """``state/route`` (all VRFs) -> NAPALM ``get_route_to``.
+def routes(state: List[Dict]) -> List[Dict[str, Any]]:
+    """``state/route`` (all VRFs) -> ``{"prefix": "<network>", **RouteDict}``
+    (``base.select_routes`` picks the routes of ``get_route_to``).
 
-    Without ``longer`` the most specific prefixes containing ``destination``
-    (an address or a prefix) in each VRF; with ``longer`` every prefix within
-    it. ``protocol`` filters by origin (``bgp``, ``static``, ``connected``, ...).
+    ``protocol`` is the lower case origin (``bgp``, ``static``, ...;
+    ``DIRECT`` is ``connected``). No protocol attributes (no BGP path
+    attributes in the API).
     """
-    target = ipaddress.ip_network(destination, strict=False) if destination else None
-    matches = []
-    for route in routes:
+    result: List[Dict[str, Any]] = []
+    for route in state:
         prefix = route.get("prefix", {})
         try:
             network = ipaddress.ip_network(
@@ -549,26 +547,11 @@ def route_to(
         except (KeyError, ValueError):
             continue
         origin = route.get("origin", "")
-        name = ROUTE_PROTOCOLS.get(origin, origin.lower())
-        if protocol and name != protocol.lower():
-            continue
-        if target is not None:
-            inner, outer = (network, target) if longer else (target, network)
-            if network.version != target.version or not inner.subnet_of(outer):  # type: ignore[arg-type]
-                continue
-        matches.append((network, name, route))
-    if target is not None and not longer:
-        best: Dict[str, int] = {}  # longest match per VRF
-        for network, _, route in matches:
-            vrf = route.get("vrName", "")
-            best[vrf] = max(best.get(vrf, 0), network.prefixlen)
-        matches = [m for m in matches if m[0].prefixlen == best[m[2].get("vrName", "")]]
-    result: Dict[str, List[models.RouteDict]] = {}
-    for network, name, route in matches:
         active = route.get("status") == "ACTIVE"
-        result.setdefault(str(network), []).append(
+        result.append(
             {
-                "protocol": name,
+                "prefix": str(network),
+                "protocol": ROUTE_PROTOCOLS.get(origin, origin.lower()),
                 "current_active": active,
                 "last_active": False,
                 "age": int(route.get("age", -1)),
