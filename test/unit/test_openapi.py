@@ -161,6 +161,10 @@ def test_driver_open_close(monkeypatch):
         def close(self):
             opened.append("closed")
 
+        def get(self, path):
+            opened.append(path)
+            return {}
+
     monkeypatch.setattr("napalm_fe.fe.OpenApiSession", Session)
     driver = FEDriver(
         "192.0.2.10", "rwa", "secret", optional_args={"port": "8443", "ssl_verify": "/etc/ca.pem"}
@@ -168,6 +172,7 @@ def test_driver_open_close(monkeypatch):
     driver.open()
     assert opened == [("192.0.2.10", 8443, "/etc/ca.pem", 60)]
     assert driver.is_alive() == {"is_alive": True}
+    assert opened[-1] == "/v0/state/capabilities/openapi"
     driver.close()
     assert opened[-1] == "closed"
     assert driver.is_alive() == {"is_alive": False}
@@ -235,3 +240,20 @@ def test_post_operation(monkeypatch):
     assert (method, url.rsplit("/rest/openapi", 1)[1]) == ("POST", path)
     assert kwargs["json"] == {"count": 2} and kwargs["timeout"] == 30
     assert session.post(path, {}) is None  # 204 without a body
+
+
+def test_is_alive_asks_the_switch():
+    driver = _api_driver("test_is_alive")
+
+    def unreachable(path):
+        raise ConnectionException("OpenAPI GET ... failed: Read timed out")
+
+    def refused(path):
+        raise CommandErrorException("OpenAPI GET ... failed: HTTP 503")
+
+    driver.api.get = unreachable
+    assert driver.is_alive() == {"is_alive": False}
+    driver.api.get = refused  # the API answered
+    assert driver.is_alive() == {"is_alive": True}
+    driver.api.token = None
+    assert driver.is_alive() == {"is_alive": False}

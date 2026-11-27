@@ -21,6 +21,9 @@ from napalm.base.exceptions import (
 from napalm_fe import openapi_parsers
 from napalm_fe.openapi import DEFAULT_PORT, OpenApiSession
 
+# small GET endpoint for is_alive (the API's request limits)
+ALIVE_PATH = "/v0/state/capabilities/openapi"
+
 
 class FEDriver(NetworkDriver):
     """NAPALM driver for Extreme Networks Fabric Engine."""
@@ -77,8 +80,16 @@ class FEDriver(NetworkDriver):
             self.api = None
 
     def is_alive(self) -> models.AliveDict:
-        """Whether the session holds a token (no request to the switch)."""
-        return {"is_alive": self.api is not None and self.api.token is not None}
+        """Whether the API answers (one small GET; an expired token is renewed)."""
+        if self.api is None or self.api.token is None:
+            return {"is_alive": False}
+        try:
+            self.api.get(ALIVE_PATH)
+        except ConnectionException:
+            return {"is_alive": False}
+        except CommandErrorException:
+            pass  # the API answered, with an error
+        return {"is_alive": True}
 
     def _api(self) -> OpenApiSession:
         if self.api is None:

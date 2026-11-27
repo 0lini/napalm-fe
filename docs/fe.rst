@@ -77,6 +77,7 @@ Method                         OpenAPI request (GET unless noted, below ``/rest/
 ``get_route_to``               ``v0/state/route``
 ``ping``                       POST ``v0/operation/system/ping/<type>/host/<host>/:transmit``
 ``traceroute``                 POST ``v0/operation/system/traceroute/<type>/host/<host>/:transmit``
+``is_alive``                   ``v0/state/capabilities/openapi``
 ============================== ==========================================================
 
 Not implemented, because the API has no such data (Fabric Engine 9.4 schema
@@ -149,6 +150,7 @@ _____________
   ``timeout`` is not passed on (with ``timeoutInterval`` every ping of Fabric
   Engine 9.4 times out). VRF names are sent in lower case. ``ping`` and
   ``traceroute`` return a refused or timed-out operation as ``error``.
+* ``is_alive`` sends one small GET (``v0/state/capabilities/openapi``).
 
 
 NetBox discovery
