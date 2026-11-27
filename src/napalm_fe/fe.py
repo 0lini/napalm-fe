@@ -1,10 +1,11 @@
-"""NAPALM driver for Extreme Networks Fabric Engine (formerly VOSS / VSP).
+"""NAPALM driver for Extreme Networks Fabric Engine over the OpenAPI (``fe``).
 
 The driver only uses the switch's OpenAPI (HTTPS, Fabric Engine 9.3.1 or
 later with a Premier license, ``openapi local-mgmt enable``): JSON from its
 GET endpoints and its ping / traceroute operations. No CLI: getters whose
 data the API does not have (counters, BGP, NTP state, the configuration as
-text) are not implemented, and so are ``cli()`` and configuration changes.
+text) are not implemented here - the SSH driver (``fe_ssh``) has them - and
+neither are ``cli()`` and configuration changes.
 """
 
 import ipaddress

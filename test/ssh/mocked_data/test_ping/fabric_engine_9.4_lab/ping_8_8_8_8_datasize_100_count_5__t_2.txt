@@ -1,0 +1,11 @@
+
+Sending ping in context grt 
+PING 8.8.8.8: 92 data bytes
+100 bytes from 8.8.8.8: icmp_seq=0. time=76.018 ms
+100 bytes from 8.8.8.8: icmp_seq=1. time=75.461 ms
+100 bytes from 8.8.8.8: icmp_seq=2. time=64.976 ms
+100 bytes from 8.8.8.8: icmp_seq=3. time=60.026 ms
+100 bytes from 8.8.8.8: icmp_seq=4. time=57.768 ms
+----8.8.8.8 PING Statistics----
+5 packets transmitted, 5 packets received, 0% packet loss
+round-trip (ms)  min/avg/max = 57.768/66.849/76.018

@@ -52,8 +52,8 @@
     4052
    ],
    "dynamicVlans": [
-    4052,
-    4051
+    4051,
+    4052
    ],
    "isBrouter": false,
    "portType": "TRUNK",
@@ -125,7 +125,7 @@
    "dynamicVlans": [],
    "isBrouter": false,
    "portType": "ACCESS",
-   "portVlan": 0,
+   "portVlan": 10,
    "pvlan": "NONE",
    "spbMcastEnabled": false,
    "untaggedEgress": false

@@ -110,7 +110,7 @@
   "interfaceName": "1:9",
   "interfaceSettings": {
    "portType": "ACCESS",
-   "portVlan": 0,
+   "portVlan": 10,
    "allowedVlans": [],
    "dynamicVlans": [],
    "spbMcastEnabled": false,

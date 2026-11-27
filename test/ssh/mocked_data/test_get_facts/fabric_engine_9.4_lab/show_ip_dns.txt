@@ -1,0 +1,7 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:35 2026 UTC
+************************************************************************************
+	DNS Default Domain Name : 
+	DNS Default Domain Name Origin: 
+	DNS Host Name: fe1
+	No DNS server configured

@@ -1,0 +1,44 @@
+{
+    "1": {
+        "interfaces": [],
+        "name": "Default"
+    },
+    "10": {
+        "interfaces": [
+            "1/5",
+            "1/6",
+            "1/9",
+            "MLT-1"
+        ],
+        "name": "users"
+    },
+    "20": {
+        "interfaces": [
+            "1/6",
+            "MLT-1"
+        ],
+        "name": "servers"
+    },
+    "30": {
+        "interfaces": [
+            "1/6"
+        ],
+        "name": "voice"
+    },
+    "4048": {
+        "interfaces": [],
+        "name": "onboarding-vlan"
+    },
+    "4051": {
+        "interfaces": [
+            "MLT-512"
+        ],
+        "name": "VLAN-4051"
+    },
+    "4052": {
+        "interfaces": [
+            "MLT-512"
+        ],
+        "name": "VLAN-4052"
+    }
+}

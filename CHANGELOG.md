@@ -6,15 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First release (0.1.0). Requires Python 3.10+, NAPALM 5 and Fabric Engine
-9.3.1 or later with a Premier license (OpenAPI). Tested on Fabric Engine 9.4
-(GNS3 VM, see `docs/fe.rst`).
+First release (0.1.0). Requires Python 3.10+ and NAPALM 5; `fe` needs Fabric
+Engine 9.3.1 or later with a Premier license (OpenAPI), `fe_ssh` SSH access.
+Tested on Fabric Engine 9.4 (GNS3 VM, see `docs/fe.rst`).
 
 ### Added
 
 - NAPALM driver `fe` for Extreme Networks Fabric Engine (formerly VOSS):
   `get_network_driver("fe")`. Read-only, and uses only the switch's native
   OpenAPI (HTTPS, token authentication, JSON) - no CLI.
+- NAPALM driver `fe_ssh`: the same getters over SSH (Netmiko, CLI `show`
+  commands), with the same interface names and values where the CLI has
+  the data, plus `get_interfaces_counters`, temperature / CPU / memory in
+  `get_environment`, `get_bgp_neighbors`, `get_bgp_neighbors_detail`,
+  `get_bgp_config`, `get_ntp_stats`, `get_config` and `cli()`; `ping` with
+  `source_interface`. Read-only.
 - Getters: `get_facts`, `get_environment` (fans and power supplies),
   `get_interfaces` (ports, MLTs `MLT-1`, VLAN interfaces `Vlan10`, loopbacks
   `Clip1`, `mgmt-oob`; a port without link reports its highest supported
@@ -26,6 +32,6 @@ First release (0.1.0). Requires Python 3.10+, NAPALM 5 and Fabric Engine
   operations. The same interface names in every getter, MAC addresses in
   NAPALM's format.
 - NetBox discovery (orb-agent): `get_interfaces_lag` and
-  `get_interfaces_vlans`. Tested end to end with
+  `get_interfaces_vlans` (both drivers). Tested end to end with
   NetBox 4.7, Diode and orb-agent.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.

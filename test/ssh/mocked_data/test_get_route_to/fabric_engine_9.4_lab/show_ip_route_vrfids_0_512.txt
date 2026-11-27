@@ -1,0 +1,65 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:01:05 2026 UTC
+************************************************************************************
+========================================================================================================================
+                                                IP Route - GlobalRouter
+========================================================================================================================
+                                                     NH                      INTER   
+DST             MASK            NEXT                 VRF/ISID         COST   FACE     PROT   AGE TYPE   PRF ACCESS      
+------------------------------------------------------------------------------------------------------------------------
+1.0.4.0         255.255.255.0   192.0.2.10           GlobalRouter     1      10       BGP    0   IB     45  Trusted     
+1.0.4.128       255.255.255.128 192.0.2.10           GlobalRouter     1      10       BGP    0   IB     45  Trusted     
+8.8.8.8         255.255.255.255 192.0.2.10           GlobalRouter     1      10       BGP    0   IB     45  Trusted     
+10.20.0.0       255.255.255.0   192.0.2.10           GlobalRouter     1      10       BGP    0   IB     45  Trusted     
+10.30.0.0       255.255.255.0   192.0.2.10           GlobalRouter     10     10       STAT   0   IB     5   Trusted     
+192.0.2.0       255.255.255.0   192.0.2.1            -                1      10       LOC    0   DB     0   Trusted     
+203.0.113.0     255.255.255.0   192.0.2.2            GlobalRouter     1      10       BGP    0   IB     45  Trusted     
+203.0.113.1     255.255.255.255 203.0.113.1          -                1      0        LOC    0   DB     0   Trusted     
+203.0.113.100   255.255.255.255 192.0.2.10           GlobalRouter     1      10       BGP    0   IB     45  Trusted     
+
+9 out of 9 Total Num of Route Entries, 9 Total Num of Dest Networks displayed.
+------------------------------------------------------------------------------------------------------------------------
+TYPE Legend:
+I=Indirect Route, D=Direct Route, A=Alternative Route, B=Best Route, E=Ecmp Route, 
+U=Unresolved Route, N=Not in HW, F=Replaced by FTN, V=IPVPN Route, S=SPBM Route, R=Remote SPBM Route
+PROTOCOL Legend:
+v=Inter-VRF route redistributed
+
+
+========================================================================================================================
+                                                  IP Route - VRF test
+========================================================================================================================
+                                                     NH                      INTER   
+DST             MASK            NEXT                 VRF/ISID         COST   FACE     PROT   AGE TYPE   PRF ACCESS      
+------------------------------------------------------------------------------------------------------------------------
+10.3.0.0        255.255.255.252 10.3.0.1             -                1      1/3      LOC    0   DB     0   Trusted     
+10.30.0.0       255.255.255.128 10.3.0.2             test             1      1/3      STAT   0   IB     5   Trusted     
+10.40.0.0       255.255.255.0   10.3.0.2             test             1      1/3      STAT   0   IB     5   Trusted     
+198.51.100.0    255.255.255.0   198.51.100.1         -                1      20       LOC    0   DB     0   Trusted     
+
+4 out of 4 Total Num of Route Entries, 4 Total Num of Dest Networks displayed.
+------------------------------------------------------------------------------------------------------------------------
+TYPE Legend:
+I=Indirect Route, D=Direct Route, A=Alternative Route, B=Best Route, E=Ecmp Route, 
+U=Unresolved Route, N=Not in HW, F=Replaced by FTN, V=IPVPN Route, S=SPBM Route, R=Remote SPBM Route
+PROTOCOL Legend:
+v=Inter-VRF route redistributed
+
+
+========================================================================================================================
+                                               IP Route - VRF MgmtRouter
+========================================================================================================================
+                                                     NH                      INTER   
+DST             MASK            NEXT                 VRF/ISID         COST   FACE     PROT   AGE TYPE   PRF ACCESS      
+------------------------------------------------------------------------------------------------------------------------
+
+0 out of 0 Total Num of Route Entries, 0 Total Num of Dest Networks displayed.
+------------------------------------------------------------------------------------------------------------------------
+TYPE Legend:
+I=Indirect Route, D=Direct Route, A=Alternative Route, B=Best Route, E=Ecmp Route, 
+U=Unresolved Route, N=Not in HW, F=Replaced by FTN, V=IPVPN Route, S=SPBM Route, R=Remote SPBM Route
+PROTOCOL Legend:
+v=Inter-VRF route redistributed
+
+
+Info: No VRF exists with id: 2-511 

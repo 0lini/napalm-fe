@@ -5,14 +5,25 @@ Read `README.md` first for the user-facing behaviour.
 
 ## Branches
 
-`main` is the core: a read-only driver that uses only the switch's native
-OpenAPI - JSON from GET endpoints and the ping / traceroute operations, no
-CLI at all (the user's decision, 2026-11-26: first SSH was dropped, then the
-API's CLI operation). The former SSH driver and the CLI-operation variant
-(BGP, NTP stats, counters, `get_config`, merge, `cli()` with real test data)
-are in the history (`915a884`, `bf9d1a3`) and in `archive/full`. The feature
-branches below are the former SSH `main` plus one feature each; they all
-need the CLI (or SCP), so they do not fit `main` any more.
+`main` is the core: two read-only drivers with a shared base
+(`FEDriverBase`, `base.py`), one per transport (structure like NAPALM's two
+drivers for one OS; do not say so in code or docs):
+
+- `fe` (`FEDriver`): only the switch's native OpenAPI - JSON from GET
+  endpoints and the ping / traceroute operations, never the API's CLI
+  operation (the user's decision, 2026-11-26).
+- `fe_ssh` (`FESSHDriver`, package `napalm_fe_ssh` so that
+  `get_network_driver("fe_ssh")` finds it): SSH (Netmiko `extreme_vsp`) and
+  the CLI's `show` commands; the same getters, names and values as `fe`
+  where the CLI has the data, plus counters, environment, BGP, NTP stats,
+  `get_config` and `cli()` (the user's decision, 2026-11-27: SSH back as an
+  alternative, "parity + CLI extras"). No configuration management.
+
+The former SSH driver and the CLI-operation variant (merge with real test
+data) are in the history (`915a884`, `bf9d1a3`, `0a506f6`) and in
+`archive/full`; `cli_parsers.py` reuses their parsers. The feature branches
+below are the former SSH `main` plus one feature each (configuration
+changes, SCP); they are not merged.
 
 | Branch | Feature |
 |--------|---------|
@@ -31,13 +42,18 @@ behaviour, safety rules) stay here so they are not lost.
 
 | Path | What |
 |------|------|
-| `src/napalm_fe/fe.py` | The driver (`FEDriver`): connection and getters |
+| `src/napalm_fe/base.py` | `FEDriverBase`: getters both drivers share (facts' `interface_list`, LLDP summary, filters, `select_routes`) and the hooks the transports implement |
+| `src/napalm_fe/fe.py` | `FEDriver` (`fe`, OpenAPI): connection and getters |
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, POST operations, `Date` header) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
-| `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` |
+| `src/napalm_fe/fe_ssh.py` | `FESSHDriver` (`fe_ssh`, SSH): connection, `_send_command` / `_show`, getters |
+| `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output |
+| `src/napalm_fe_ssh/__init__.py` | Module `get_network_driver("fe_ssh")` imports; only imports `FESSHDriver` |
+| `test/unit/mocked_data/<test>/<case>/` | `fe` test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` |
+| `test/ssh/mocked_data/<test>/<case>/` | `fe_ssh` test data: raw output per command (`<command>.txt`, with the banner) + `expected_result.json` |
 | `test/unit/openapi/` | Trimmed schema and the list of supported operations (9.4) |
-| `test/unit/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
-| `test/unit/test_*.py` | Unit tests for the session, operations, discovery driver |
+| `test/<unit\|ssh>/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
+| `test/<unit\|ssh>/test_*.py` | Unit tests for the transports, operations, discovery getters |
 | `docs/fe.rst` | User docs / caveats in the format of NAPALM's `docs/support/<driver>.rst` (keep in sync with the code) |
 
 ## Commands
@@ -54,18 +70,25 @@ Run all of them before every commit, and only commit when they pass
 
 ## Conventions
 
-- Native API only: no CLI operation (`/v0/operation/system/cli`), no SSH.
-  A getter whose data no GET endpoint has stays unimplemented (the base
-  class raises `NotImplementedError`); the full 9.4 schema has been
+- `fe`: native API only, never the CLI operation (`/v0/operation/system/cli`).
+  A getter whose data no GET endpoint has stays unimplemented in `fe` (the
+  base class raises `NotImplementedError`); the full 9.4 schema has been
   searched (2026-11-26: no counters, CPU, memory, temperature, BGP, NTP
   state, configuration text; telemetry only as push to the switch's own
   agent, `subscription/stats`).
-- Structure: transport code in a few primitives (`open`, `close`, `is_alive`, `_api_get`, `api.post`;
-  they reach the API through `_api`). Converters live in
-  `openapi_parsers.py`, take decoded JSON and return plain data.
-- Every converter change needs a real API response in `mocked_data/` (or
-  inline in a unit test) that covers it; inventing content is not allowed
-  (trimming is fine).
+- `fe_ssh`: `show` commands only (and `ping` / `traceroute`, `more` of the
+  startup config); never configuration commands. Same names and values as
+  `fe` where the CLI has the same data; differences are listed in
+  `docs/fe.rst` ("Differences from fe"). After a change, compare both
+  drivers live on the lab switch (getter by getter).
+- Structure: transport code in a few primitives (`fe`: `open`, `close`,
+  `is_alive`, `_api_get`, `api.post`, through `_api`; `fe_ssh`: `open`,
+  `close`, `is_alive`, `_send_command`, `_show`, through `_ssh`). Converters
+  live in `openapi_parsers.py` / `cli_parsers.py` and return plain data;
+  what both share (route selection, filters) in `base.py`.
+- Every converter change needs a real API response / CLI output in
+  `mocked_data/` (or inline in a unit test) that covers it; inventing
+  content is not allowed (trimming is fine).
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
 - The driver is standalone: do not refer to other NAPALM drivers ("like IOS",
   "like NX-OS", ...) in code, tests or docs; describe the behaviour itself.
@@ -80,8 +103,11 @@ Run all of them before every commit, and only commit when they pass
    path (with query) with every character that is not a letter or digit
    replaced by `_` (NAPALM's `sanitize_text`): `/v0/state/system` ->
    `_v0_state_system.json`. Remove `debugLog` from error bodies. In the
-   local lab `capture.py` does this (see below). Name the case after the
-   software, not the hardware, e.g. `fabric_engine_9.4_lab`.
+   local lab `capture.py` does this (see below). `fe_ssh`: the output of
+   each command (as Netmiko returns it, with the banner) in
+   `test/ssh/mocked_data/test_<getter>/<case>/<command>.txt` (`show ip arp`
+   -> `show_ip_arp.txt`); in the local lab `capture_ssh.py`. Name the case
+   after the software, not the hardware, e.g. `fabric_engine_9.4_lab`.
 
 2. **Anonymise and review** before anything else: replace hostnames (own and
    LLDP neighbours), domain names, IP addresses (use 192.0.2.0/24,
@@ -98,7 +124,9 @@ Run all of them before every commit, and only commit when they pass
 
    ```bash
    NAPALM_TEST_MOCK=0 NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> \
-   NAPALM_PASSWORD=<pw> pytest test/unit/test_getters.py
+   NAPALM_PASSWORD=<pw> NAPALM_OPTIONAL_ARGS='{"port": 9443}' \
+   pytest test/unit/test_getters.py       # fe; test/ssh/test_getters.py
+                                          # with {"port": 22} for fe_ssh
    ```
 
    Getters that fail, or return empty results where the switch has data, are
@@ -108,18 +136,24 @@ Run all of them before every commit, and only commit when they pass
 ### Safety rules for the switch
 
 - Against a switch: only `GET` requests, the token request and the ping /
-  traceroute operations, unless the user explicitly allows writing on a lab
-  switch (lab setup itself uses the console and the CLI operation, see
-  "Local lab").
+  traceroute operations (API), `show` / `ping` / `traceroute` / `more`
+  (SSH), unless the user explicitly allows writing on a lab switch (lab setup
+  itself uses the console and the CLI operation, see "Local lab"; the user
+  allowed writing on the lab switches on 2026-11-27).
+- Never send `ping ... -s` (continuous ping): it does not end, the Netmiko
+  read times out (seen on 9.4, 2026-11-27; Ctrl-C ends it).
 - Never call `auth-token/:disable` / `:enable` (they may switch token
   authentication off for the whole switch).
 - Never send commands that ask for a password (`username <name> level <l>`,
   `cli password ...`) through the OpenAPI CLI operation: on 9.4 the main
   process `cbcp-main.x` crashed and the switch rebooted (core file in
   `/intflash/coreFiles/1/`, 2026-11-21). Accounts: `configuration/accounts`.
-- Never ask for CLI help (`reset ?` etc.) over SSH: the line stays in the
-  input buffer and a later newline runs it (9.4: `reset ?` became `reset`
-  with its (y/n) question; the next command was taken as the answer).
+- CLI help (`?`) over SSH only in a session of its own (the user allowed it
+  on 2026-11-27): write `<command> ?` without a newline, read, send Ctrl-U,
+  disconnect. The line stays in the input buffer and a later newline runs
+  it (9.4: `reset ?` became `reset` with its (y/n) question; the next
+  command was taken as the answer). Never for commands that change
+  something (`reset`, `boot`, `delete`, ...).
 - Never save the configuration and never run `save config`, `boot`,
   `reset`, `delete`, `copy` or `source` by hand.
 
@@ -282,11 +316,12 @@ and a reboot; then `admin` / `admin` with a forced complex password, roles
 admin / privilege / operator / security / auditor, users with `password
 create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 
-Not implemented in `main` (no data in the API's GET endpoints): interface
-counters, BGP (3 getters), NTP stats / peers, `get_config`, `cli()`,
-configuration management; optics (no transceiver in the lab VM to test
-`state/transceiver/{port}`), probes, firewall policies. Implement only with
-real captures. What the Fabric Engine
+Not implemented in `fe` (no data in the API's GET endpoints): interface
+counters, BGP (3 getters), NTP stats, `get_config`, `cli()` (all in
+`fe_ssh`). Not implemented in either: NTP peers (Fabric Engine has NTP
+servers only), configuration management, optics (no transceiver in the lab
+VM to test `state/transceiver/{port}`), probes, firewall policies.
+Implement only with real captures. What the Fabric Engine
 9.4 VM cannot do (local lab, 2026-11-26), so it cannot provide test data:
 no transceiver ports (`state/transceiver/1:1`: 422 "not a transceiver
 port"); no IPv6 dataplane (no ping / ND answer, neither between the VMs nor
@@ -308,6 +343,48 @@ Accounts: `POST configuration/accounts` ignores `enabled: false` (PATCH
 `{"enabled": false}` alone works; with a secret: 422 "Cannot update user
 password and user state at the same time"), some passwords give 422
 without a message; accounts created later show the secret as `********`.
+
+## SSH driver findings (9.4 lab, 2026-11-27)
+
+- Netmiko does not enter privileged EXEC by itself; NAPALM's
+  `_netmiko_open` does (`enable()`). In user EXEC `show interfaces
+  gigabitEthernet`, `show lldp neighbor` etc. are `% Invalid input`.
+- SSH sessions print the `Command Execution Time` banner before every
+  command's output: `get_interfaces` takes the switch's clock from it
+  (`last_flapped`); `get_config` removes it. Large tables start with
+  `Please widen the terminal ...` (removed).
+- `ping` accepts its options only in this order: `ping <dest> [datasize
+  <28-9216>] [count <1-9999>] [-t <1-120>] [vrf <name>] [source <ip> |
+  interface gigabitEthernet <port> | interface vlan <id>]` (`count 2
+  datasize 100` and `source ... vrf ...` are `% Invalid input`); no TTL;
+  `-s` is a continuous ping (never send it). One probe prints only `<host> is
+  alive`; several print the answers and `N packets transmitted, M packets
+  received`; no answer: `ping: timeout` / `no answer from <host>`; a VRF ping
+  without answer adds `Please specify a sourceIp for a VRF ping!`; an
+  unresolvable name `Unknown Destination: <name>`. IPv6 addresses are
+  printed uncompressed.
+- `traceroute <dest> [<size>] [-m <ttl>] [-p <port>] [-q <probes>] [-v]
+  [-w <wait>] [vrf <name>] [source <ip>]` (in this order; `-q` after `-w` is
+  invalid). Hops: ` 1  192.0.2.10  61.469 ms 81.231 ms 76.225 ms`, ` 1  * *
+  *`.
+- `show ip route vrfids 0-512` / `show ipv6 route vrfids 0-512`: one table
+  per VRF (`IP Route - GlobalRouter`, `... - VRF test`); MgmtRouter's table
+  is empty, its routes are in `show mgmt ip route` (interface `Mgmt-oob1`).
+  INTER FACE: VLAN ID, port, `0` for a loopback's own route; TYPE `B` = best.
+- `show ipv6 neighbor vrfids 0-512`: two lines per entry (address with a
+  trailing `/`, then the MAC). `show ip arp vrf <unknown>`: `Error: The VRF
+  Name entered does not correspond to any VRF`.
+- `show vlan members` lists an MLT's member ports, not the MLT; the driver
+  maps them through `show mlt`. `show mlt` has no members for an LACP MLT
+  without active links (fe2 MLT 2).
+- `show interfaces gigabitEthernet` has every port table (Port Interface,
+  Port Name, Port State, Port Config L1 with the advertised speeds, Port
+  Vlans, Brouter Port Ip, ...); `Port Vlans` is printed twice.
+- The CLI has no MTU for VLAN interfaces (`show interfaces vlan` only has
+  the IPv6 MTU and a reassembly size) and no speed of the management port.
+- Comparing both drivers on fe1 / fe2 found an `fe` bug: the API spells the
+  LLDP capabilities `WLAN_AP` / `STATION_ONLY` (fixed). Remaining
+  differences are documented in `docs/fe.rst`.
 
 ## Native API sources (2026-11-26)
 
@@ -409,7 +486,9 @@ compute API with basic auth gns3/gns3lab: DELETE
 - `feapi.py N get <path>` / `cli "<cmd>"` / `config <file>` for manual
   requests; `capture.py N <case> [test ...]` runs the real driver and writes
   `mocked_data/<test>/<case>/` (requests + expected_result.json) - review
-  every value afterwards (step 3 above).
+  every value afterwards (step 3 above). `capture_ssh.py N <case> [test
+  ...]` does the same for `fe_ssh` (SSH on 127.0.0.1:220N) into
+  `test/ssh/mocked_data/`.
 
 ## NetBox + Diode lab (this machine, 2026-11-27)
 
@@ -443,13 +522,13 @@ never in git):
 - Result: 59 entities per run; ports without link were typed `other` until
   `get_interfaces` reported their highest supported speed.
 
-## OpenAPI (the driver's only transport since 2026-11-26)
+## OpenAPI (the transport of `fe`)
 
 History (never released): `transport="openapi"` with `openapi_port` /
 `verify`; then `https` as the default; back to `ssh` as the default on
 2026-11-20 after the version matrix showed that OpenAPI only exists from
 9.3.1 (with a Premier license); on 2026-11-26 the user decided to drop SSH:
-OpenAPI only. Without OpenAPI the login error says what is needed.
+OpenAPI only; on 2026-11-27 SSH came back as a second driver (`fe_ssh`). Without OpenAPI the login error says what is needed.
 
 Verified on the Fabric Engine 9.4.0.0 VM (GNS3 image FEGNS3.9.4.0.0, OpenAPI
 server 0.1.13.12, schema "Extreme NOS API" 0.2.0, OpenAPI 3.0.3):

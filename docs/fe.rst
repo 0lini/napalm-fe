@@ -1,20 +1,22 @@
 Extreme Fabric Engine
 ---------------------
 
-Caveats of the ``fe`` community driver for Extreme Networks Fabric
-Engine (formerly VOSS).
+Caveats of the community drivers for Extreme Networks Fabric Engine
+(formerly VOSS): ``fe`` (OpenAPI) and ``fe_ssh`` (SSH, see `SSH driver
+(fe_ssh)`_). Both have the same getters, interface names and values where
+both transports have the data.
 
 
 Minimum Version
 ~~~~~~~~~~~~~~~
 
-Fabric Engine 9.3.1 with a Premier (or Pilot / Extreme Platform ONE)
+``fe``: Fabric Engine 9.3.1 with a Premier (or Pilot / Extreme Platform ONE)
 license: the driver uses only the switch's OpenAPI, which older releases
 do not have (9.1 / 9.2: no ``openapi`` command; 9.3.0: refused for the
-license of the image).
+license of the image). ``fe_ssh``: SSH access, no license.
 
 Tested: Fabric Engine 9.4 (GNS3 VM of Extreme, 2026-11, NAPALM's getter
-suite); hardware not tested.
+suite, both drivers); hardware not tested.
 
 
 Prerequisites
@@ -48,37 +50,37 @@ The driver ``timeout`` (default 60 s) is the timeout of every request.
 Data source per getter
 ~~~~~~~~~~~~~~~~~~~~~~
 
-============================== ==========================================================
-Method                         OpenAPI request (GET unless noted, below ``/rest/openapi``)
-============================== ==========================================================
-``get_facts``                  ``v0/state/system``, ``v0/configuration/dns``;
-                               ``interface_list`` = the interfaces of ``get_interfaces``
-``get_environment``            ``v0/state/system/fans``, ``v0/state/system/power-supplies``
-``get_interfaces``             ``v1/state/ports``, ``v0/configuration/ports``,
-                               ``v0/state/lag``, ``v0/configuration/vlan``,
-                               ``v1/state/vlan``, ``v0/configuration/loopback``,
-                               ``v0/configuration/mgmt-interface``,
-                               ``v0/configuration/forwarding``,
-                               ``v0/state/link-flap-detect``,
-                               ``v0/state/capabilities/system/ports``
-``get_interfaces_ip``          ``v0/configuration/vlan``, ``v0/configuration/loopback``,
-                               ``v0/configuration/mgmt-interface``
-``get_lldp_neighbors[_detail]`` ``v0/state/lldp``
-``get_arp_table``              ``v0/state/forwarding/ip-arp``, ``v0/configuration/lag``,
-                               ``v0/configuration/vlan`` (``v0/configuration/vrf`` to tell
-                               an unknown VRF from an empty one)
-``get_mac_address_table``      ``v0/state/forwarding/mac-fdb``
-``get_vlans``                  ``v0/configuration/vlan``, ``v1/state/vlan``
-``get_ntp_servers``            ``v0/configuration/ntp``
-``get_snmp_information``       ``v0/configuration/snmp``, ``v0/state/system``
-``get_network_instances``      ``v0/configuration/vrf`` + the sources of ``get_interfaces_ip``
-``get_users``                  ``v0/configuration/accounts``
-``get_ipv6_neighbors_table``   ``v0/state/forwarding/ipv6-nd``
-``get_route_to``               ``v0/state/route``
-``ping``                       POST ``v0/operation/system/ping/<type>/host/<host>/:transmit``
-``traceroute``                 POST ``v0/operation/system/traceroute/<type>/host/<host>/:transmit``
-``is_alive``                   ``v0/state/capabilities/openapi``
-============================== ==========================================================
+================================ ==========================================================
+Method                           OpenAPI request (GET unless noted, below ``/rest/openapi``)
+================================ ==========================================================
+``get_facts``                    ``v0/state/system``, ``v0/configuration/dns``;
+                                 ``interface_list`` = the interfaces of ``get_interfaces``
+``get_environment``              ``v0/state/system/fans``, ``v0/state/system/power-supplies``
+``get_interfaces``               ``v1/state/ports``, ``v0/configuration/ports``,
+                                 ``v0/state/lag``, ``v0/configuration/vlan``,
+                                 ``v1/state/vlan``, ``v0/configuration/loopback``,
+                                 ``v0/configuration/mgmt-interface``,
+                                 ``v0/configuration/forwarding``,
+                                 ``v0/state/link-flap-detect``,
+                                 ``v0/state/capabilities/system/ports``
+``get_interfaces_ip``            ``v0/configuration/vlan``, ``v0/configuration/loopback``,
+                                 ``v0/configuration/mgmt-interface``
+``get_lldp_neighbors[_detail]``  ``v0/state/lldp``
+``get_arp_table``                ``v0/state/forwarding/ip-arp``, ``v0/configuration/lag``,
+                                 ``v0/configuration/vlan`` (``v0/configuration/vrf`` to tell
+                                 an unknown VRF from an empty one)
+``get_mac_address_table``        ``v0/state/forwarding/mac-fdb``
+``get_vlans``                    ``v0/configuration/vlan``, ``v1/state/vlan``
+``get_ntp_servers``              ``v0/configuration/ntp``
+``get_snmp_information``         ``v0/configuration/snmp``, ``v0/state/system``
+``get_network_instances``        ``v0/configuration/vrf`` + the sources of ``get_interfaces_ip``
+``get_users``                    ``v0/configuration/accounts``
+``get_ipv6_neighbors_table``     ``v0/state/forwarding/ipv6-nd``
+``get_route_to``                 ``v0/state/route``
+``ping``                         POST ``v0/operation/system/ping/<type>/host/<host>/:transmit``
+``traceroute``                   POST ``v0/operation/system/traceroute/<type>/host/<host>/:transmit``
+``is_alive``                     ``v0/state/capabilities/openapi``
+================================ ==========================================================
 
 Not implemented, because the API has no such data (Fabric Engine 9.4 schema
 0.2.0, searched completely): interface counters, CPU, memory and
@@ -153,13 +155,102 @@ _____________
 * ``is_alive`` sends one small GET (``v0/state/capabilities/openapi``).
 
 
+SSH driver (fe_ssh)
+~~~~~~~~~~~~~~~~~~~
+
+``get_network_driver("fe_ssh")``: Netmiko (device type ``extreme_vsp``), the
+CLI's ``show`` commands in privileged EXEC mode. It never changes the
+configuration; ``cli()`` returns the output of the commands it is given (CLI
+errors as output, not raised). A getter raises ``CommandErrorException`` when
+the CLI rejects its command (e.g. ``get_arp_table(vrf=...)`` for an unknown
+VRF).
+
+Optional arguments: Netmiko's (``port`` - default 22 -, ``secret``,
+``key_file``, ``ssh_config_file``, ...) and :code:`startup_config_file` - the
+file ``get_config`` returns as ``startup`` (default ``/intflash/config.cfg``).
+The driver ``timeout`` (default 60 s) is the read timeout of every command.
+
+================================ ==========================================================
+Method                           CLI commands
+================================ ==========================================================
+``get_facts``                    ``show sys-info``, ``show ip dns``; ``interface_list`` =
+                                 the interfaces of ``get_interfaces``
+``get_environment``              ``show sys-info``, ``show khi performance cpu``,
+                                 ``show khi performance memory``
+``get_interfaces``               ``show interfaces gigabitEthernet``, ``show mlt``,
+                                 ``show vlan advance``, ``show interfaces mgmt``,
+                                 ``show ip interface vrfids 0-512``
+``get_interfaces_ip``            ``show ip interface vrfids 0-512``,
+                                 ``show ipv6 address interface vrfids 0-512``
+``get_interfaces_counters``      ``show interfaces gigabitEthernet statistics``,
+                                 ``... statistics verbose``, ``... error``
+``get_lldp_neighbors[_detail]``  ``show lldp neighbor``
+``get_arp_table``                ``show ip arp [vrf <vrf>]``
+``get_mac_address_table``        ``show vlan mac-address-entry``
+``get_vlans``                    ``show vlan basic``, ``show vlan members``, ``show mlt``
+``get_ntp_servers``              ``show ntp server``
+``get_ntp_stats``                ``show ntp statistics``
+``get_snmp_information``         ``show sys-info``
+``get_network_instances``        ``show ip vrf``, ``show ip interface vrfids 0-512``
+``get_users``                    ``show cli username``
+``get_ipv6_neighbors_table``     ``show ipv6 neighbor vrfids 0-512``
+``get_route_to``                 ``show ip route vrfids 0-512``,
+                                 ``show ipv6 route vrfids 0-512``, ``show mgmt ip route``
+``get_bgp_neighbors[_detail]``   ``show ip bgp summary``, ``show ip bgp neighbors``,
+                                 ``show ip bgp neighbors <ip> routes|advertised-routes``
+``get_bgp_config``               ``show running-config``
+``get_config``                   ``show running-config [verbose]``,
+                                 ``more <startup_config_file>``
+``get_interfaces_lag``           ``show mlt``
+``get_interfaces_vlans``         ``show interfaces gigabitEthernet``, ``show mlt``,
+                                 ``show ip interface vrfids 0-512``
+``ping``                         ``ping <dest> datasize <size> count <count> -t <timeout>
+                                 [vrf <vrf>] [source <ip> | interface ...]``
+``traceroute``                   ``traceroute <dest> -m <ttl> -w <timeout> [vrf <vrf>]
+                                 [source <ip>]``
+``is_alive``                     (the SSH transport's state)
+================================ ==========================================================
+
+Differences from ``fe``, because the CLI shows other data than the API:
+
+* ``get_environment``: also temperature (sensors without a description are
+  ``Sensor <n>``), CPU (current utilization per slot) and memory (bytes,
+  summed over all slots; ``available_ram`` is the total). Names as the CLI
+  shows them (``Tray 1 Fan 1``, ``Ps#1``); no PSU capacity / output (-1).
+* ``get_interfaces``: ``last_flapped`` is the time since the port's last
+  state change (``Port State`` of ``show interfaces gigabitEthernet``; at
+  boot for a port that never changed since), measured with the switch's clock
+  (``Command Execution Time``). A port without link reports its highest
+  advertised speed, or its configured speed without advertisements. VLAN
+  interfaces and ``mgmt-oob`` have their MAC address, ``mgmt-oob`` its MTU but
+  no speed; VLAN interfaces have no MTU in the CLI (-1). An MLT has the ports'
+  (system) MTU.
+* ``get_interfaces_ip``: no link-local addresses of ``mgmt-oob``.
+* ``get_vlans``: without the internal VLANs the CLI hides (4092, 4094).
+* ``get_snmp_information``: no communities (the CLI never shows them).
+* ``get_users``: no passwords.
+* ``get_route_to``: the management routes (``MgmtRouter``) have no age and
+  preference (-1).
+* ``get_bgp_*``: the GlobalRouter only (``global``); no neighbor description,
+  no received prefixes (-1).
+* ``get_mac_address_table``: without the switch's own MAC of a brouter port's
+  internal VLAN (not in ``show vlan mac-address-entry``).
+* ``get_config``: the banner and timestamps are removed; ``sanitized`` masks
+  SNMP communities, keys, secrets and passwords. No candidate configuration.
+* ``ping`` also supports ``source_interface`` (a port ``1/3`` or ``Vlan10``);
+  ``ttl`` is not supported. For a single probe the switch only says ``is
+  alive`` (no round trip time: -1). In a VRF the switch wants a ``source``.
+* ``get_interfaces_vlans``: ``show mlt`` has no untagged VLAN for an MLT.
+
+
 NetBox discovery
 ~~~~~~~~~~~~~~~~
 
 NetBox Labs' discovery agent (orb-agent, ``device_discovery`` backend) finds
-installed NAPALM community drivers; use the driver ``fe``. Besides NAPALM's
-getters it calls two optional ones when a driver has them, and ``fe`` has
-both:
+installed NAPALM community drivers; use the driver ``fe`` (or ``fe_ssh``,
+which also gives the configuration for ``capture_running_config``). Besides
+NAPALM's getters it calls two optional ones when a driver has them, and both
+drivers have them:
 
 * ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}`` (``v0/state/lag``)
 * ``get_interfaces_vlans()`` - 802.1Q mode per port / MLT:
@@ -197,16 +288,16 @@ policy::
               password: ${FE_PASSWORD}
 
 Ports are typed by their speed (``get_interfaces``; a port without link by its
-highest supported speed). There is no ``get_config``, so ``capture_running_config``
-only logs ``Error getting config: Fabric Engine's OpenAPI has no configuration as
-text``.
+highest supported speed). ``fe`` has no ``get_config``, so
+``capture_running_config`` only logs ``Error getting config: Fabric Engine's
+OpenAPI has no configuration as text``.
 
-Platform: orb-agent names it ``<DRIVER> <os_version>`` (``FE 9.4.0.0``, one
-platform per release); a driver cannot choose this name. Set
+Platform: orb-agent names it ``<DRIVER> <os_version>`` (``FE 9.4.0.0``,
+``FE_SSH 9.4.0.0``, one platform per release); a driver cannot choose this name. Set
 ``defaults.device.platform: Fabric Engine`` (as above) for one platform
 ``Fabric Engine`` for all switches; the software version stays on the device.
 
-Tested (2026-11, Fabric Engine 9.4 VM): NetBox 4.7 with the Diode NetBox plugin
+Tested with ``fe`` (2026-11, Fabric Engine 9.4 VM): NetBox 4.7 with the Diode NetBox plugin
 1.17, Diode server and orb-agent (``netboxlabs/orb-agent`` with napalm-fe
 installed). One run created the device (type, manufacturer, serial), all
 interfaces with type, speed, MTU, MAC address, description, LAG membership and
@@ -218,7 +309,8 @@ Known gotchas
 _____________
 
 * VRF names are stored in lower case (``ip vrf TEST`` becomes ``test``); the
-  API's operations only accept the lower case name.
+  API's operations only accept the lower case name, and both drivers send it
+  so (``ping`` / ``traceroute``).
 * API responses contain secrets (SNMP communities, encrypted account
   secrets); error bodies contain the decoded token (``debugLog``), which the
   driver never passes on.

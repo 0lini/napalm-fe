@@ -1,0 +1,41 @@
+{
+    "1/3": {
+        "mode": "routed",
+        "tagged": [],
+        "untagged": null
+    },
+    "1/5": {
+        "mode": "access",
+        "tagged": [],
+        "untagged": 10
+    },
+    "1/6": {
+        "mode": "trunk",
+        "tagged": [
+            10,
+            20
+        ],
+        "untagged": 30
+    },
+    "1/9": {
+        "mode": "access",
+        "tagged": [],
+        "untagged": 10
+    },
+    "MLT-1": {
+        "mode": "trunk",
+        "tagged": [
+            10,
+            20
+        ],
+        "untagged": null
+    },
+    "MLT-512": {
+        "mode": "trunk",
+        "tagged": [
+            4051,
+            4052
+        ],
+        "untagged": null
+    }
+}

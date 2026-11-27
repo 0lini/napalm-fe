@@ -1,0 +1,31 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:56 2026 UTC
+************************************************************************************
+
+=======================================================================================================
+                                               Vlan Fdb
+=======================================================================================================
+VLAN            MAC                                   SMLT                       
+ID   STATUS     ADDRESS            INTERFACE          REMOTE   TUNNEL            
+-------------------------------------------------------------------------------------------------------
+10   learned    0c:2a:fd:b3:00:00  Port-1/9           false    -                 
+10   learned    0c:55:37:99:01:02  MLT-1              false    -                 
+10   self       0c:88:f9:90:01:02  Port-cpp           false    -                 
+20   learned    0c:55:37:99:01:03  MLT-1              false    -                 
+20   self       0c:88:f9:90:01:03  Port-cpp           false    -                 
+4051 self       09:00:2b:00:00:05  Port-cpp           false    -                 
+4051 self       0c:55:37:99:00:84  MLT-512            false    -                 
+4051 self       0c:88:f9:90:00:84  Port-cpp           false    -                 
+4051 self       f2:f6:db:ff:ff:ff  MLT-512            false    -                 
+4051 self       f2:fa:c7:ff:ff:ff  Port-cpp           false    -                 
+4052 self       09:00:2b:00:00:05  Port-cpp           false    -                 
+4052 self       0c:55:37:99:00:84  MLT-512            false    -                 
+4052 self       0c:88:f9:90:00:84  Port-cpp           false    -                 
+4052 self       f2:f6:db:ff:ff:ff  MLT-512            false    -                 
+4052 self       f2:fa:c7:ff:ff:ff  Port-cpp           false    -                 
+
+c: customer vid   u: untagged-traffic
+
+15 out of 15 entries in all fdb(s) displayed.
+
+Total peer MAC move count : 0

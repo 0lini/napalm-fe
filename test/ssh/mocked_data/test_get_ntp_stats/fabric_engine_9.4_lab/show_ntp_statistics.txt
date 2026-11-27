@@ -1,0 +1,39 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:59 2026 UTC
+************************************************************************************
+
+              NTP Server : 192.0.2.10
+------------------------------------------
+                 Stratum : 16
+                 Version : Unknown
+               Broadcast : No
+            Auth Enabled : Disabled
+             Auth Status : Not-Auth
+             Sync Status : Discarded-not valid
+            Reachability : Unreachable
+              Root Delay : 0.000
+               Root Disp : 0.000
+                   Delay : 0.000
+              Dispersion : 15937.500
+                  Offset : +0.000
+               Precision : -25
+                  Jitter : 0.000
+              Last Event : Mobilize
+
+              NTP Server : 0.aerohive.pool.ntp.org
+------------------------------------------
+                 Stratum : Unknown
+                 Version : Unknown
+               Broadcast : Unknown
+            Auth Enabled : Unknown
+             Auth Status : Unknown
+             Sync Status : Unknown
+            Reachability : Unknown
+              Root Delay : Unknown
+               Root Disp : Unknown
+                   Delay : Unknown
+              Dispersion : Unknown
+                  Offset : Unknown
+               Precision : Unknown
+                  Jitter : Unknown
+              Last Event : Unknown

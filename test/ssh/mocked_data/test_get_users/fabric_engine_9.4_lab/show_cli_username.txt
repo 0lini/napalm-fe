@@ -1,0 +1,15 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:01:04 2026 UTC
+************************************************************************************
+
+=============================================================
+UserName              AccessLevel    State        Type       
+=============================================================
+ro                    ro             enable       default
+rw                    rw             enable       default
+rwa                   rwa            NA           default
+netops                rw             enable       userDefined
+monitor               ro             disable      userDefined
+l3                    l3             enable       default
+l2                    l2             enable       default
+l1                    l1             enable       default

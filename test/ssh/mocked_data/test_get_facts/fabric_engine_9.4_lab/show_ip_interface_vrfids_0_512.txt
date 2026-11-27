@@ -1,0 +1,45 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:38 2026 UTC
+************************************************************************************
+
+========================================================================================================================
+                                              IP Interface - GlobalRouter
+========================================================================================================================
+INTERFACE    IP               NET              ADMIN      OPER     VLAN  BROUTER    IPSEC   ACCESS             IP                               
+             ADDRESS          MASK             STATUS     STATE    ID    PORT       STATE                      NAME                             
+------------------------------------------------------------------------------------------------------------------------
+Clip1        203.0.113.1      255.255.255.255  enable     up       --    false      disable GlobalRouter                                        
+Vlan10       192.0.2.1        255.255.255.0    enable     up       10    false      disable GlobalRouter                                        
+
+
+All 2 out of 2 Total Num of IP interfaces displayed
+
+
+
+========================================================================================================================
+                                                IP Interface - VRF test
+========================================================================================================================
+INTERFACE    IP               NET              ADMIN      OPER     VLAN  BROUTER    IPSEC   ACCESS             IP                               
+             ADDRESS          MASK             STATUS     STATE    ID    PORT       STATE                      NAME                             
+------------------------------------------------------------------------------------------------------------------------
+Port1/3      10.3.0.1         255.255.255.252  enable     up       2003  true       disable test                                                
+Vlan20       198.51.100.1     255.255.255.0    enable     up       20    false      disable test                                                
+
+
+All 2 out of 2 Total Num of IP interfaces displayed
+
+
+
+========================================================================================================================
+                                             IP Interface - VRF MgmtRouter
+========================================================================================================================
+INTERFACE    IP               NET              ADMIN      OPER     VLAN  BROUTER    IPSEC   ACCESS             IP                               
+             ADDRESS          MASK             STATUS     STATE    ID    PORT       STATE                      NAME                             
+------------------------------------------------------------------------------------------------------------------------
+mgmt-oob     10.0.2.15        255.255.255.0    enable     up       4092  false      disable
+
+
+All 1 out of 1 Total Num of IP interfaces displayed
+
+
+Info: No VRF exists with id: 2-511 

@@ -1,0 +1,28 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:43 2026 UTC
+************************************************************************************
+========================================================================================================================
+                                           Address Information - GlobalRouter
+========================================================================================================================
+IPV6 ADDRESS/PREFIX LENGTH                   VID/BID/TID  TYPE    ORIGIN    STATUS    VALID    PREF           IPv6                
+                                                                                      LIFETIME LIFETIME       NAME                
+------------------------------------------------------------------------------------------------------------------------
+2001:db8:10:0:0:0:0:1/64                     V-10         UNICAST MANUAL    PREFERRED INF      INF       
+fe80:0:0:0:e88:f9ff:fe90:102/64              V-10         UNICAST LINKLAYER PREFERRED INF      INF       LinkLocal-2058
+
+2 out of 2 Total Num of Address Entries displayed.
+
+
+========================================================================================================================
+                                             Address Information - VRF test
+========================================================================================================================
+IPV6 ADDRESS/PREFIX LENGTH                   VID/BID/TID  TYPE    ORIGIN    STATUS    VALID    PREF           IPv6                
+                                                                                      LIFETIME LIFETIME       NAME                
+------------------------------------------------------------------------------------------------------------------------
+
+0 out of 0 Total Num of Address Entries displayed.
+
+
+Info: No VRF exists with id: 2-511 
+
+Info: IPV6 Instance does not exist for VRF with id: 512 

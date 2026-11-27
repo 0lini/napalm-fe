@@ -1,0 +1,137 @@
+[
+    {
+        "active": true,
+        "interface": "1/9",
+        "last_move": -1.0,
+        "mac": "0C:2A:FD:B3:00:00",
+        "moves": -1,
+        "static": false,
+        "vlan": 10
+    },
+    {
+        "active": true,
+        "interface": "MLT-1",
+        "last_move": -1.0,
+        "mac": "0C:55:37:99:01:02",
+        "moves": -1,
+        "static": false,
+        "vlan": 10
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "0C:88:F9:90:01:02",
+        "moves": -1,
+        "static": true,
+        "vlan": 10
+    },
+    {
+        "active": true,
+        "interface": "MLT-1",
+        "last_move": -1.0,
+        "mac": "0C:55:37:99:01:03",
+        "moves": -1,
+        "static": false,
+        "vlan": 20
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "0C:88:F9:90:01:03",
+        "moves": -1,
+        "static": true,
+        "vlan": 20
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "09:00:2B:00:00:05",
+        "moves": -1,
+        "static": true,
+        "vlan": 4051
+    },
+    {
+        "active": true,
+        "interface": "MLT-512",
+        "last_move": -1.0,
+        "mac": "0C:55:37:99:00:84",
+        "moves": -1,
+        "static": true,
+        "vlan": 4051
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "0C:88:F9:90:00:84",
+        "moves": -1,
+        "static": true,
+        "vlan": 4051
+    },
+    {
+        "active": true,
+        "interface": "MLT-512",
+        "last_move": -1.0,
+        "mac": "F2:F6:DB:FF:FF:FF",
+        "moves": -1,
+        "static": true,
+        "vlan": 4051
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "F2:FA:C7:FF:FF:FF",
+        "moves": -1,
+        "static": true,
+        "vlan": 4051
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "09:00:2B:00:00:05",
+        "moves": -1,
+        "static": true,
+        "vlan": 4052
+    },
+    {
+        "active": true,
+        "interface": "MLT-512",
+        "last_move": -1.0,
+        "mac": "0C:55:37:99:00:84",
+        "moves": -1,
+        "static": true,
+        "vlan": 4052
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "0C:88:F9:90:00:84",
+        "moves": -1,
+        "static": true,
+        "vlan": 4052
+    },
+    {
+        "active": true,
+        "interface": "MLT-512",
+        "last_move": -1.0,
+        "mac": "F2:F6:DB:FF:FF:FF",
+        "moves": -1,
+        "static": true,
+        "vlan": 4052
+    },
+    {
+        "active": true,
+        "interface": "cpp",
+        "last_move": -1.0,
+        "mac": "F2:FA:C7:FF:FF:FF",
+        "moves": -1,
+        "static": true,
+        "vlan": 4052
+    }
+]

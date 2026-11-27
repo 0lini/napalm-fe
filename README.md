@@ -5,19 +5,25 @@
 Software). It works with any switch running Fabric Engine; there is no
 model-specific code.
 
-The driver uses only the switch's native **OpenAPI** (HTTPS, JSON) - no CLI.
-This needs **Fabric Engine 9.3.1 or later with a Premier license** and
-`openapi local-mgmt enable` (application mode). Tested (GNS3 VMs): Fabric
-Engine 9.3.1 and 9.4. Details in [docs/fe.rst](docs/fe.rst#minimum-version).
+Two drivers, one per transport, with the same getters, interface names and
+values where both have the data:
 
-The driver is read-only: it has getters, `ping` and `traceroute`, but no
-configuration management and no `cli()` (both would need the CLI). Getters
-whose data the API does not have (interface counters, BGP, NTP state, the
-configuration as text) are not implemented.
+| Driver   | Transport | Needs |
+|----------|-----------|-------|
+| `fe`     | the switch's native **OpenAPI** (HTTPS, JSON) | Fabric Engine 9.3.1 or later, a **Premier license**, `openapi local-mgmt enable` |
+| `fe_ssh` | **SSH** (Netmiko, CLI `show` commands) | SSH access; no license |
 
-> **Status: beta.** The getters are tested against real API responses (see
-> `test/unit/mocked_data/`). If a getter fails on your switch, please open an
-> issue with the API response (see [Reporting problems](#reporting-problems)).
+`fe_ssh` also has what only the CLI shows: interface counters, CPU / memory /
+temperature, BGP, NTP state, the configuration as text and `cli()`. `fe` has
+what only the API shows: SNMP community strings, the encrypted account
+secrets, PSU capacity and output. Neither changes the configuration (no
+configuration management; `cli()` runs what it is given). Tested (GNS3 VMs): Fabric Engine 9.4 (both), 9.3.1 (`fe`).
+Details in [docs/fe.rst](docs/fe.rst).
+
+> **Status: beta.** The getters are tested against real API responses and CLI
+> output (see `test/unit/mocked_data/` and `test/ssh/mocked_data/`). If a
+> getter fails on your switch, please open an issue with the response (see
+> [Reporting problems](#reporting-problems)).
 
 Caveats and the optional arguments are in [docs/fe.rst](docs/fe.rst).
 
@@ -34,7 +40,7 @@ Requires Python 3.10+ and NAPALM 5.
 ```python
 from napalm import get_network_driver
 
-driver = get_network_driver("fe")
+driver = get_network_driver("fe")  # OpenAPI; "fe_ssh" for SSH
 with driver("192.0.2.10", "admin", "secret") as device:
     print(device.get_facts())
     print(device.get_lldp_neighbors())
@@ -43,56 +49,62 @@ with driver("192.0.2.10", "admin", "secret") as device:
 
 Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 
-| Argument     | Default | Description |
-|--------------|---------|-------------|
-| `port`       | `9443`  | TCP port of the OpenAPI |
-| `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
+| Driver   | Argument     | Default | Description |
+|----------|--------------|---------|-------------|
+| `fe`     | `port`       | `9443`  | TCP port of the OpenAPI |
+| `fe`     | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
+| `fe_ssh` | `port`, `secret`, `key_file`, ... | `22` | Netmiko's arguments |
+| `fe_ssh` | `startup_config_file` | `/intflash/config.cfg` | File `get_config` returns as `startup` |
 
 ## Support matrix
 
-Getters: `get_facts`, `get_environment` (fans and power supplies only),
-`get_interfaces` (ports, MLTs and IP interfaces), `get_interfaces_ip`,
+Both drivers: `get_facts`, `get_environment` (`fe`: fans and power supplies
+only), `get_interfaces` (ports, MLTs and IP interfaces), `get_interfaces_ip`,
 `get_lldp_neighbors`, `get_lldp_neighbors_detail`, `get_arp_table`,
 `get_mac_address_table`, `get_vlans`, `get_ntp_servers`,
 `get_snmp_information`, `get_network_instances`, `get_users`,
 `get_ipv6_neighbors_table`, `get_route_to`, `is_alive`; `ping` and
 `traceroute`.
 
-Not implemented (no data in the API): `get_interfaces_counters`,
-`get_bgp_neighbors`, `get_bgp_neighbors_detail`, `get_bgp_config`,
-`get_ntp_stats`, `get_ntp_peers`, `get_optics`, `get_config`, `cli`, and
-configuration management (merge, replace, rollback).
+Only `fe_ssh`: `get_interfaces_counters`, `get_bgp_neighbors`,
+`get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_ntp_stats`,
+`get_config`, `cli`.
 
-**NetBox discovery** (orb-agent and Diode): the driver also has the agent's
+Not implemented: `get_ntp_peers` (Fabric Engine has NTP servers only),
+`get_optics`, probes, firewall policies, configuration management (merge,
+replace, rollback).
+
+**NetBox discovery** (orb-agent and Diode): both drivers also have the agent's
 optional `get_interfaces_lag` and `get_interfaces_vlans` (tested with NetBox
-4.7 and Diode). Policy example and interface type patterns
+4.7 and Diode, `fe`). Policy example and interface type patterns
 in [docs/fe.rst](docs/fe.rst#netbox-discovery).
 
 ## Reporting problems
 
-Please open an issue with the Fabric Engine release and the API response that
-does not fit (the endpoints per getter are listed in
-[docs/fe.rst](docs/fe.rst#data-source-per-getter)). Remove anything sensitive
+Please open an issue with the Fabric Engine release and the API response or
+CLI output that does not fit (the endpoints and commands per getter are listed
+in [docs/fe.rst](docs/fe.rst#data-source-per-getter)). Remove anything sensitive
 (hostnames, IP addresses, serial numbers, SNMP communities, secrets) first.
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest --cov                 # unit tests (mocked API responses), coverage >= 85 %
+pytest --cov                 # unit tests (mocked API / CLI responses), coverage >= 85 %
 ruff check . && ruff format --check .
 mypy src
 ```
 
 Tests:
 
-- `test/unit/test_getters.py` runs NAPALM's getter test suite against mocked
-  API responses in `test/unit/mocked_data/<test>/<case>/` (one JSON file per
-  request plus `expected_result.json`); all cases are real, anonymised
-  responses.
-- `test/unit/test_openapi.py`, `test_operations.py` and `test_discovery.py`
-  are unit tests for the API session, ping / traceroute / routes and the
-  NetBox discovery driver.
+- `test/unit/test_getters.py` (`fe`) and `test/ssh/test_getters.py`
+  (`fe_ssh`) run NAPALM's getter test suite against mocked responses in
+  `test/<unit|ssh>/mocked_data/<test>/<case>/` (one JSON file per API request
+  or one text file per CLI command, plus `expected_result.json`); all cases
+  are real, anonymised responses.
+- `test_openapi.py`, `test_operations.py` and `test_discovery.py` (in both
+  directories) are unit tests for the transports, ping / traceroute / routes
+  and the NetBox discovery getters.
 
 Releases: bump `version` in `pyproject.toml`, update `CHANGELOG.md`, push a tag
 `v<version>`; the release workflow tests, builds and publishes to PyPI.

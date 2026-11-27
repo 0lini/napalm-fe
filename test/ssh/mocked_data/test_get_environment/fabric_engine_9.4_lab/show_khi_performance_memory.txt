@@ -1,0 +1,18 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:46 2026 UTC
+************************************************************************************
+    Slot:1   
+         Used: 1428334 (KB)
+         Free: 599886 (KB)
+         Current utilization: 70 %
+         5-minute average utilization: 70 %
+         5-minute high water mark: 70 (%) 
+         10-minute average utilization: 70 %
+         10-minute high water mark: 70 (%) 
+         1-Hour average utilization: 69 %
+         1-Hour high water mark: 69 (%) 
+         1-Day average utilization: 0 %
+         1-Month average utilization: 0 %
+         1-Year average utilization: 0 %
+
+SMLT socket buffer memory usage 0 KB on 0 blocks

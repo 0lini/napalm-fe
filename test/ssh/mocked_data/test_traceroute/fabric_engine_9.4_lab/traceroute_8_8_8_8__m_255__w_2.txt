@@ -1,0 +1,4 @@
+
+Sending traceroute in context grt 
+traceroute to 8.8.8.8, 255 hops max, 56 byte packets
+ 1  8.8.8.8  73.014 ms 75.779 ms 76.997 ms

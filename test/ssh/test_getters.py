@@ -1,0 +1,21 @@
+"""Run the standard NAPALM getter test-suite against mocked SSH output."""
+
+import pytest
+from napalm.base import NetworkDriver
+from napalm.base.test.getters import BaseTestGetters
+
+from napalm_fe.fe_ssh import FESSHDriver
+
+# Public methods NetBox discovery (orb-agent) calls besides NAPALM's
+DISCOVERY_GETTERS = ("get_interfaces_lag", "get_interfaces_vlans")
+
+
+@pytest.mark.usefixtures("set_device_parameters")
+class TestGetter(BaseTestGetters):
+    """Test get_* methods."""
+
+    def test_method_signatures(self, monkeypatch):
+        """NAPALM's check, with the NetBox discovery getters as known methods."""
+        for name in DISCOVERY_GETTERS:
+            monkeypatch.setattr(NetworkDriver, name, getattr(FESSHDriver, name), raising=False)
+        super().test_method_signatures()

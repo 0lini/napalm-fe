@@ -1,0 +1,19 @@
+************************************************************************************
+		Command Execution Time: Fri Nov 27 17:00:56 2026 UTC
+************************************************************************************
+
+========================================================================================================================
+                                                       Vlan Basic
+========================================================================================================================
+VLAN                                MSTP                                                                L3                
+ID    NAME             TYPE         INST_ID PROTOCOLID   SUBNETADDR      SUBNETMASK      VRFID ORIGIN   ACCESS            
+------------------------------------------------------------------------------------------------------------------------
+1     Default          byPort       0       none         N/A             N/A             0     CONFIG   GlobalRouter      
+10    users            byPort       0       none         N/A             N/A             0     CONFIG   GlobalRouter      
+20    servers          byPort       0       none         N/A             N/A             1     CONFIG   test              
+30    voice            byPort       0       none         N/A             N/A             0     CONFIG   GlobalRouter      
+4048  onboarding-vlan  private      0       none         N/A             N/A             0     CONFIG   GlobalRouter      
+4051  VLAN-4051        spbm-bvlan   62      none         N/A             N/A             0     ZTF      GlobalRouter      
+4052  VLAN-4052        spbm-bvlan   62      none         N/A             N/A             0     ZTF      GlobalRouter      
+
+All 7 out of 7 Total Num of Vlans displayed
