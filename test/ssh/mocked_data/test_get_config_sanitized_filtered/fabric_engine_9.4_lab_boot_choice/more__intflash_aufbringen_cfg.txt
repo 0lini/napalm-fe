@@ -1,0 +1,1176 @@
+#
+# Thu Dec 03 09:13:05 2026 UTC
+# box type             : 5520-24T-FabricEngine
+# software version     : 9.4.0.0
+# cli mode             : ECLI
+#
+
+#Card Info : 
+
+#  Slot 1 : 
+#	CardType          : 5520-24T-FabricEngine
+#	CardDescription   : 5520-24T-FabricEngine
+#	CardSerial#       : SIM3799-0000
+#	CardPart#         : DSGDPM624
+#	CardAssemblyDate  : 
+#	CardHWRevision    : 1
+#	CardHWConfig      : 
+#	AdminStatus       : up
+#	OperStatus        : up
+
+#
+#!end
+#
+config terminal
+
+#
+# BOOT CONFIGURATION
+#
+
+boot config flags advanced-feature-bandwidth-reservation vim
+boot config flags sshd
+#boot config sio console baud 115200 1
+# end boot flags
+
+#
+# SPBM CONFIGURATION
+#
+
+spbm
+spbm ethertype 0x8100
+
+#
+# CLI CONFIGURATION
+#
+
+prompt "fe2"
+password hash sha2
+
+#
+# SYSTEM CONFIGURATION
+#
+
+no autotopology
+
+#
+# LOG CONFIGURATION
+#
+
+
+#
+# LINK-FLAP-DETECT CONFIGURATION
+#
+
+
+#
+# IEEE VLAN AGING CONFIGURATION
+#
+
+
+#
+# ACCESS-POLICY CONFIGURATION
+#
+
+#
+# SSH CONFIGURATION
+#
+
+ssh
+
+#
+# MCAST SOFTWARE FORWARDING CONFIGURATION
+#
+
+
+#
+# SNMP V3 GLOBAL CONFIGURATION
+#
+
+
+#
+# SNMP V3 GROUP MEMBERSHIP CONFIGURATION
+#
+
+
+#
+# SNMP V3 NOTIFY FILTER CONFIGURATION
+#
+
+
+#
+# SNMP V3 MIB VIEW CONFIGURATION
+#
+
+
+#
+# SNMP V3 GROUP CONFIGURATION
+#
+
+
+#
+# SNMP V3 TARGET ADDRESS CONFIGURATION
+#
+
+
+#
+# DDI CONFIGURATION
+#
+
+
+#
+# SLOT CONFIGURATION
+#
+
+
+#
+# MAC AGING CONFIGURATION
+#
+
+
+#
+# SMTP CONFIGURATION
+#
+
+
+#
+# WEB CONFIGURATION
+#
+
+
+
+#
+# GLOBAL FDB FILTER CONFIGURATION
+#
+
+
+
+
+#
+# QOS CONFIGURATION - PHASE I 
+#
+
+
+#
+# LACP CONFIGURATION
+#
+
+
+#
+# VRF CONFIGURATION
+#
+
+ip vrf test vrfid 1
+
+#
+# MAINTENANCE-DOMAIN CONFIGURATION
+#
+
+
+#
+# MAINTENANCE-ASSOCIATION CONFIGURATION
+#
+
+
+#
+# MAINTENANCE-ENDPOINT CONFIGURATION
+#
+
+
+#
+# PORT CHANNELIZE CONFIGURATION
+#
+
+
+#
+# PORT CONFIGURATION - PHASE I
+#
+
+interface GigabitEthernet 1/6
+encapsulation dot1q
+
+exit
+
+#
+# ISIS SPBM CONFIGURATION
+#
+
+router isis
+exit
+
+#
+# ISIS SPBM IPVPN CONFIGURATION
+#
+
+#
+# SPB-PIM-GW CONFIGURATION
+#
+
+
+#
+# GLOBAL AUTO-SENSE CONFIGURATION - PHASE I
+#
+
+auto-sense auto-mlt enable
+
+#
+# MLT CONFIGURATION
+#
+
+mlt 1 enable name "to-fe1"
+mlt 1 member 1/1-1/2
+mlt 1 encapsulation dot1q
+
+mlt 2 enable name "srv1-bond"
+
+#
+# IP PREFIX LIST CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IP PREFIX LIST CONFIGURATION - VRF
+#
+
+
+#
+# IPv6 PREFIX LIST CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IPv6 PREFIX LIST CONFIGURATION - VRF
+#
+
+
+#
+# RMON CONFIGURATION
+#
+
+
+#
+# VLAN CONFIGURATION
+#
+
+vlan members remove 1 1/1-1/26 portmember
+vlan create 10 name "users" type port-mstprstp 0 
+vlan mlt 10 1
+vlan members 10 1/1-1/2,1/5-1/6 portmember
+interface Vlan 10
+ip address 192.0.2.2 255.255.255.0 2 
+ipv6 interface mac-offset 2
+ipv6 interface enable
+ipv6 interface address 2001:db8:10:0:0:0:0:2/64
+
+exit
+vlan create 20 name "servers" type port-mstprstp 0 
+vlan mlt 20 1
+vlan mlt 20 2
+vlan members 20 1/1-1/2,1/6 portmember
+interface Vlan 20
+vrf test
+ip address 198.51.100.2 255.255.255.0 3 
+exit
+vlan create 30 name "voice" type port-mstprstp 0 
+vlan members 30 1/6 portmember
+vlan create 4048 name "onboarding-vlan" type pvlan-mstprstp 0 secondary 4049
+vlan i-sid 4048 15999999
+
+#
+# MSTP CONFIGURATION
+#
+
+
+#
+# DVR CONFIGURATION
+#
+
+
+#
+# NLS CONFIGURATION
+#
+
+mgmt oob
+enable
+exit
+mgmt vlan 4048
+mac-offset 0
+enable
+exit
+mgmt dhcp-client cycle oob-first
+
+#
+# SERVICE PROBE CONFIGURATION
+#
+
+
+#
+# PTP CONFIGURATION
+#
+
+ptp enable
+
+#
+# FHS CONFIGURATION
+#
+
+
+#
+# MAC ACL CONFIGURATION
+#
+
+
+#
+# IPv6 FHS ACL CONFIGURATION
+#
+
+
+#
+# RA-GUARD CONFIGURATION
+#
+
+
+#
+# DHCP-GUARD CONFIGURATION
+#
+
+
+#
+# FHS SNOOPING CONFIGURATION
+#
+
+
+#
+# SFLOW CONFIGURATION
+#
+
+
+#
+# DHCP SNOOPING CONFIGURATION
+#
+
+
+#
+# VIRTUAL IST CONFIGURATION
+#
+
+
+#
+# MLT INTERFACE CONFIGURATION
+#
+
+interface mlt 1
+exit
+interface mlt 2
+lacp enable key 2
+exit
+
+#
+# PORT CONFIGURATION - PHASE II
+#
+
+interface GigabitEthernet 1/1
+default-vlan-id 10
+no shutdown
+exit
+interface GigabitEthernet 1/2
+default-vlan-id 10
+no shutdown
+exit
+interface GigabitEthernet 1/3
+name "routed-to-fe1"
+no shutdown
+vrf test
+brouter port 1/3 vlan 2003 subnet 10.3.0.2/255.255.255.252 mac-offset 1
+exit
+interface GigabitEthernet 1/4
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/5
+name "access-users"
+no shutdown
+exit
+interface GigabitEthernet 1/6
+default-vlan-id 30
+untag-port-default-vlan enable
+name "trunk-ap"
+no shutdown
+exit
+interface GigabitEthernet 1/7
+no shutdown
+exit
+interface GigabitEthernet 1/8
+no shutdown
+exit
+interface GigabitEthernet 1/9
+no shutdown
+lacp key 2 aggregation enable timeout-time short
+lacp enable
+exit
+interface GigabitEthernet 1/10
+no shutdown
+lacp key 2 aggregation enable timeout-time short
+lacp enable
+exit
+interface GigabitEthernet 1/11
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/12
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/13
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/14
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/15
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/16
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/17
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/18
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/19
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/20
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/21
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/22
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/23
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/24
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/25
+auto-sense enable
+no shutdown
+exit
+interface GigabitEthernet 1/26
+auto-sense enable
+no shutdown
+exit
+
+#
+# LINK-STATE TRACKING 
+#
+
+
+#
+# IP CONFIGURATION
+#
+
+
+#
+# IP AS LIST CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IP AS LIST CONFIGURATION - VRF
+#
+
+
+#
+# IP COMMUNITY LIST CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IP COMMUNITY LIST CONFIGURATION - VRF
+#
+
+
+#
+# IP EXTENDED COMMUNITY LIST CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IP EXTENDED COMMUNITY LIST CONFIGURATION - VRF
+#
+
+
+#
+# IP ROUTE MAP CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# IP ROUTE MAP CONFIGURATION - VRF 
+#
+
+
+#
+# IP CONFIGURATION -  GlobalRouter 
+#
+
+
+#
+# IP CONFIGURATION -  VRF 
+#
+
+
+#
+# BFD CONFIGURATION -  GlobalRouter 
+#
+
+
+#
+# BFD CONFIGURATION -  VRF 
+#
+
+
+#
+# CIRCUITLESS IP INTERFACE CONFIGURATION - GlobalRouter
+#
+
+interface loopback 1
+ip address 1 203.0.113.2/255.255.255.255
+exit
+
+#
+# CIRCUITLESS IP INTERFACE CONFIGURATION - VRF
+#
+
+
+#
+# TOPOLOGY-CLIP-IP
+#
+
+
+#
+# MSDP CONFIGURATION - GlobalRouter 
+#
+
+
+
+
+#
+# CIRCUITLESS IPV6 INTERFACE CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# CIRCUITLESS IPV6 INTERFACE CONFIGURATION - VRF 
+#
+
+
+#
+# VRRP CONFIGURATION - GlobalRouter
+#
+
+
+#
+# VRRP CONFIGURATION - VRF
+#
+
+
+#
+# UDP FORWARDING CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# UDP FORWARDING CONFIGURATION - VRF 
+#
+
+
+#
+# UDP FORWARDING VLAN CONFIGURATION 
+#
+
+
+#
+# DHCP CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# DHCP CONFIGURATION - VRF 
+#
+
+
+#
+# DHCP SERVER CONFIGURATION
+#
+
+
+#
+# RIP CONFIGURATION - GlobalRouter
+#
+
+
+#
+# RIP CONFIGURATION - VRF
+#
+
+
+#
+# RIP VLAN CONFIGURATION
+#
+
+
+#
+# IGMP CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# IGMP CONFIGURATION - VRF 
+#
+
+
+#
+# MROUTE CONFIGURATION
+#
+
+
+#
+# MCAST RESOURCE USAGE CONFIGURATION
+#
+
+
+#
+# MCAST RESOURCE USAGE CONFIGURATION
+#
+
+
+#
+# TIMED PRUNE CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# TIMED PRUNE CONFIGURATION - VRF 
+#
+
+
+#
+# IPFIX CONFIGURATION
+#
+
+
+#
+# RSMLT CONFIGURATION
+#
+
+
+#
+# IPV6 CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# IPV6 CONFIGURATION - VRF 
+#
+
+
+#
+# MLD CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# MROUTE6 CONFIGURATION
+#
+
+
+#
+# ISIS CONFIGURATION
+#
+
+router isis
+is-type l1
+exit
+router isis enable
+
+#
+# LOGICAL ISIS CONFIGURATION
+#
+
+
+#
+# VLAN NODAL MEP/MIP CONFIGURATION
+#
+
+
+#
+# QOS CONFIGURATION - PHASE II 
+#
+
+qos queue-profile 1 member add 1/1-1/26
+
+#
+# CFM CONFIGURATION - PHASE II
+#
+
+cfm spbm enable
+
+#
+# DIAG CONFIGURATION
+#
+
+
+#
+# NTP CONFIGURATION
+#
+
+no ntp
+ntp server 192.0.2.10 
+ntp
+
+#
+# ES CONFIGURATION
+#
+
+
+#
+#  OSPF CONFIGURATION - GlobalRouter 
+#
+
+router ospf
+exit
+
+#
+#  OSPF CONFIGURATION - VRF 
+#
+
+
+#
+# OSPF ACCEPT CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# OSPF ACCEPT CONFIGURATION - VRF 
+#
+
+
+#
+# BGP CONFIGURATION - GlobalRouter
+#
+
+router bgp 65002 enable
+router bgp
+neighbor "192.0.2.1"
+neighbor 192.0.2.1 remote-as 65001
+neighbor 192.0.2.1 enable
+exit
+
+#
+# BGP CONFIGURATION - VRF
+#
+
+
+#
+# ISIS SPBM IPVPNV6 CONFIGURATION
+#
+
+#
+# IP ISID LIST CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IP ISID LIST CONFIGURATION - VRF
+#
+
+
+#
+# ISIS ACCEPT CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# ISIS ACCEPT CONFIGURATION - VRF 
+#
+
+
+#
+# ISIS IPv6 ACCEPT CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# ISIS IPv6 ACCEPT CONFIGURATION - VRF 
+#
+
+
+#
+# IP REDISTRIBUTION CONFIGURATION - GlobalRouter 
+#
+
+router isis
+exit
+router bgp
+redistribute direct 
+redistribute direct enable 
+
+exit
+
+#
+# IP REDISTRIBUTION CONFIGURATION - VRF 
+#
+
+
+#
+# OSPF VLAN CONFIGURATION
+#
+
+
+#
+# OSPF PORT CONFIGURATION
+#
+
+
+#
+# OSPF LOOPBACK CONFIGURATION
+#
+
+
+#
+# RIP PORT CONFIGURATION
+#
+
+
+#
+# IPVPN CONFIGURATION
+#
+
+#
+# SLPP CONFIGURATION
+#
+
+
+#
+# RATE LIMIT CONFIGURATION
+#
+
+
+#
+# FILTER CONFIGURATION
+#
+
+
+#
+# APPLICATION TELEMETRY CONFIGURATION
+#
+
+
+#
+# IPV6 TUNNEL CONFIGURATION
+#
+
+
+#
+#  IPV6 OSPFV3 CONFIGURATION - GlobalRouter 
+#
+
+
+#
+#  IPV6 OSPFV3 CONFIGURATION - VRF 
+#
+
+
+#
+# IPV6 RIPng CONFIGURATION
+#
+
+router rip
+exit
+#
+# IPV6 MGMT INTERFACE CONFIGURATION
+#
+
+
+#
+# IPV6 STATIC ROUTE CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# IPV6 STATIC ROUTE CONFIGURATION - VRF 
+#
+
+#
+# IPV6 MGMT INTERFACE CONFIGURATION
+#
+
+
+#
+# CIRCUITLESS IPV6 OSPF CONFIGURATION
+#
+
+
+#
+# IPV6 OSPF VLAN CONFIGURATION
+#
+
+
+#
+# IPV6 OSPF PORT CONFIGURATION
+#
+
+
+#
+# IPV6 RIP VLAN CONFIGURATION
+#
+
+
+#
+# IPV6 RIP PORT CONFIGURATION
+#
+
+
+#
+# IPV6 VRRP VLAN CONFIGURATION
+#
+
+
+#
+# IPV6 VRRP PORT CONFIGURATION
+#
+
+
+#
+# IPV6 NEIGHBOR CONFIGURATION - GlobalRouter 
+#
+
+
+#
+# IPV6 STATIC ROUTE BFD CONFIGURATION - GlobalRouter
+#
+
+
+#
+# IPV6 NEIGHBOR CONFIGURATION - VRF 
+#
+
+
+#
+# IPV6 STATIC ROUTE BFD CONFIGURATION - VRF
+#
+
+
+#
+# IPV6 DHCP CONFIGURATION - GlobalRouter
+#
+
+
+
+#
+# IPV6 DHCP CONFIGURATION - VRF
+#
+
+
+#
+# I-SID NAME CONFIGURATION
+#
+
+i-sid name 15999999 "Onboarding I-SID"
+
+#
+# I-SID CONFIGURATION
+#
+
+
+#
+# DHCP SNOOPING BINDING CONFIGURATION
+#
+
+
+#
+# GLOBAL AUTO-SENSE CONFIGURATION - PHASE II
+#
+
+no auto-sense guest-isid enable
+auto-sense onboarding i-sid 15999999
+
+#
+# VNID CONFIGURATION
+#
+
+
+
+
+#
+# RADIUS CONFIGURATION
+#
+
+
+#
+# TACACS CONFIGURATION
+#
+
+
+#
+# LLDP  CONFIGURATION
+#
+
+
+#
+# EAP  CONFIGURATION
+#
+
+
+#
+# MACSEC CONFIGURATION
+# 
+
+# GLOBAL MACSec CA Configured
+
+
+# GLOBAL MACsec Keychain Configured
+
+
+
+#
+# FABRIC ATTACH CONFIGURATION
+#
+
+
+#
+# ENDPOINT TRACKING CONFIGURATION
+#
+
+
+#
+# SPB-PIM-GW CONFIGURATION
+#
+
+
+#
+#  APPLICATION CONFIGURATION  
+#
+
+application
+openapi local-mgmt enable
+
+exit
+
+
+
+
+
+#
+# IPSEC CONFIGURATION
+#
+
+
+#
+# IPSEC POLICY TABLE CONFIGURATION
+#
+
+
+#
+# IPSEC SA TABLE CONFIGURATION
+#
+
+
+#
+# IPSEC SA POLICY LINK TABLE CONFIGURATION
+#
+
+
+#
+# IPV6 OSPFV3 IPSEC CONFIGURATION
+#
+
+
+#
+# IPV6 IPSEC INTERFACE CONFIGURATION
+#
+
+
+#
+# IP IPSEC INTERFACE CONFIGURATION
+#
+
+
+
+
+
+
+#
+# IKE CONFIGURATION
+#
+
+
+
+
+#
+#  SYSTEM CONFIGURATION Phase 2  
+#
+
+
+#
+# ISIS MULTI-AREA CONFIGURATION
+#
+
+router isis
+exit
+
+
+
+#
+# NODE ALIAS CONFIGURATION
+#
+
+
+
+end
+
+
+
+#
+# IP REDISTRIBUTE APPLY CONFIGURATIONS
+
+#
+#
+
+ip bgp apply redistribute direct  
+
+#
+# IP ECMP APPLY CONFIGURATIONS
+
+
+
+#
+# IP MULTI-AREA APPLY CONFIGURATIONS
+#
+
+
+
+
+#
+# ISIS MULTI-AREA APPLY CONFIGURATIONS
+#
+
+

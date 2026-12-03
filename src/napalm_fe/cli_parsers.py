@@ -1326,3 +1326,18 @@ def parse_traceroute(output: str) -> Dict:
         if probes:
             hops[int(match.group(1))] = {"probes": probes}
     return {"success": hops}
+
+
+def parse_boot_config_choice(output: str) -> Dict[str, str]:
+    """Parse ``show boot config choice``: the primary boot configuration files.
+
+    ``choice primary config-file "/intflash/config.cfg"`` and ``choice
+    primary backup-config-file "..."`` (9.4) -> ``{"config-file": path,
+    "backup-config-file": path}`` (in this order).
+    """
+    found = dict(
+        re.findall(
+            r'^\s*choice primary (config-file|backup-config-file)\s+"?([^"\s]+)"?', output, re.M
+        )
+    )
+    return {k: found[k] for k in ("config-file", "backup-config-file") if k in found}

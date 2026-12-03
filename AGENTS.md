@@ -382,6 +382,15 @@ without a message; accounts created later show the secret as `********`.
   Vlans, Brouter Port Ip, ...); `Port Vlans` is printed twice.
 - The CLI has no MTU for VLAN interfaces (`show interfaces vlan` only has
   the IPv6 MTU and a reassembly size) and no speed of the management port.
+- `show boot config choice` (2026-12-03): `choice primary config-file
+  "/intflash/config.cfg"` and `choice primary backup-config-file "..."`
+  (both `config.cfg` by default; set with `boot config choice primary
+  config-file <path>` / `backup-config-file <path>`, files need not exist).
+  The API has the names without path (`GET configuration/system/save-config`:
+  `primary` / `backup`) but no file content. `more` of a missing file: `Can't
+  open "<path>" 0x2 to read`. `get_config` reads the primary file and falls
+  back to the backup file (lab test: primary `ahdhdbfi.cfg` missing, backup
+  `aufbringen.cfg` saved; reset and deleted afterwards).
 - Comparing both drivers on fe1 / fe2 found an `fe` bug: the API spells the
   LLDP capabilities `WLAN_AP` / `STATION_ONLY` (fixed). Remaining
   differences are documented in `docs/fe.rst`.

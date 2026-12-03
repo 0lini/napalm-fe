@@ -90,13 +90,12 @@ class FESSHDriver(FEDriverBase):
         Supported ``optional_args``: the Netmiko arguments (``port``,
         ``secret``, ``key_file``, ``ssh_config_file``, ...) and
 
-        * ``startup_config_file`` (default ``/intflash/config.cfg``): the file
-          ``get_config`` returns as the ``startup`` configuration.
+        * ``startup_config_file``: the file ``get_config`` returns as the
+          ``startup`` configuration (default: the boot configuration the
+          switch uses, ``show boot config choice``).
         """
         super().__init__(hostname, username, password, timeout, optional_args)
-        self.startup_config_file = self.optional_args.get(
-            "startup_config_file", "/intflash/config.cfg"
-        )
+        self.startup_config_file: Optional[str] = self.optional_args.get("startup_config_file")
         self.force_no_enable = bool(self.optional_args.get("force_no_enable", False))
         self.netmiko_optional_args = netmiko_args(self.optional_args)
         self.device: Any = None
@@ -600,15 +599,28 @@ class FESSHDriver(FEDriverBase):
             command = "show running-config verbose" if full else "show running-config"
             config["running"] = self._clean_config(self._show(command))
         if retrieve in ("all", "startup"):
-            startup = self._send_command(f"more {self.startup_config_file}")
-            # no saved configuration (e.g. a new switch), 9.4:
-            # Can't open "/intflash/config.cfg" 0x2 to read
-            if re.match(r"\s*Can't open ", startup):
-                startup = ""
-            config["startup"] = self._clean_config(startup)
+            config["startup"] = self._clean_config(self._startup_config())
         if sanitized:
             return sanitize_configs(config, SANITIZE_FILTERS)
         return config
+
+    def _startup_config(self) -> str:
+        """The configuration the switch boots with: ``startup_config_file``,
+        or the primary ``config-file`` of ``show boot config choice`` and, if
+        that cannot be read, its ``backup-config-file`` (the order the switch
+        tries them at boot). ``""`` if none can be read (e.g. a new switch).
+        """
+        if self.startup_config_file:
+            files = [self.startup_config_file]
+        else:
+            choice = parsers.parse_boot_config_choice(self._show("show boot config choice"))
+            files = list(dict.fromkeys(f for f in choice.values() if f))
+        for name in files:
+            output = self._send_command(f"more {name}")
+            # 9.4: Can't open "/intflash/config.cfg" 0x2 to read
+            if not re.search(r"^\s*Can't open ", output, re.M):
+                return output
+        return ""
 
     @staticmethod
     def _clean_config(output: str) -> str:

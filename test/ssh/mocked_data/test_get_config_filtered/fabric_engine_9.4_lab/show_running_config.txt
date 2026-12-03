@@ -1,9 +1,9 @@
 ************************************************************************************
-		Command Execution Time: Fri Nov 27 17:01:44 2026 UTC
+		Command Execution Time: Thu Dec 03 09:13:53 2026 UTC
 ************************************************************************************
 Preparing to Display Configuration...
 #
-# Fri Nov 27 17:01:44 2026 UTC
+# Thu Dec 03 09:13:53 2026 UTC
 # box type             : 5520-24T-FabricEngine
 # software version     : 9.4.0.0
 # cli mode             : ECLI
@@ -781,13 +781,13 @@ exit
 
 router bgp 65001 enable
 router bgp
-neighbor "192.0.2.10"
 neighbor "192.0.2.99"
+neighbor "192.0.2.10"
 neighbor "192.0.2.2"
-neighbor 192.0.2.10 remote-as 65010
-neighbor 192.0.2.10 enable
 neighbor 192.0.2.99 remote-as 65099
 neighbor 192.0.2.99 enable
+neighbor 192.0.2.10 remote-as 65010
+neighbor 192.0.2.10 enable
 neighbor 192.0.2.2 remote-as 65002
 neighbor 192.0.2.2 enable
 exit

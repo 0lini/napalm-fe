@@ -200,13 +200,37 @@ def test_open_close(monkeypatch):
     assert opened[-1] == "closed" and driver.device is None
 
 
-def test_startup_config_missing():
-    """A switch without a saved configuration (9.4): startup is empty."""
-    driver = _driver('Can\'t open "/intflash/config.cfg" 0x2 to read')
+def test_startup_config_file_option():
+    """``startup_config_file`` replaces the boot config choice; a file the
+    switch cannot open (real 9.4 message) is an empty startup config."""
+    driver = _driver('Can\'t open "/intflash/mine.cfg" 0x2 to read')
+    driver.startup_config_file = "/intflash/mine.cfg"
     assert driver.get_config(retrieve="startup")["startup"] == ""
-    assert driver.device.commands[0][0] == "more /intflash/config.cfg"
+    assert [c for c, _ in driver.device.commands] == ["more /intflash/mine.cfg"]
     with pytest.raises(NotImplementedError):
         driver.get_config(format="json")
+
+
+def test_boot_config_choice():
+    """Real 9.4 output; the same file twice is read once."""
+    output = (
+        'choice primary config-file "/intflash/ahdhdbfi.cfg"\n'
+        'choice primary backup-config-file "/intflash/aufbringen.cfg"\n'
+    )
+    assert cli_parsers.parse_boot_config_choice(output) == {
+        "config-file": "/intflash/ahdhdbfi.cfg",
+        "backup-config-file": "/intflash/aufbringen.cfg",
+    }
+    driver = _patched("test_get_config")  # default choice, nothing saved
+    assert driver.get_config(retrieve="startup")["startup"] == ""
+    assert driver.device.commands == ["show boot config choice", "more /intflash/config.cfg"]
+    driver = _patched("test_get_config", "fabric_engine_9.4_lab_boot_choice")
+    assert driver.get_config(retrieve="startup")["startup"].startswith("#\n")
+    assert driver.device.commands == [
+        "show boot config choice",
+        "more /intflash/ahdhdbfi.cfg",  # missing: the backup file is used
+        "more /intflash/aufbringen.cfg",
+    ]
 
 
 def _patched(test, case="fabric_engine_9.4_lab"):

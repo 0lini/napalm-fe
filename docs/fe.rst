@@ -167,7 +167,8 @@ VRF).
 
 Optional arguments: Netmiko's (``port`` - default 22 -, ``secret``,
 ``key_file``, ``ssh_config_file``, ...) and :code:`startup_config_file` - the
-file ``get_config`` returns as ``startup`` (default ``/intflash/config.cfg``).
+file ``get_config`` returns as ``startup`` (default: the boot configuration,
+see ``get_config`` below).
 The driver ``timeout`` (default 60 s) is the read timeout of every command.
 
 ================================ ==========================================================
@@ -200,7 +201,7 @@ Method                           CLI commands
                                  ``show ip bgp neighbors <ip> routes|advertised-routes``
 ``get_bgp_config``               ``show running-config``
 ``get_config``                   ``show running-config [verbose]``,
-                                 ``more <startup_config_file>``
+                                 ``show boot config choice``, ``more <file>``
 ``get_interfaces_lag``           ``show mlt``
 ``get_interfaces_vlans``         ``show interfaces gigabitEthernet``, ``show mlt``,
                                  ``show ip interface vrfids 0-512``
@@ -235,7 +236,11 @@ Differences from ``fe``, because the CLI shows other data than the API:
   no received prefixes (-1).
 * ``get_mac_address_table``: without the switch's own MAC of a brouter port's
   internal VLAN (not in ``show vlan mac-address-entry``).
-* ``get_config``: the banner and timestamps are removed; ``sanitized`` masks
+* ``get_config``: ``startup`` is the configuration the switch boots with: the
+  primary ``config-file`` of ``boot config choice``, or its
+  ``backup-config-file`` if the switch cannot read the first (the order the
+  switch tries them); ``""`` if neither exists. The banner and timestamps are
+  removed; ``sanitized`` masks
   SNMP communities, keys, secrets and passwords. No candidate configuration.
 * ``ping`` also supports ``source_interface`` (a port ``1/3`` or ``Vlan10``);
   ``ttl`` is not supported. For a single probe the switch only says ``is

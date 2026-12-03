@@ -54,7 +54,7 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 | `fe`     | `port`       | `9443`  | TCP port of the OpenAPI |
 | `fe`     | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
 | `fe_ssh` | `port`, `secret`, `key_file`, ... | `22` | Netmiko's arguments |
-| `fe_ssh` | `startup_config_file` | `/intflash/config.cfg` | File `get_config` returns as `startup` |
+| `fe_ssh` | `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
 
 ## Support matrix
 
