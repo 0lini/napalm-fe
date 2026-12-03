@@ -4,6 +4,8 @@ The transports differ in where the data comes from; what a getter makes of it
 (names, filters, the selection of routes) is the same and lives here. Each
 driver implements the hooks (``_facts``, ``_lldp_neighbors_detail``,
 ``_network_instances``, ``_routes``) and its transport primitives.
+Configuration management (``config.ConfigManagement``) works over SSH for
+both.
 """
 
 import ipaddress
@@ -11,9 +13,11 @@ from typing import Any, Dict, List, Optional
 
 from napalm.base import NetworkDriver, models
 
+from napalm_fe.config import ConfigManagement
 
-class FEDriverBase(NetworkDriver):
-    """Getters both Fabric Engine drivers share."""
+
+class FEDriverBase(ConfigManagement, NetworkDriver):
+    """Getters and configuration management both Fabric Engine drivers share."""
 
     platform = "fe"
 
@@ -31,6 +35,7 @@ class FEDriverBase(NetworkDriver):
         self.timeout = timeout
         self.optional_args = optional_args or {}
         self.profile = [self.platform]
+        self._init_config()
 
     # ------------------------------------------------------------------
     # Hooks of the transports

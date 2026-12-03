@@ -1,14 +1,17 @@
 """NAPALM driver for Extreme Networks Fabric Engine over the OpenAPI (``fe``).
 
-The driver only uses the switch's OpenAPI (HTTPS, Fabric Engine 9.3.1 or
-later with a Premier license, ``openapi local-mgmt enable``): JSON from its
-GET endpoints and its ping / traceroute operations. No CLI: getters whose
-data the API does not have (counters, BGP, NTP state, the configuration as
-text) are not implemented here - the SSH driver (``fe_ssh``) has them - and
-neither are ``cli()`` and configuration changes.
+The getters use the switch's OpenAPI (HTTPS, Fabric Engine 9.3.1 or later
+with a Premier license, ``openapi local-mgmt enable``): JSON from its GET
+endpoints and its ping / traceroute operations. Getters whose data the API
+does not have (counters, BGP, NTP state, the configuration as text) are not
+implemented here - the SSH driver (``fe_ssh``) has them. Configuration
+management (``napalm_fe.config``) uses SSH and SCP: the API has no file
+transfer and no immediate reboot; the SSH session is opened on first use.
 """
 
 import ipaddress
+import logging
+import time
 from typing import Any, Dict, List, Optional, Union
 from urllib.parse import quote
 
@@ -18,10 +21,18 @@ from napalm.base.exceptions import (
     ConnectionClosedException,
     ConnectionException,
 )
+from napalm.base.netmiko_helpers import netmiko_args
 
 from napalm_fe import openapi_parsers
 from napalm_fe.base import FEDriverBase
+from napalm_fe.config import NETMIKO_DEVICE_TYPE
 from napalm_fe.openapi import DEFAULT_PORT, OpenApiSession
+
+logger = logging.getLogger(__name__)
+
+# How long the OpenAPI may take to answer after a reboot (it starts a few
+# minutes after SSH, Fabric Engine 9.4)
+API_START_TIMEOUT = 600
 
 # small GET endpoint for is_alive (the API's request limits)
 ALIVE_PATH = "/v0/state/capabilities/openapi"
@@ -45,11 +56,23 @@ class FEDriver(FEDriverBase):
         * ``port`` (default ``9443``): TCP port of the OpenAPI.
         * ``ssl_verify`` (default ``False``): check the API's TLS certificate;
           ``True`` or the path of a CA bundle.
+        * ``ssh_port`` (default ``22``) and Netmiko's arguments (``secret``,
+          ``key_file``, ``ssh_config_file``, ...): the SSH session of the
+          configuration management.
+        * configuration management (see ``napalm_fe.config``): ``allow_reboot``
+          (default ``False``), ``save_config`` (``True``), ``reboot_timeout``
+          (1200 s), ``dest_file_system`` (``/intflash``), ``candidate_cfg``
+          (``napalm_candidate.cfg``), ``rollback_cfg`` (``napalm_rollback.cfg``).
         """
         super().__init__(hostname, username, password, timeout, optional_args)
         self.port = int(self.optional_args.get("port", DEFAULT_PORT))
         self.ssl_verify: Union[bool, str] = self.optional_args.get("ssl_verify", False)
         self.api: Optional[OpenApiSession] = None
+        ssh_args = {k: v for k, v in self.optional_args.items() if k != "port"}
+        self.ssh_optional_args = netmiko_args(ssh_args)
+        self.ssh_optional_args["port"] = int(self.optional_args.get("ssh_port", 22))
+        self.force_no_enable = False
+        self.ssh_device: Any = None
 
     # ------------------------------------------------------------------
     # Connection handling
@@ -68,10 +91,46 @@ class FEDriver(FEDriverBase):
         self.api.open()
 
     def close(self) -> None:
-        """Close the API session (the token is left to expire)."""
+        """Close the API session (the token is left to expire) and SSH."""
         if self.api is not None:
             self.api.close()
             self.api = None
+        self._ssh_close()
+
+    def _ssh(self) -> Any:
+        """The SSH session of the configuration management (opened on first use)."""
+        if self.ssh_device is None:
+            self._ssh_open()
+        return self.ssh_device
+
+    def _ssh_open(self) -> None:
+        self.ssh_device = self._netmiko_open(
+            NETMIKO_DEVICE_TYPE, netmiko_optional_args=self.ssh_optional_args
+        )
+
+    def _ssh_close(self) -> None:
+        if self.ssh_device is not None:
+            try:
+                self._netmiko_close()
+            except Exception:  # noqa: BLE001 - the session may be gone (reboot)
+                pass
+            self.ssh_device = None
+
+    def _after_reboot(self) -> None:
+        """Get a new token once the OpenAPI answers again; a timeout is only
+        logged (the getters then fail until the API is up)."""
+        if self.api is None:
+            return
+        deadline = time.monotonic() + API_START_TIMEOUT
+        while True:
+            try:
+                self.api.open()
+                return
+            except ConnectionException as exc:
+                if time.monotonic() > deadline:
+                    logger.warning("%s: the OpenAPI does not answer: %s", self.hostname, exc)
+                    return
+                time.sleep(10)
 
     def is_alive(self) -> models.AliveDict:
         """Whether the API answers (one small GET; an expired token is renewed)."""

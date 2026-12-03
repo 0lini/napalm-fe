@@ -13,14 +13,20 @@ Tested on Fabric Engine 9.4 (GNS3 VM, see `docs/fe.rst`).
 ### Added
 
 - NAPALM driver `fe` for Extreme Networks Fabric Engine (formerly VOSS):
-  `get_network_driver("fe")`. Read-only, and uses only the switch's native
-  OpenAPI (HTTPS, token authentication, JSON) - no CLI.
+  `get_network_driver("fe")`. The getters use the switch's native OpenAPI
+  (HTTPS, token authentication, JSON).
 - NAPALM driver `fe_ssh`: the same getters over SSH (Netmiko, CLI `show`
   commands), with the same interface names and values where the CLI has
   the data, plus `get_interfaces_counters`, temperature / CPU / memory in
   `get_environment`, `get_bgp_neighbors`, `get_bgp_neighbors_detail`,
   `get_bgp_config`, `get_ntp_stats`, `get_config` and `cli()`; `ping` with
-  `source_interface`. Read-only.
+  `source_interface`.
+- Configuration management in both drivers (over SSH; `fe` opens the
+  session on first use): merge, replace (SCP upload; the candidate becomes
+  the primary boot configuration with the configuration before the commit as
+  backup, the switch reboots, the driver waits and checks which file was
+  booted), `rollback()`, commit confirm (`revert_in`, `confirm_commit`,
+  `has_pending_commit`). Rebooting needs `allow_reboot=True`.
 - Getters: `get_facts`, `get_environment` (fans and power supplies),
   `get_interfaces` (ports, MLTs `MLT-1`, VLAN interfaces `Vlan10`, loopbacks
   `Clip1`, `mgmt-oob`; a port without link reports its highest supported

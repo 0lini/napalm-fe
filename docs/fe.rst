@@ -34,8 +34,8 @@ take a few minutes until it answers (``show application openapi``:
 The driver gets a token (``POST /v0/operation/auth-token/:generate``,
 valid 24 hours) on ``open()`` and renews it once when it expires. It only
 reads JSON from the API's GET endpoints and uses its ping / traceroute
-operations; it never runs CLI commands and never changes the
-configuration.
+operations. Configuration management uses an SSH session, opened on first
+use (`Configuration management`_).
 
 
 Optional arguments
@@ -43,6 +43,8 @@ __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
 * :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``: the switch's certificate is self-signed).
+* :code:`ssh_port` (default ``22``) and Netmiko's arguments (``secret``, ``key_file``, ...) - the SSH session of the configuration management.
+* the options of the configuration management, see `Configuration management`_.
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
 
@@ -86,8 +88,8 @@ Not implemented, because the API has no such data (Fabric Engine 9.4 schema
 0.2.0, searched completely): interface counters, CPU, memory and
 temperature (only in the telemetry the switch pushes to its own agent,
 ``subscription/stats``), BGP, NTP state and NTP peers, transceivers of the
-tested VM, the configuration as text (``get_config``). ``cli()`` and
-configuration management (merge, replace, rollback) would need the CLI.
+tested VM, the configuration as text (``get_config``); ``cli()`` would need
+the CLI (``fe_ssh`` has all of them).
 
 
 Interface names
@@ -159,9 +161,9 @@ SSH driver (fe_ssh)
 ~~~~~~~~~~~~~~~~~~~
 
 ``get_network_driver("fe_ssh")``: Netmiko (device type ``extreme_vsp``), the
-CLI's ``show`` commands in privileged EXEC mode. It never changes the
-configuration; ``cli()`` returns the output of the commands it is given (CLI
-errors as output, not raised). A getter raises ``CommandErrorException`` when
+CLI's ``show`` commands in privileged EXEC mode; configuration management as
+in ``fe`` (`Configuration management`_). ``cli()`` returns the output of the
+commands it is given (CLI errors as output, not raised). A getter raises ``CommandErrorException`` when
 the CLI rejects its command (e.g. ``get_arp_table(vrf=...)`` for an unknown
 VRF).
 
@@ -246,6 +248,60 @@ Differences from ``fe``, because the CLI shows other data than the API:
   ``ttl`` is not supported. For a single probe the switch only says ``is
   alive`` (no round trip time: -1). In a VRF the switch wants a ``source``.
 * ``get_interfaces_vlans``: ``show mlt`` has no untagged VLAN for an MLT.
+
+
+Configuration management
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+Both drivers, over SSH (``fe`` opens the session on first use; SCP for the
+upload). Files in ``dest_file_system`` (default ``/intflash``):
+``candidate_cfg`` (``napalm_candidate.cfg``) and ``rollback_cfg``
+(``napalm_rollback.cfg``). Every commit first saves the running
+configuration to ``rollback_cfg``.
+
+Options: :code:`allow_reboot` (default ``False``) - replace, ``rollback()``
+and ``revert_in`` reboot the switch and are refused without it;
+:code:`save_config` (``True``) - save after a merge; :code:`reboot_timeout`
+(1200 s) - how long to wait for the switch after a reboot.
+
+* **Merge** (``load_merge_candidate``): the lines are sent in configuration
+  mode; the first line the switch rejects stops the merge
+  (``MergeConfigException`` with the switch's message, e.g. ``Error: The
+  specified Vlan name has been used.``); the lines before it stay applied
+  (not saved). ``compare_config`` shows only lines that would change
+  something. Lines that ask for a password (``username ...``, ``cli password
+  ...``) are refused.
+* **Replace** (``load_replace_candidate``): the file is uploaded with SCP
+  (checked by size and MD5); ``config terminal`` / ``end`` are added if
+  missing. ``commit_config`` sets ``boot config choice primary config-file``
+  to the candidate and ``backup-config-file`` to ``rollback_cfg``, reboots
+  (``reset -y``) and waits for the switch. Fabric Engine checks the whole
+  file before it applies it: a candidate with an error is not applied at
+  all, the switch boots the backup file instead. The driver reads from the
+  log which file the switch booted (``Booted with PRIMARY [BACKUP] boot
+  config source``), sets the boot config choice back and saves the new
+  running configuration to the primary config file - or raises
+  ``ReplaceConfigException`` if the candidate was not booted (the switch then
+  runs the configuration from before the commit). A rejected candidate stays
+  on the switch until ``discard_config()``.
+* **rollback()**: boots ``rollback_cfg`` the same way and saves it.
+* **Commit confirm** (``revert_in``, whole minutes, up to 9 days 23:59):
+  the configuration before the commit is saved to the primary config file
+  and ``reset -in`` is scheduled - for a replace after the reboot into the
+  candidate. Unless ``confirm_commit()`` cancels it in time the switch
+  reboots into that saved configuration. ``has_pending_commit()`` reads the
+  log (scheduled / cancelled reset, system boot), so it also sees a commit of
+  another session; ``rollback()`` while a commit is pending reverts now.
+
+After a reboot ``fe``'s OpenAPI answers a few minutes later than SSH; the
+driver waits up to 10 minutes for it. A candidate that cuts off the
+management access still boots - the boot config choice only falls back for
+a file the switch rejects; with ``revert_in`` the reset is only scheduled
+once the driver reached the switch again after the reboot.
+
+Tested on the Fabric Engine 9.4 VM (2026-12-03): merge, a rejected merge
+line, replace, a candidate with an invalid line (fallback), ``rollback()``,
+an expired ``revert_in`` (merge) and a confirmed one (replace, ``fe``).
 
 
 NetBox discovery

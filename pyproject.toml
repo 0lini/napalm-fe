@@ -32,6 +32,7 @@ dependencies = [
     "napalm>=5.0.0,<6",
     "netmiko>=4.1",
     "requests>=2.28",
+    "scp>=0.13",
 ]
 
 [project.optional-dependencies]

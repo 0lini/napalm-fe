@@ -4,9 +4,9 @@ The SSH transport of the Fabric Engine driver: Netmiko (device type
 ``extreme_vsp``) and the CLI's ``show`` commands. It works without the
 OpenAPI (any 9.x release, no Premier license) and has what only the CLI
 shows: interface counters, CPU / memory / temperature, BGP, NTP state, the
-configuration as text and ``cli()``. Read-only: it never changes the
-configuration. Getters, names and values are those of the OpenAPI driver
-(``fe``) where the CLI has the same data.
+configuration as text and ``cli()``. Configuration management as in
+``fe`` (``napalm_fe.config``). Getters, names and values are those of the
+OpenAPI driver (``fe``) where the CLI has the same data.
 """
 
 import logging
@@ -14,41 +14,20 @@ import re
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from napalm.base import models
-from napalm.base.exceptions import CommandErrorException, ConnectionClosedException
+from napalm.base.exceptions import ConnectionClosedException
 from napalm.base.helpers import mac as napalm_mac
 from napalm.base.helpers import sanitize_configs
 from napalm.base.netmiko_helpers import netmiko_args
 
 from napalm_fe import cli_parsers as parsers
 from napalm_fe.base import FEDriverBase
+from napalm_fe.config import NETMIKO_DEVICE_TYPE
 
 logger = logging.getLogger(__name__)
-
-# Extreme renamed VOSS (VSP Operating System Software) to Fabric Engine;
-# Netmiko still calls it "extreme_vsp".
-NETMIKO_DEVICE_TYPE = "extreme_vsp"
-
-# Output that shows that the CLI rejected a command. Fabric Engine 9.4 also
-# reports errors as e.g. "Error: The VRF Name entered does not correspond to
-# any VRF" (no "%"), sometimes after a BEL.
-CLI_ERROR_RE = re.compile(
-    r"% (?:Invalid input|Incomplete command|Ambiguous command|Unrecognized command|Cannot |Error)"
-    r"|^[\s\x07]*Error\s*:",
-    re.M,
-)
 
 # All VRFs (0 = GlobalRouter, 512 = MgmtRouter); the switch skips the IDs it
 # does not have ("Info: No VRF exists with id: 2-511")
 ALL_VRFS = "vrfids 0-512"
-
-# Lines of "show running-config" / the saved config file that change on every
-# call; removed so that get_config() output is stable.
-CONFIG_VOLATILE_LINES = (
-    r"^\*+[ \t]*$",
-    r"^[ \t]*Command Execution Time:.*$",
-    r"^Preparing to Display Configuration.*$",
-    r"^# \w{3} \w{3} +\d+ \d+:\d+:\d+ \d{4}.*$",
-)
 
 # Filters for get_config(sanitized=True). They only match within a line
 # ([ \t] instead of \s) so that they never swallow the following line.
@@ -93,6 +72,10 @@ class FESSHDriver(FEDriverBase):
         * ``startup_config_file``: the file ``get_config`` returns as the
           ``startup`` configuration (default: the boot configuration the
           switch uses, ``show boot config choice``).
+        * configuration management (see ``napalm_fe.config``): ``allow_reboot``
+          (default ``False``), ``save_config`` (``True``), ``reboot_timeout``
+          (1200 s), ``dest_file_system`` (``/intflash``), ``candidate_cfg``
+          (``napalm_candidate.cfg``), ``rollback_cfg`` (``napalm_rollback.cfg``).
         """
         super().__init__(hostname, username, password, timeout, optional_args)
         self.startup_config_file: Optional[str] = self.optional_args.get("startup_config_file")
@@ -133,25 +116,14 @@ class FESSHDriver(FEDriverBase):
             raise ConnectionClosedException("Not connected to the device, call open() first")
         return self.device
 
-    def _send_command(self, command: str, read_timeout: Optional[int] = None) -> str:
-        """Send a command and return its output (without the "Please widen
-        the terminal" hint). Large tables can take longer than Netmiko's 10 s
-        default: the driver ``timeout`` applies."""
-        logger.debug("%s: sending %r", self.hostname, command)
-        try:
-            output = str(
-                self._ssh().send_command(command, read_timeout=read_timeout or self.timeout)
-            )
-        except (OSError, EOFError) as exc:
-            raise ConnectionClosedException(str(exc)) from exc
-        return re.sub(r"^Please widen the terminal.*$", "", output, flags=re.M).strip()
+    def _ssh_open(self) -> None:
+        self.open()
 
-    def _show(self, command: str) -> str:
-        """Send a ``show`` command of a getter; a CLI error is raised."""
-        output = self._send_command(command)
-        if CLI_ERROR_RE.search(output):
-            raise CommandErrorException(f"{command!r} failed: {output.strip()}")
-        return output
+    def _ssh_close(self) -> None:
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001 - the session may be gone (reboot)
+            self.device = None
 
     def cli(
         self, commands: List[str], encoding: str = "text"
@@ -597,9 +569,9 @@ class FESSHDriver(FEDriverBase):
         config: models.ConfigDict = {"running": "", "startup": "", "candidate": ""}
         if retrieve in ("all", "running"):
             command = "show running-config verbose" if full else "show running-config"
-            config["running"] = self._clean_config(self._show(command))
+            config["running"] = parsers.clean_config(self._show(command))
         if retrieve in ("all", "startup"):
-            config["startup"] = self._clean_config(self._startup_config())
+            config["startup"] = parsers.clean_config(self._startup_config())
         if sanitized:
             return sanitize_configs(config, SANITIZE_FILTERS)
         return config
@@ -621,13 +593,6 @@ class FESSHDriver(FEDriverBase):
             if not re.search(r"^\s*Can't open ", output, re.M):
                 return output
         return ""
-
-    @staticmethod
-    def _clean_config(output: str) -> str:
-        """Remove the banner and timestamps."""
-        pattern = "|".join(f"(?:{p})" for p in CONFIG_VOLATILE_LINES)
-        output = re.sub(pattern, "", output, flags=re.M)
-        return output.strip() + "\n" if output.strip() else ""
 
     # ------------------------------------------------------------------
     # NetBox discovery (orb-agent device-discovery calls these when a driver

@@ -5,25 +5,31 @@ Read `README.md` first for the user-facing behaviour.
 
 ## Branches
 
-`main` is the core: two read-only drivers with a shared base
-(`FEDriverBase`, `base.py`), one per transport (structure like NAPALM's two
-drivers for one OS; do not say so in code or docs):
+`main` is the core: two drivers with a shared base (`FEDriverBase`,
+`base.py`), one per transport (structure like NAPALM's two drivers for one
+OS; do not say so in code or docs):
 
-- `fe` (`FEDriver`): only the switch's native OpenAPI - JSON from GET
-  endpoints and the ping / traceroute operations, never the API's CLI
-  operation (the user's decision, 2026-11-26).
+- `fe` (`FEDriver`): getters from the switch's native OpenAPI - JSON from GET
+  endpoints and the ping / traceroute operations.
 - `fe_ssh` (`FESSHDriver`, package `napalm_fe_ssh` so that
   `get_network_driver("fe_ssh")` finds it): SSH (Netmiko `extreme_vsp`) and
   the CLI's `show` commands; the same getters, names and values as `fe`
   where the CLI has the data, plus counters, environment, BGP, NTP stats,
   `get_config` and `cli()` (the user's decision, 2026-11-27: SSH back as an
-  alternative, "parity + CLI extras"). No configuration management.
+  alternative, "parity + CLI extras").
+- Configuration management in both (`config.py`, mixin of `FEDriverBase`):
+  merge, replace via `boot config choice` + reboot, rollback, commit
+  confirm, all over SSH / SCP; `fe` opens SSH on first use (the user's
+  decision, 2026-12-03: config management in `main`, the "API only" rule for
+  `fe` dropped).
 
 The former SSH driver and the CLI-operation variant (merge with real test
 data) are in the history (`915a884`, `bf9d1a3`, `0a506f6`) and in
-`archive/full`; `cli_parsers.py` reuses their parsers. The feature branches
-below are the former SSH `main` plus one feature each (configuration
-changes, SCP); they are not merged.
+`archive/full`; `cli_parsers.py` reuses their parsers, `file_transfer.py`
+and the config management code come from `archive/full`. The feature
+branches below are the former SSH `main` plus one feature each; replace /
+rollback / commit confirm / SCP are now in `main` (reworked around `boot
+config choice`), templates and users are not.
 
 | Branch | Feature |
 |--------|---------|
@@ -47,13 +53,15 @@ behaviour, safety rules) stay here so they are not lost.
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (token, GET, POST operations, `Date` header) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
 | `src/napalm_fe/fe_ssh.py` | `FESSHDriver` (`fe_ssh`, SSH): connection, `_send_command` / `_show`, getters |
-| `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output |
+| `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output (also config diffs, log entries) |
+| `src/napalm_fe/config.py` | `ConfigManagement`: CLI primitives (`_send_command`, `_show`, `_confirm`, `_send_config`) and merge / replace / rollback / commit confirm; hooks `_ssh`, `_ssh_open`, `_ssh_close`, `_after_reboot` |
+| `src/napalm_fe/file_transfer.py` | `ExtremeVspFileTransfer` (Netmiko SCP class for Fabric Engine) |
 | `src/napalm_fe_ssh/__init__.py` | Module `get_network_driver("fe_ssh")` imports; only imports `FESSHDriver` |
 | `test/unit/mocked_data/<test>/<case>/` | `fe` test data: raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json` |
 | `test/ssh/mocked_data/<test>/<case>/` | `fe_ssh` test data: raw output per command (`<command>.txt`, with the banner) + `expected_result.json` |
 | `test/unit/openapi/` | Trimmed schema and the list of supported operations (9.4) |
 | `test/<unit\|ssh>/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
-| `test/<unit\|ssh>/test_*.py` | Unit tests for the transports, operations, discovery getters |
+| `test/<unit\|ssh>/test_*.py` | Unit tests for the transports, operations, discovery getters; `test/ssh/test_config.py` config management with a fake CLI session (state: boot config choice, files, log) |
 | `docs/fe.rst` | User docs / caveats in the format of NAPALM's `docs/support/<driver>.rst` (keep in sync with the code) |
 
 ## Commands
@@ -70,14 +78,14 @@ Run all of them before every commit, and only commit when they pass
 
 ## Conventions
 
-- `fe`: native API only, never the CLI operation (`/v0/operation/system/cli`).
-  A getter whose data no GET endpoint has stays unimplemented in `fe` (the
-  base class raises `NotImplementedError`); the full 9.4 schema has been
+- `fe` getters: native API (GET endpoints). A getter whose data no GET
+  endpoint has stays unimplemented in `fe` (the base class raises
+  `NotImplementedError`; `fe_ssh` has it); the full 9.4 schema has been
   searched (2026-11-26: no counters, CPU, memory, temperature, BGP, NTP
   state, configuration text; telemetry only as push to the switch's own
   agent, `subscription/stats`).
-- `fe_ssh`: `show` commands only (and `ping` / `traceroute`, `more` of the
-  startup config); never configuration commands. Same names and values as
+- `fe_ssh` getters: `show` commands only (and `ping` / `traceroute`, `more`
+  of the startup config). Configuration changes only in `config.py`. Same names and values as
   `fe` where the CLI has the same data; differences are listed in
   `docs/fe.rst` ("Differences from fe"). After a change, compare both
   drivers live on the lab switch (getter by getter).
@@ -155,7 +163,14 @@ Run all of them before every commit, and only commit when they pass
   command was taken as the answer). Never for commands that change
   something (`reset`, `boot`, `delete`, ...).
 - Never save the configuration and never run `save config`, `boot`,
-  `reset`, `delete`, `copy` or `source` by hand.
+  `reset`, `delete`, `copy` or `source` by hand on a switch that is not a
+  lab switch. Config management tests (they save, reboot, change the boot
+  config choice) only on fe2 of the local lab, and restore it afterwards:
+  delete `/intflash/config.cfg`, `napalm_rollback.cfg`,
+  `napalm_candidate.cfg`, boot config choice back to `/intflash/config.cfg`,
+  reboot into the factory state, console login (forced password change),
+  `openapi local-mgmt enable`, `labcfg/fe2.cfg`, accounts (the steps of
+  `lab_init.py` for one switch).
 
 ## Open items (verify on a real switch)
 
@@ -319,7 +334,7 @@ create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 Not implemented in `fe` (no data in the API's GET endpoints): interface
 counters, BGP (3 getters), NTP stats, `get_config`, `cli()` (all in
 `fe_ssh`). Not implemented in either: NTP peers (Fabric Engine has NTP
-servers only), configuration management, optics (no transceiver in the lab
+servers only), optics (no transceiver in the lab
 VM to test `state/transceiver/{port}`), probes, firewall policies.
 Implement only with real captures. What the Fabric Engine
 9.4 VM cannot do (local lab, 2026-11-26), so it cannot provide test data:
@@ -414,6 +429,19 @@ without a message; accounts created later show the secret as `********`.
   (console login with the lab password); after a factory boot the forced
   password change comes back. SCP upload of a modified config file (as in
   `feature/file-method`) works; the switch sends no final acknowledgement.
+- Config management live test (fe2, 2026-12-03, all passed): merge through
+  `fe` (SSH opened on demand; `compare_config` with the interface context),
+  a merge line the switch rejects (`Error: The specified Vlan name has been
+  used.` - lines before it stay applied), replace through `fe_ssh` (reboot,
+  211 s in total), a candidate with an invalid line (`ReplaceConfigException`,
+  switch on the configuration before the commit), `rollback()`, merge with
+  `revert_in=60` not confirmed (the switch reverted), replace with
+  `revert_in=300` + `confirm_commit()` through `fe` (the API answered again
+  after the reboot). `save config file` to an existing file asks `File [...]
+  already existing, overwrite (y/n) ?`; `reset -in` asks `Are you sure you
+  want to perform a scheduled reset? (y/n) ?`; `reset -cancel`: `Scheduled
+  reset successfully canceled!`. The VM's log only holds entries since the
+  last boot; a factory boot logs no `Booted with ...` entry.
 - Comparing both drivers on fe1 / fe2 found an `fe` bug: the API spells the
   LLDP capabilities `WLAN_AP` / `STATION_ONLY` (fixed). Remaining
   differences are documented in `docs/fe.rst`.

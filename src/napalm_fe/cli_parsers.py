@@ -7,6 +7,7 @@ Interface names are those of the OpenAPI driver: ports ``1/1``, MLTs
 ``MLT-1``, ``Vlan10``, loopbacks ``Clip1``, ``mgmt-oob``.
 """
 
+import difflib
 import ipaddress
 import re
 from datetime import datetime
@@ -1341,3 +1342,158 @@ def parse_boot_config_choice(output: str) -> Dict[str, str]:
         )
     )
     return {k: found[k] for k in ("config-file", "backup-config-file") if k in found}
+
+
+# Commands that enter a configuration context which is left with "exit".
+# "router isis enable" is a plain command, "router isis" enters a context.
+CONTEXT_RE = re.compile(
+    r"^(?:interface\s+\S+(?:\s+\S+)?|router\s+(?:isis|ospf|rip|bgp(?:\s+\d+)?|vrf\s+\S+)"
+    r"|mgmt\s+\S+(?:\s+\S+)?|logical-intf\s+.+|application|i-sid\s+\d+.*|ip\s+vrf\s+\S+)\s*$",
+    re.IGNORECASE,
+)
+IGNORED_LINES = {"exit", "end", "config terminal", "configure terminal", "enable"}
+
+
+def _normalize(line: str) -> str:
+    return " ".join(line.split()).lower()
+
+
+def _config_contexts(config: str) -> Dict[str, List[str]]:
+    """Map each context ("" for global) to its normalized lines.
+
+    Fabric Engine does not indent context blocks; a context is entered by a
+    line matching ``CONTEXT_RE`` and left by ``exit``.
+    """
+    contexts: Dict[str, List[str]] = {"": []}
+    current = ""
+    for raw in config.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        norm = _normalize(line)
+        if norm == "exit":
+            current = ""
+            continue
+        if norm in IGNORED_LINES:
+            continue
+        if not current and CONTEXT_RE.match(line):
+            current = norm
+            contexts.setdefault(current, [])
+            contexts[""].append(norm)
+            continue
+        contexts.setdefault(current, []).append(norm)
+    return contexts
+
+
+def merge_diff(running_config: str, candidate: str) -> str:
+    """Incremental diff of a merge candidate against the running config.
+
+    * a candidate line already in the running config (same context) is not shown
+    * a new line is shown as ``+line``
+    * ``no <x>`` is shown as ``-<x>`` when ``<x>`` is configured, as ``+no <x>``
+      when neither is configured, and not at all if ``no <x>`` is configured
+    * context lines (``interface ...``) are shown unprefixed before their
+      changes, or as ``+interface ...`` if the context itself is new
+    """
+    running = {ctx: set(lines) for ctx, lines in _config_contexts(running_config).items()}
+    diff: List[str] = []
+    context = ""
+    context_line = ""
+    context_shown = False
+
+    def emit(entry: str) -> None:
+        nonlocal context_shown
+        if context and not context_shown:
+            prefix = "" if context in running else "+"
+            diff.append(f"{prefix}{context_line}")
+            context_shown = True
+        diff.append(entry)
+
+    for raw in candidate.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        norm = _normalize(line)
+        if norm == "exit":
+            if context_shown:
+                diff.append("exit")
+            context, context_line, context_shown = "", "", False
+            continue
+        if norm in IGNORED_LINES:
+            continue
+        if not context and CONTEXT_RE.match(line):
+            context, context_line, context_shown = norm, line, False
+            if norm not in running:
+                diff.append(f"+{line}")
+                context_shown = True
+            continue
+        existing = running.get(context, set())
+        if norm in existing:
+            continue
+        if norm.startswith("no "):
+            positive = norm[3:]
+            if positive in existing:
+                emit(f"-{line[3:].strip()}")
+                continue
+        emit(f"+{line}")
+    if context_shown:
+        diff.append("exit")
+    return "\n".join(diff)
+
+
+def config_lines(config: str) -> List[str]:
+    """Configuration lines without comments and blank lines."""
+    return [
+        line.rstrip()
+        for line in config.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+
+
+def replace_diff(running_config: str, candidate: str) -> str:
+    """Line diff for a replace: ``-line`` (removed) / ``+line`` (added).
+
+    ``running_config`` without banners (``clean_config``).
+    """
+    diff = difflib.unified_diff(
+        config_lines(running_config), config_lines(candidate), lineterm="", n=0
+    )
+    return "\n".join(line for line in diff if not line.startswith(("---", "+++", "@@")))
+
+
+# Lines of "show running-config" / a saved config file that change on every
+# call (banner, timestamp)
+CONFIG_VOLATILE_RE = re.compile(
+    r"^\*+[ \t]*$|^[ \t]*Command Execution Time:.*$|^Preparing to Display Configuration.*$"
+    r"|^# \w{3} \w{3} +\d+ \d+:\d+:\d+ \d{4}.*$",
+    re.M,
+)
+
+
+def clean_config(output: str) -> str:
+    """A configuration without the banner and timestamps, so that it is stable."""
+    output = CONFIG_VOLATILE_RE.sub("", output)
+    return output.strip() + "\n" if output.strip() else ""
+
+
+# An entry of "show logging file" (RFC 5424 time), Fabric Engine 9.4:
+#   1 2026-12-03T09:40:50.132Z fe2cand CP1 - 0x00004596 - 00000000 GlobalRouter SNMP INFO Booted ...
+LOG_ENTRY_RE = re.compile(
+    r"^\s*\d+ (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(?:Z|[+-]\d{2}:?\d{2})? "
+    r"\S+ \S+ - 0x[0-9a-fA-F]+ - (.*)$",
+    re.M,
+)
+
+
+def parse_log(output: str) -> List[Tuple[datetime, str]]:
+    """Entries of ``show logging file [event-code ...]``: ``(time, text)``,
+    the text after the event code."""
+    return [
+        (
+            datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S").replace(
+                microsecond=int(fraction.ljust(6, "0")[:6]) if fraction else 0
+            ),
+            text.strip(),
+        )
+        for stamp, fraction, text in LOG_ENTRY_RE.findall(output)
+    ]

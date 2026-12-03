@@ -16,8 +16,9 @@ values where both have the data:
 `fe_ssh` also has what only the CLI shows: interface counters, CPU / memory /
 temperature, BGP, NTP state, the configuration as text and `cli()`. `fe` has
 what only the API shows: SNMP community strings, the encrypted account
-secrets, PSU capacity and output. Neither changes the configuration (no
-configuration management; `cli()` runs what it is given). Tested (GNS3 VMs): Fabric Engine 9.4 (both), 9.3.1 (`fe`).
+secrets, PSU capacity and output. Both have **configuration management**
+(merge, replace, rollback, commit confirm) over SSH - `fe` opens an SSH
+session for it. Tested (GNS3 VMs): Fabric Engine 9.4 (both), 9.3.1 (`fe`).
 Details in [docs/fe.rst](docs/fe.rst).
 
 > **Status: beta.** The getters are tested against real API responses and CLI
@@ -55,6 +56,11 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 | `fe`     | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
 | `fe_ssh` | `port`, `secret`, `key_file`, ... | `22` | Netmiko's arguments |
 | `fe_ssh` | `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
+| `fe`     | `ssh_port`, `secret`, `key_file`, ... | `22` | SSH session of the configuration management |
+| both     | `allow_reboot` | `False` | Allow replace, `rollback()` and `revert_in` (they reboot) |
+| both     | `save_config` | `True` | Save after a merge |
+| both     | `reboot_timeout` | `1200` | Seconds to wait for the switch after a reboot |
+| both     | `candidate_cfg`, `rollback_cfg` | `napalm_candidate.cfg`, `napalm_rollback.cfg` | Files in `dest_file_system` (`/intflash`) |
 
 ## Support matrix
 
@@ -70,9 +76,26 @@ Only `fe_ssh`: `get_interfaces_counters`, `get_bgp_neighbors`,
 `get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_ntp_stats`,
 `get_config`, `cli`.
 
+Configuration management (both): `load_merge_candidate`,
+`load_replace_candidate`, `compare_config`, `commit_config` (with
+`revert_in`), `confirm_commit`, `has_pending_commit`, `discard_config`,
+`rollback`. A replace reboots the switch (Fabric Engine cannot replace the
+running configuration) and needs `allow_reboot=True`:
+
+```python
+with driver("192.0.2.10", "admin", "secret", optional_args={"allow_reboot": True}) as device:
+    device.load_replace_candidate(filename="new.cfg")  # SCP upload
+    print(device.compare_config())
+    device.commit_config()  # boots the candidate, waits, saves it
+```
+
+The candidate becomes the primary boot configuration and the configuration
+before the commit the backup, so a candidate the switch rejects falls back to
+the old configuration (the driver raises `ReplaceConfigException`). Details in
+[docs/fe.rst](docs/fe.rst#configuration-management).
+
 Not implemented: `get_ntp_peers` (Fabric Engine has NTP servers only),
-`get_optics`, probes, firewall policies, configuration management (merge,
-replace, rollback).
+`get_optics`, probes, firewall policies.
 
 **NetBox discovery** (orb-agent and Diode): both drivers also have the agent's
 optional `get_interfaces_lag` and `get_interfaces_vlans` (tested with NetBox
