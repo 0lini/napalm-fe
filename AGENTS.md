@@ -391,6 +391,29 @@ without a message; accounts created later show the secret as `********`.
   open "<path>" 0x2 to read`. `get_config` reads the primary file and falls
   back to the backup file (lab test: primary `ahdhdbfi.cfg` missing, backup
   `aufbringen.cfg` saved; reset and deleted afterwards).
+- Boot config choice tests (fe2, 9.4, 2026-12-03, with reboots; fe2 restored
+  afterwards: choice back to `/intflash/config.cfg`, test files deleted,
+  factory boot + lab config):
+  1. `boot config choice primary config-file` / `backup-config-file`
+     survive a reboot without `save config` (not in `show running-config`;
+     stored apart from the config file).
+  2. Missing primary file: the switch boots the backup file.
+  3. Primary file with an invalid line (at the top or 1100 lines down,
+     before `end`): the switch rejects the whole file and boots the backup
+     file - nothing of the primary is applied (a VLAN and the prompt set in
+     the primary before the bad line were absent). It checks the file before
+     applying it (error 16 ms after `Loading configuration`).
+  4. A choice changed after `reset -in` is scheduled applies when the
+     timer fires.
+  Log entries (`show logging file`, after `0x00034594` System boot):
+  `0x00088512` `Loading configuration from <file>`, `0x00088517` `Error in
+  configuration file <file>`, `0x00088511` `Loading backup configuration
+  from <file>`, `0x00004596` `Booted with PRIMARY boot config source -
+  <file>`, `0x00004640` `Booted with PRIMARY BACKUP boot config source -
+  <file>`. With a saved config file the rwa password survives the reboot
+  (console login with the lab password); after a factory boot the forced
+  password change comes back. SCP upload of a modified config file (as in
+  `feature/file-method`) works; the switch sends no final acknowledgement.
 - Comparing both drivers on fe1 / fe2 found an `fe` bug: the API spells the
   LLDP capabilities `WLAN_AP` / `STATION_ONLY` (fixed). Remaining
   differences are documented in `docs/fe.rst`.
