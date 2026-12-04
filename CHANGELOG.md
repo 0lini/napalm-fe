@@ -18,8 +18,10 @@ Tested on Fabric Engine 9.1 - 9.4 (GNS3 VMs, see `docs/fe.rst`).
   `get_interfaces_ip`, `get_interfaces_counters`, `get_lldp_neighbors`,
   `get_lldp_neighbors_detail`, `get_arp_table`, `get_mac_address_table`,
   `get_vlans`, `get_ntp_servers`, `get_snmp_information`, `get_config`
-  (with `sanitized`), `cli`, `is_alive`.
+  (with `sanitized`), `cli`, `is_alive`. MAC addresses and VLAN IDs are
+  formatted like the official drivers (`AC:4D:D9:43:D8:00`, `"10"`).
 - Configuration merge like the IOS driver: `load_merge_candidate`,
   incremental `compare_config`, `commit_config` (saves with `save config`
-  unless `save_config=False`), `discard_config`.
+  unless `save_config=False`), `discard_config`. The output of `get_config`
+  can be loaded as a candidate.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.

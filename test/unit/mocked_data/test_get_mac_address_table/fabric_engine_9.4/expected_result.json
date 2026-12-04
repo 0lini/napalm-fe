@@ -1,6 +1,6 @@
 [
     {
-        "mac": "00:01:3e:07:72:40",
+        "mac": "00:01:3E:07:72:40",
         "interface": "1/56",
         "vlan": 865,
         "static": false,
@@ -9,7 +9,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "00:01:3e:30:5e:b2",
+        "mac": "00:01:3E:30:5E:B2",
         "interface": "1/1",
         "vlan": 865,
         "static": false,
@@ -18,7 +18,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "00:50:56:51:cd:29",
+        "mac": "00:50:56:51:CD:29",
         "interface": "1/56",
         "vlan": 1006,
         "static": false,
@@ -27,7 +27,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "ac:4d:d9:4a:e1:00",
+        "mac": "AC:4D:D9:4A:E1:00",
         "interface": "1/56",
         "vlan": 4048,
         "static": false,
@@ -45,7 +45,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "09:00:2b:00:00:05",
+        "mac": "09:00:2B:00:00:05",
         "interface": "cpp",
         "vlan": 4051,
         "static": true,
@@ -54,7 +54,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "e2:00:49:ff:ff:ff",
+        "mac": "E2:00:49:FF:FF:FF",
         "interface": "cpp",
         "vlan": 4052,
         "static": true,

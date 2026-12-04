@@ -17,7 +17,7 @@ from napalm.base.exceptions import (
 )
 from napalm.base.helpers import sanitize_configs
 from napalm.base.netmiko_helpers import netmiko_args
-from netmiko.exceptions import ConfigInvalidException
+from netmiko.exceptions import ConfigInvalidException, ReadTimeout
 
 from napalm_fe import parsers
 
@@ -31,10 +31,12 @@ NETMIKO_DEVICE_TYPE = "extreme_vsp"
 # reports errors as e.g. "Error: The community entry already exists." (no
 # "%"), sometimes after a BEL ("\x07Error: The specified VLAN ID is invalid or
 # already in use"). Also passed to Netmiko's
-# send_config_set(error_pattern=...), which applies it with re.M as well.
+# send_config_set(error_pattern=...), which applies it with re.M as well and
+# reports the match: it covers the rest of the line, so that the exception
+# carries the switch's whole message.
 CLI_ERROR_RE = re.compile(
-    r"% (?:Invalid input|Incomplete command|Ambiguous command|Unrecognized command|Cannot |Error)"
-    r"|^[\s\x07]*Error\s*:",
+    r"(?:% (?:Invalid input|Incomplete command|Ambiguous command|Unrecognized command"
+    r"|Cannot |Error)|^[ \t\x07]*Error\s*:).*",
     re.M,
 )
 
@@ -156,20 +158,23 @@ class FEDriver(NetworkDriver):
     def _send_config(self, lines: List[str]) -> str:
         """Send lines in configuration mode; stop at the first rejected line.
 
-        Raises ``ConfigInvalidException`` (Netmiko) for a rejected line.
+        Raises ``ConfigInvalidException`` (Netmiko) for a rejected line and
+        ``ReadTimeout`` for one the switch does not finish in time; the session
+        is taken out of configuration mode before either is raised.
         """
+        device = self._ssh()
         try:
             return str(
-                self._ssh().send_config_set(
-                    lines, cmd_verify=False, error_pattern=CLI_ERROR_RE.pattern
-                )
+                device.send_config_set(lines, cmd_verify=False, error_pattern=CLI_ERROR_RE.pattern)
             )
-        except ConfigInvalidException:
+        except (ConfigInvalidException, ReadTimeout):
             try:
-                self.device.exit_config_mode()
+                device.exit_config_mode()
             except Exception:  # pragma: no cover - best effort
                 pass
             raise
+        except (OSError, EOFError) as exc:
+            raise ConnectionClosedException(str(exc)) from exc
 
     def _copy_run_start(self, exc_class: type = CommandErrorException) -> None:
         """Save the running configuration (``save config``)."""
@@ -355,8 +360,9 @@ class FEDriver(NetworkDriver):
         """Return the configured VLANs and their member ports."""
         names = parsers.parse_vlan_basic(self._send_command("show vlan basic"))
         members = parsers.parse_vlan_members(self._send_command("show vlan members"))
+        # keyed by the VLAN ID as a string, like the official drivers
         return {
-            vlan_id: {"name": name, "interfaces": members.get(vlan_id, [])}  # type: ignore[misc]
+            str(vlan_id): {"name": name, "interfaces": members.get(vlan_id, [])}
             for vlan_id, name in names.items()
         }
 
@@ -512,7 +518,7 @@ class FEDriver(NetworkDriver):
         lines = (self.candidate_config or "").splitlines()
         try:
             output = self._send_config(lines)
-        except ConfigInvalidException as exc:
+        except (ConfigInvalidException, ReadTimeout) as exc:
             raise self._merge_failed(str(exc)) from exc
         if self._has_cli_error(output):
             raise self._merge_failed(output)

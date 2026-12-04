@@ -85,7 +85,12 @@ Notes on configuration merging
 
 ``load_merge_candidate`` keeps the lines in memory; ``commit_config`` sends
 them in configuration mode. The first line the switch rejects stops the merge
-and raises ``MergeConfigException``; the lines before it stay applied.
+and raises ``MergeConfigException`` with the switch's message; the lines
+before it stay applied.
+
+Comments (``#``) and blank lines are not sent, and neither are the lines
+around a complete configuration (``enable`` / ``config terminal`` first,
+``end`` last): the output of ``get_config()`` can be loaded as a candidate.
 
 A merge is **not atomic**. Fabric Engine can only roll back by rebooting, so
 a failed merge is not rolled back automatically (like napalm-dellos10). The
@@ -118,6 +123,11 @@ _____________
 * A new system name (``prompt "<name>"`` or ``sys name``) changes the SSH
   prompt; the driver updates Netmiko's base prompt after a commit (like
   NX-OS).
+* MAC addresses are returned in NAPALM's format (``AC:4D:D9:43:D8:00``), VLAN
+  IDs of ``get_vlans`` as strings, like the official drivers.
+* ``get_interfaces`` and ``get_facts`` list the physical ports;
+  ``get_interfaces_ip`` also returns VLAN and management interfaces
+  (``Vlan10``, ``mgmt-oob``).
 * Values the switch does not report are ``-1`` / ``-1.0`` / ``""``, never
   guessed (NAPALM convention), e.g. ``tx_errors`` in
   ``get_interfaces_counters``.

@@ -10,6 +10,8 @@ import re
 from datetime import datetime
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from napalm.base.helpers import mac as napalm_mac
+
 IPV4_RE = r"\d{1,3}(?:\.\d{1,3}){3}"
 MAC_RE = r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}"
 
@@ -274,6 +276,15 @@ def expand_port_list(ports: str) -> List[str]:
     return result
 
 
+def normalize_mac(value: str) -> str:
+    """A MAC address in NAPALM's format (``AC:4D:D9:43:D8:00``, like the
+    official drivers); anything else (an LLDP chassis ID can be an IP address
+    or a name) is returned unchanged."""
+    if not re.fullmatch(MAC_RE, value):
+        return value
+    return napalm_mac(value)
+
+
 def _to_int(value: str, default: int = -1) -> int:
     try:
         return int(value)
@@ -319,7 +330,7 @@ def parse_interfaces(output: str) -> Dict[str, Dict]:
             continue
         result[match.group("port")] = {
             "mtu": int(match.group("mtu")),
-            "mac_address": match.group("mac"),
+            "mac_address": normalize_mac(match.group("mac")),
             "is_enabled": match.group("admin").lower() == "up",
             "is_up": match.group("oper").lower() == "up",
         }
@@ -495,7 +506,7 @@ def lldp_neighbor_to_napalm(raw: Dict[str, str]) -> Dict:
         "parent_interface": "",
         "remote_port": _last_token(raw.get("PortId", "")),
         "remote_port_description": raw.get("PortDescr", ""),
-        "remote_chassis_id": _last_token(raw.get("ChassisId", "")),
+        "remote_chassis_id": normalize_mac(_last_token(raw.get("ChassisId", ""))),
         "remote_system_name": raw.get("SysName", ""),
         "remote_system_description": raw.get("SysDescr", ""),
         "remote_system_capab": supported,
@@ -529,7 +540,7 @@ def parse_arp_table(output: str) -> List[Dict]:
         entries.append(
             {
                 "interface": interface,
-                "mac": match.group("mac"),
+                "mac": normalize_mac(match.group("mac")),
                 "ip": match.group("ip"),
                 "age": -1.0,
             }
@@ -554,7 +565,7 @@ def parse_mac_address_table(output: str) -> List[Dict]:
             port = ""
         entries.append(
             {
-                "mac": mac,
+                "mac": normalize_mac(mac),
                 "interface": port,
                 "vlan": int(tokens[0]),
                 "static": mac_type.lower() != "learned",
@@ -764,12 +775,17 @@ def parse_domain_name(output: str) -> str:
 
 # Commands that enter a configuration context which is left with "exit".
 # "router isis enable" is a plain command, "router isis" enters a context.
+# "ip vrf <name>" only creates the VRF (its context is "router vrf <name>").
 CONTEXT_RE = re.compile(
     r"^(?:interface\s+\S+(?:\s+\S+)?|router\s+(?:isis|ospf|rip|bgp(?:\s+\d+)?|vrf\s+\S+)"
-    r"|mgmt\s+\S+(?:\s+\S+)?|logical-intf\s+.+|application|i-sid\s+\d+.*|ip\s+vrf\s+\S+)\s*$",
+    r"|mgmt\s+\S+(?:\s+\S+)?|logical-intf\s+.+|application|i-sid\s+\d+.*)\s*$",
     re.IGNORECASE,
 )
-IGNORED_LINES = {"exit", "end", "config terminal", "configure terminal", "enable"}
+# Lines around a configuration ("show running-config" prints "config terminal"
+# first and "end" last) that are not configuration themselves. "enable" is not
+# one of them for the diff: it is a real command in the "mgmt" contexts.
+IGNORED_LINES = {"end", "config terminal", "configure terminal"}
+SESSION_PREFIX_LINES = {"enable", "config terminal", "configure terminal"}
 
 
 def _normalize(line: str) -> str:
@@ -792,7 +808,7 @@ def _config_contexts(config: str) -> Dict[str, List[str]]:
         if norm == "exit":
             current = ""
             continue
-        if norm in IGNORED_LINES:
+        if not current and norm in IGNORED_LINES:
             continue
         if not current and CONTEXT_RE.match(line):
             current = norm
@@ -837,7 +853,7 @@ def merge_diff(running_config: str, candidate: str) -> str:
                 diff.append("exit")
             context, context_line, context_shown = "", "", False
             continue
-        if norm in IGNORED_LINES:
+        if not context and norm in IGNORED_LINES:
             continue
         if not context and CONTEXT_RE.match(line):
             context, context_line, context_shown = norm, line, False
@@ -860,9 +876,20 @@ def merge_diff(running_config: str, candidate: str) -> str:
 
 
 def config_lines(config: str) -> List[str]:
-    """Configuration lines without comments and blank lines."""
-    return [
+    """Configuration lines to send: without comments and blank lines.
+
+    The lines that wrap a complete configuration (``enable`` and ``config
+    terminal`` first, ``end`` last, as ``show running-config`` prints them)
+    are dropped as well: the driver enters and leaves configuration mode
+    itself, so the output of ``get_config()`` can be loaded as a candidate.
+    """
+    lines = [
         line.rstrip()
         for line in config.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
+    while lines and _normalize(lines[0]) in SESSION_PREFIX_LINES:
+        del lines[0]
+    while lines and _normalize(lines[-1]) == "end":
+        del lines[-1]
+    return lines

@@ -204,3 +204,10 @@ def test_temperature_without_description():
     result = parsers.parse_sys_info_temperature(SYS_INFO_VM_TEMPERATURE)
     assert list(result) == ["Sensor 1", "Sensor 2", "Sensor 3"]
     assert result["Sensor 1"] == {"temperature": 0.0, "is_alert": False, "is_critical": False}
+
+
+def test_normalize_mac():
+    """MAC addresses in NAPALM's format; other chassis IDs stay as they are."""
+    assert parsers.normalize_mac("ac:4d:d9:38:30:00") == "AC:4D:D9:38:30:00"
+    assert parsers.normalize_mac("254.128.0.0") == "254.128.0.0"
+    assert parsers.normalize_mac("") == ""

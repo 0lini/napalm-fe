@@ -75,6 +75,15 @@ Run all of them before every commit, and only commit when they pass
   cases must be real device output (trimming rows is fine, inventing content
   is not).
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
+- Output format like the official drivers: MAC addresses through
+  `parsers.normalize_mac` (NAPALM's `helpers.mac`, `AC:4D:D9:43:D8:00`; also
+  an LLDP chassis ID that is a MAC), `get_vlans` keyed by the VLAN ID as a
+  string.
+- The merge diff knows contexts from `parsers.CONTEXT_RE` (the running config
+  is not indented). `ip vrf <name>` is not one (it only creates the VRF);
+  `enable` is a real line in the `mgmt` contexts. Loading the running config
+  of a capture as a candidate must give an empty diff
+  (`test_running_config_as_candidate`).
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
 - `show running-config` (and so most config related commands) needs
@@ -257,6 +266,25 @@ Findings there:
    hardware, Telnet sessions.
 8. **Enhanced secure mode** (`boot config flags enhancedsecure-mode true`):
    prompt / login behaviour has not been tested.
+9. **Merge lines that ask a (y/n) question** (found in a code review,
+   2026-12-04, not tried on a switch): `_send_config` reads by timing
+   (`cmd_verify=False`), so the question is not noticed and the next
+   candidate line is typed as its answer. Check what really happens and then
+   either fail the merge (the question in `error_pattern`, answer `n`) or
+   document that the answer is the next line. Timing also costs about 2 s per
+   line; `cmd_verify=True` reads up to the prompt instead (to try on a
+   switch, with a `prompt "..."` line too).
+10. **`get_interfaces` reads all 13 tables** of `show interfaces
+    gigabitEthernet` (also the FDB of every port) for three of them. The
+    sub-commands `interface`, `name` (used by `get_facts`) and `state` would
+    do; needs captures of all three (the banner time of `state` for
+    `last_flapped`).
+11. **IPv6 addresses in a VRF**: `show ipv6 address interface` printed only
+    the `GlobalRouter` table on 9.3 (the VRF there had no IPv6 address);
+    check whether it needs `vrfids 0-512` like `show ip interface`.
+12. **LLDP IDs with spaces**: `PortId` / `ChassisId` are `<subtype>  <value>`
+    and the parser takes the last word; a value with spaces (interface alias,
+    locally assigned) would be cut. Needs a capture.
 
 Configuration templates (branch `feature/templates`; `src/napalm_fe/templates/*.j2`, `load_template()`),
 verified on 9.4 for both transports (2026-11-21): `sys name X` sets the

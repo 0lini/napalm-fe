@@ -180,8 +180,11 @@ def test_config_error_pattern_matches_real_errors():
     from napalm_fe.fe import CLI_ERROR_RE
 
     pattern = CLI_ERROR_RE.pattern  # as passed to Netmiko, which applies re.M
-    assert re.search(pattern, COMMUNITY_EXISTS, flags=re.M)
-    assert re.search(pattern, "% Invalid input detected at '^' marker.", flags=re.M)
+    # the match is the whole message: Netmiko puts it into its exception
+    match = re.search(pattern, COMMUNITY_EXISTS, flags=re.M)
+    assert match and match.group(0) == "Error: The community entry already exists."
+    match = re.search(pattern, "foo\n% Invalid input detected at '^' marker.\n", flags=re.M)
+    assert match and match.group(0) == "% Invalid input detected at '^' marker."
     # log lines with severity ERROR are not config errors
     log = (
         "1 2026-11-17T15:51:40.608Z 5520-24T-FabricEngine CP1 - 0x00030606 - 00000000 "
@@ -245,3 +248,181 @@ def test_commit_confirm_not_supported(driver):
     driver.load_merge_candidate(config=CONFIG)
     with pytest.raises(NotImplementedError):
         driver.commit_config(revert_in=300)
+
+
+def test_commit_timeout(driver):
+    """A line the switch does not finish in time fails the merge as well."""
+    from netmiko.exceptions import ReadTimeout
+
+    left_config_mode = []
+
+    def fail(lines, **kwargs):
+        raise ReadTimeout("no prompt")
+
+    driver.device.send_config_set = fail
+    driver.device.exit_config_mode = lambda *a, **kw: left_config_mode.append(1)
+    driver.load_merge_candidate(config="foo")
+    with pytest.raises(MergeConfigException, match="automatic rollback not available"):
+        driver.commit_config()
+    assert left_config_mode == [1]
+    # the candidate is kept, as after every failed commit
+    assert driver.candidate_config == "foo"
+
+
+def test_commit_connection_lost(driver):
+    from napalm.base.exceptions import ConnectionClosedException
+
+    def fail(lines, **kwargs):
+        raise EOFError("closed")
+
+    driver.device.send_config_set = fail
+    driver.load_merge_candidate(config="foo")
+    with pytest.raises(ConnectionClosedException):
+        driver.commit_config()
+
+
+def test_commit_message_not_supported(driver):
+    driver.load_merge_candidate(config=CONFIG)
+    with pytest.raises(NotImplementedError):
+        driver.commit_config(message="change 42")
+
+
+def test_load_merge_candidate_arguments(driver, tmp_path):
+    path = tmp_path / "cfg.txt"
+    path.write_text("ntp server 10.0.0.1\n")
+    with pytest.raises(MergeConfigException):
+        driver.load_merge_candidate()
+    with pytest.raises(MergeConfigException):
+        driver.load_merge_candidate(filename=str(path), config="ntp server 10.0.0.1")
+
+
+# --- candidates taken from a complete configuration --------------------------
+
+
+def test_compare_enable_in_mgmt_context(driver):
+    """``enable`` is a configuration line in the ``mgmt`` contexts (real 9.4
+    config: ``mgmt vlan 1006`` ... ``enable``), not the session command."""
+    driver.load_merge_candidate(config="mgmt vlan 1006\nenable\nexit")
+    assert driver.compare_config() == ""
+    driver.load_merge_candidate(config="mgmt vlan 1006\nno enable\nexit")
+    assert driver.compare_config() == "mgmt vlan 1006\n-enable\nexit"
+    driver.load_merge_candidate(config="mgmt clip\nenable\nexit")
+    assert driver.compare_config() == "+mgmt clip\n+enable\nexit"
+    assert driver.candidate_config == "mgmt clip\nenable\nexit"
+
+
+def test_compare_ip_vrf_is_not_a_context(driver):
+    """``ip vrf <name>`` creates a VRF and stays in global configuration mode
+    (real 9.3 config: ``ip vrf test vrfid 1`` without ``exit``)."""
+    driver.load_merge_candidate(config="ip vrf blue\nsys mtu 9600\nntp server 192.0.2.99")
+    assert driver.compare_config() == "+ip vrf blue\n+ntp server 192.0.2.99"
+
+
+@pytest.mark.parametrize("case", ["fabric_engine_9.3", "fabric_engine_9.4", "fabric_engine_9.4_vm"])
+def test_running_config_as_candidate(driver, case):
+    """The output of get_config() can be loaded: the lines around it (``config
+    terminal`` / ``end``) are not sent, and nothing would change."""
+    driver.device.current_test_case = case
+    driver.load_merge_candidate(config=driver.get_config(retrieve="running")["running"])
+    lines = driver.candidate_config.splitlines()
+    assert lines[0] != "config terminal" and lines[-1] != "end"
+    assert "enable" in lines  # the one of the mgmt context
+    assert driver.compare_config() == ""
+
+
+def test_candidate_session_lines():
+    from napalm_fe import parsers
+
+    assert parsers.config_lines("enable\nconfigure terminal\n# c\n\nprompt x\nend\n") == [
+        "prompt x"
+    ]
+    assert parsers.config_lines("end\n") == []
+
+
+# --- driver basics ------------------------------------------------------------
+
+
+def test_cli(driver):
+    driver.device.current_test = "test_get_vlans"
+    result = driver.cli(["show vlan basic"])
+    assert list(result) == ["show vlan basic"]
+    assert "Vlan Basic" in result["show vlan basic"]
+    with pytest.raises(TypeError):
+        driver.cli("show vlan basic")
+    with pytest.raises(NotImplementedError):
+        driver.cli(["show vlan basic"], encoding="json")
+
+
+def test_not_connected():
+    from napalm.base.exceptions import ConnectionClosedException
+
+    from napalm_fe import FEDriver
+
+    driver = FEDriver("host", "user", "pass")
+    assert driver.is_alive() == {"is_alive": False}
+    with pytest.raises(ConnectionClosedException):
+        driver.get_facts()
+    driver.close()  # closing a closed driver is fine
+
+
+def test_connection_lost(driver):
+    from napalm.base.exceptions import ConnectionClosedException
+
+    def fail(*args, **kwargs):
+        raise OSError("Socket is closed")
+
+    driver.device.send_command = fail
+    driver.device.write_channel = fail
+    with pytest.raises(ConnectionClosedException):
+        driver.get_vlans()
+    assert driver.is_alive() == {"is_alive": False}
+
+
+def test_command_timeout_is_the_driver_timeout():
+    driver = PatchedFEDriver("host", "user", "pass", timeout=7)
+    seen = {}
+
+    def send_command(command, **kwargs):
+        seen.update(kwargs)
+        return ""
+
+    driver.device.send_command = send_command
+    driver.cli(["show clock"])
+    assert seen == {"read_timeout": 7}
+
+
+def test_get_config_format(driver):
+    with pytest.raises(NotImplementedError):
+        driver.get_config(format="json")
+    assert driver.get_config(retrieve="startup")["running"] == ""
+
+
+def test_get_vlans_keys_are_strings(driver):
+    """Like the official drivers (and NAPALM's model): VLAN IDs as strings."""
+    driver.device.current_test = "test_get_vlans"
+    assert list(driver.get_vlans()) == ["1", "865", "1006", "4048", "4051", "4052"]
+
+
+def test_get_arp_table_unknown_vrf(driver):
+    from napalm.base.exceptions import CommandErrorException
+
+    driver.device.send_command = lambda command, **kw: "% Invalid input detected at '^' marker."
+    with pytest.raises(CommandErrorException, match="show ip arp vrf nope"):
+        driver.get_arp_table(vrf="nope")
+
+
+def test_get_lldp_neighbors_detail_interface(driver):
+    """Only the asked port is returned (real 9.4 output, sent for one port)."""
+    original = driver.device.send_command
+    commands = []
+
+    def send_command(command, **kwargs):
+        commands.append(command)
+        return original("show lldp neighbor", **kwargs)
+
+    driver.device.current_test = "test_get_lldp_neighbors_detail"
+    driver.device.send_command = send_command
+    result = driver.get_lldp_neighbors_detail(interface="1/56")
+    assert commands == ["show lldp neighbor port 1/56"]
+    assert list(result) == ["1/56"]
+    assert result["1/56"][0]["remote_chassis_id"] == "AC:4D:D9:38:30:00"

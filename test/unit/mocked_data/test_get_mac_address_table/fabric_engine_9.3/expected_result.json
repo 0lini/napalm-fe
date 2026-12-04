@@ -9,7 +9,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "0c:22:37:8c:01:01",
+        "mac": "0C:22:37:8C:01:01",
         "interface": "cpp",
         "vlan": 10,
         "static": true,
@@ -27,7 +27,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "0c:22:37:8c:01:02",
+        "mac": "0C:22:37:8C:01:02",
         "interface": "cpp",
         "vlan": 20,
         "static": true,
@@ -54,7 +54,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "09:00:2b:00:00:05",
+        "mac": "09:00:2B:00:00:05",
         "interface": "cpp",
         "vlan": 4051,
         "static": true,
@@ -63,7 +63,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "0c:22:37:8c:00:84",
+        "mac": "0C:22:37:8C:00:84",
         "interface": "cpp",
         "vlan": 4051,
         "static": true,
@@ -72,7 +72,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "f2:f3:8b:ff:ff:ff",
+        "mac": "F2:F3:8B:FF:FF:FF",
         "interface": "1/1",
         "vlan": 4051,
         "static": true,
@@ -81,7 +81,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "f2:fd:4a:ff:ff:ff",
+        "mac": "F2:FD:4A:FF:FF:FF",
         "interface": "cpp",
         "vlan": 4051,
         "static": true,
@@ -99,7 +99,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "09:00:2b:00:00:05",
+        "mac": "09:00:2B:00:00:05",
         "interface": "cpp",
         "vlan": 4052,
         "static": true,
@@ -108,7 +108,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "0c:22:37:8c:00:84",
+        "mac": "0C:22:37:8C:00:84",
         "interface": "cpp",
         "vlan": 4052,
         "static": true,
@@ -117,7 +117,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "f2:f3:8b:ff:ff:ff",
+        "mac": "F2:F3:8B:FF:FF:FF",
         "interface": "1/1",
         "vlan": 4052,
         "static": true,
@@ -126,7 +126,7 @@
         "last_move": -1.0
     },
     {
-        "mac": "f2:fd:4a:ff:ff:ff",
+        "mac": "F2:FD:4A:FF:FF:FF",
         "interface": "cpp",
         "vlan": 4052,
         "static": true,
