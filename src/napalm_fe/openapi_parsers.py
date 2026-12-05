@@ -428,13 +428,13 @@ def mac_address_table(fdb: List[Dict]) -> List[models.MACAdressTable]:
     ]
 
 
-def vlans(config: List[Dict], state: List[Dict]) -> Dict[int, models.VlanDict]:
+def vlans(config: List[Dict], state: List[Dict]) -> Dict[str, models.VlanDict]:
     """``configuration/vlan`` (names) and ``v1/state/vlan`` (member ports / MLTs).
 
     Lists the VLANs the API reports, also the internal ones ``show vlan
     basic`` hides (4092 ``Mgmt``, 4094 ``Null`` with the unassigned ports),
     but not the internal VLANs of brouter ports (``BROUTER``, part of a
-    routed port).
+    routed port). Keyed by the VLAN ID as a string, as NAPALM declares it.
     """
     members = {
         v["vlanId"]: [
@@ -445,7 +445,7 @@ def vlans(config: List[Dict], state: List[Dict]) -> Dict[int, models.VlanDict]:
         for v in state
     }
     return {
-        v["id"]: {"name": v.get("name", ""), "interfaces": members.get(v["id"], [])}
+        str(v["id"]): {"name": v.get("name", ""), "interfaces": members.get(v["id"], [])}
         for v in config
         if v.get("vlanType") != "BROUTER"
     }
@@ -573,20 +573,20 @@ def ping(reply: Dict, count: int) -> models.PingResultDict:
     """Reply of ``operation/system/ping/...:transmit`` -> NAPALM ``ping``.
 
     Without an answer the switch only says ``{"isTimeout": true}``: every
-    probe is lost.
+    probe is lost, and the round trip times are -1 (not reported).
     """
     answers = [p for p in reply.get("icmpPackets", []) if "roundtripTime" in p]
     rtts = [float(p["roundtripTime"]) for p in answers]
     sent = int(reply.get("packetsTransmitted", count))
-    avg = sum(rtts) / len(rtts) if rtts else 0.0
+    avg = sum(rtts) / len(rtts) if rtts else -1.0
     return {
         "success": {
             "probes_sent": sent,
             "packet_loss": sent - int(reply.get("packetsReceived", len(rtts))),
-            "rtt_min": min(rtts, default=0.0),
-            "rtt_max": max(rtts, default=0.0),
+            "rtt_min": min(rtts, default=-1.0),
+            "rtt_max": max(rtts, default=-1.0),
             "rtt_avg": avg,
-            "rtt_stddev": (sum((r - avg) ** 2 for r in rtts) / len(rtts)) ** 0.5 if rtts else 0.0,
+            "rtt_stddev": (sum((r - avg) ** 2 for r in rtts) / len(rtts)) ** 0.5 if rtts else -1.0,
             "results": [
                 {"ip_address": p.get("host", {}).get("address", ""), "rtt": rtt}
                 for p, rtt in zip(answers, rtts, strict=True)

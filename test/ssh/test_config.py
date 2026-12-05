@@ -5,16 +5,19 @@ keeps the boot config choice and the log as state.
 """
 
 import re
+from pathlib import Path
 
 import pytest
 from napalm.base.exceptions import (
     CommandErrorException,
     CommitConfirmException,
+    ConnectionClosedException,
     MergeConfigException,
     ReplaceConfigException,
 )
-from netmiko.exceptions import ConfigInvalidException
+from netmiko.exceptions import ConfigInvalidException, ReadTimeout
 
+from napalm_fe import cli_parsers as parsers
 from napalm_fe import config as config_module
 from napalm_fe.fe import FEDriver
 from napalm_fe.fe_ssh import FESSHDriver
@@ -492,3 +495,54 @@ def test_cleanup_and_choice_failures(caplog):
     fake.reject = "boot config choice primary config-file /intflash/a.cfg"
     with pytest.raises(ReplaceConfigException, match="boot config choice"):
         driver._set_boot_config_choice("/intflash/a.cfg", "/intflash/b.cfg", ReplaceConfigException)
+
+
+# --- merge diff and candidate lines (real 9.4 running configuration) ---------
+
+RUNNING_CONFIG = (
+    Path(__file__).parent
+    / "mocked_data/test_get_config/fabric_engine_9.4_lab/show_running_config.txt"
+).read_text()
+
+
+def test_merge_diff_enable_in_mgmt_context():
+    """``enable`` is a configuration line in the ``mgmt`` contexts, not the
+    session command."""
+    assert parsers.merge_diff(RUNNING_CONFIG, "mgmt oob\nenable\nexit") == ""
+    assert parsers.merge_diff(RUNNING_CONFIG, "mgmt oob\nno enable\nexit") == (
+        "mgmt oob\n-enable\nexit"
+    )
+    assert parsers.merge_diff(RUNNING_CONFIG, "mgmt clip\nenable\nexit") == (
+        "+mgmt clip\n+enable\nexit"
+    )
+
+
+def test_merge_diff_ip_vrf_is_not_a_context():
+    """``ip vrf <name>`` creates a VRF and stays in global configuration mode
+    (the running configuration has ``ip vrf test vrfid 1`` without ``exit``)."""
+    candidate = "ip vrf blue\nip vrf test vrfid 1\nntp server 192.0.2.99"
+    assert parsers.merge_diff(RUNNING_CONFIG, candidate) == ("+ip vrf blue\n+ntp server 192.0.2.99")
+
+
+def test_running_config_as_merge_candidate():
+    """The lines around a complete configuration (``enable`` / ``config
+    terminal`` / ``end``) are not sent; ``enable`` of a context is."""
+    config = parsers.clean_config(RUNNING_CONFIG)
+    lines = parsers.config_lines("enable\n" + config)
+    assert lines[0] not in ("enable", "config terminal") and lines[-1] != "end"
+    assert "enable" in lines and "config terminal" not in lines
+    assert parsers.merge_diff(RUNNING_CONFIG, config) == ""
+
+
+def test_merge_read_timeout_and_lost_connection():
+    """A line the switch does not finish in time fails the merge; a lost
+    connection is reported as such."""
+    fake = FakeCli()
+    driver = _driver(fake)
+    driver.load_merge_candidate(config="vlan create 89 type port-mstprstp 0")
+    fake.send_config_set = lambda lines, **kw: (_ for _ in ()).throw(ReadTimeout("no prompt"))
+    with pytest.raises(MergeConfigException, match="no prompt"):
+        driver.commit_config()
+    fake.send_config_set = lambda lines, **kw: (_ for _ in ()).throw(EOFError("closed"))
+    with pytest.raises(ConnectionClosedException):
+        driver.commit_config()

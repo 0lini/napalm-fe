@@ -18,15 +18,15 @@ def _driver(test):
 
 
 def test_ping_without_answer():
-    """Real reply (9.4) when nothing answers: only isTimeout."""
+    """Real reply (9.4) when nothing answers: only isTimeout (no round trip times: -1)."""
     assert openapi_parsers.ping({"isTimeout": True}, 5) == {
         "success": {
             "probes_sent": 5,
             "packet_loss": 5,
-            "rtt_min": 0.0,
-            "rtt_max": 0.0,
-            "rtt_avg": 0.0,
-            "rtt_stddev": 0.0,
+            "rtt_min": -1.0,
+            "rtt_max": -1.0,
+            "rtt_avg": -1.0,
+            "rtt_stddev": -1.0,
             "results": [],
         }
     }
@@ -61,7 +61,7 @@ def test_destination_is_quoted():
     driver.api.post = lambda path, body, timeout=None: sent.append(path) or {"isTimeout": True}
     driver.ping("../../configuration/x?y")
     assert sent == [
-        "/v0/operation/system/ping/HostName/host/..%2F..%2Fconfiguration%2Fx%3Fy/:transmit"
+        "/v0/operation/system/ping/hostname/host/..%2F..%2Fconfiguration%2Fx%3Fy/:transmit"
     ]
 
 
@@ -100,7 +100,28 @@ def test_traceroute_request_body():
             {"TTL": 8, "waitTime": 1, "vrf": "test"},
         )
     ]
-    assert driver._ip_type("switch.example.com") == "HostName"
+    assert driver._ip_type("switch.example.com") == "hostname"
+
+
+def test_traceroute_waits_for_every_hop():
+    """The switch only answers when it is done: 3 probes of ``timeout``
+    seconds per hop (9.4: TTL 30 without an answer took 180 s)."""
+    driver = _driver("test_traceroute")
+    waits = []
+    driver.api.post = lambda path, body, timeout=None: waits.append((body["TTL"], timeout)) or []
+    driver.traceroute("192.0.2.77")
+    driver.traceroute("192.0.2.77", ttl=30, timeout=1)
+    assert waits == [(255, 60 + 3 * 2 * 255), (30, 60 + 3 * 1 * 30)]
+
+
+def test_host_names_use_the_type_the_switch_accepts():
+    """9.4 answers 400 to any spelling but ``hostname`` (and 422 "Failed to
+    resolve host" for a name it cannot resolve)."""
+    driver = _driver("test_ping")
+    paths = []
+    driver.api.post = lambda path, body, timeout=None: paths.append(path) or {"isTimeout": True}
+    driver.ping("srv1.example.com", count=1)
+    assert paths == ["/v0/operation/system/ping/hostname/host/srv1.example.com/:transmit"]
 
 
 @pytest.mark.parametrize(

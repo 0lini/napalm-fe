@@ -30,9 +30,9 @@
         "1/26",
         "MLT-1",
         "MLT-512",
-        "Clip1",
         "Vlan10",
         "Vlan20",
+        "Clip1",
         "mgmt-oob"
     ],
     "model": "5520-24T-FabricEngine",

@@ -5,6 +5,7 @@ CLI outputs are real (Fabric Engine 9.4 lab, banner removed).
 
 import pytest
 from napalm.base.exceptions import CommandErrorException, ConnectionClosedException
+from netmiko.exceptions import ReadTimeout
 
 from napalm_fe import cli_parsers
 from napalm_fe.fe_ssh import FESSHDriver
@@ -137,6 +138,27 @@ def test_traceroute():
     assert ipv6[1] == {"rtt": 0.662, "ip_address": "2001:db8:10::1", "host_name": "2001:db8:10::1"}
     assert len(ipv6) == 3
     assert "Invalid input" in cli_parsers.parse_traceroute(INVALID_INPUT)["error"]
+
+
+def test_traceroute_waits_for_every_hop_and_stops_one_that_does_not_end():
+    """Without an answer the switch needs 3 * timeout seconds per hop (9.4:
+    ``-m 30 -w 2`` took 180 s); a traceroute that still runs after that is
+    stopped with Ctrl-C, so that the session is at a prompt again."""
+    driver = _driver(TRACEROUTE_NO_ANSWER)
+    driver.traceroute("192.0.2.77")
+    assert driver.device.commands == [("traceroute 192.0.2.77 -m 255 -w 2", 60 + 3 * 2 * 255)]
+    sent = []
+
+    def send_command(command, **kwargs):
+        raise ReadTimeout("Pattern not detected")
+
+    driver.device.send_command = send_command
+    driver.device.write_channel = sent.append
+    driver.device.find_prompt = lambda: sent.append("find_prompt") or "fe2:1#"
+    driver.device.clear_buffer = lambda: sent.append("clear_buffer")
+    result = driver.traceroute("192.0.2.77", ttl=30)
+    assert result == {"error": "'traceroute 192.0.2.77 -m 30 -w 2' did not finish in 240 s"}
+    assert sent == ["\x03", "find_prompt", "clear_buffer"]
 
 
 def test_cli_returns_errors_as_output():

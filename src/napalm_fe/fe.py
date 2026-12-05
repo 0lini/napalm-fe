@@ -241,9 +241,9 @@ class FEDriver(FEDriverBase):
         return openapi_parsers.mac_address_table(self._api_get("/v0/state/forwarding/mac-fdb"))
 
     def get_vlans(self) -> Dict[str, models.VlanDict]:
-        """Return the configured VLANs (keyed by VLAN ID) and their member ports."""
-        # NAPALM annotates str keys, but its getter tests expect the VLAN ID (int)
-        return openapi_parsers.vlans(  # type: ignore[return-value]
+        """Return the configured VLANs (keyed by VLAN ID, a string) and their
+        member ports."""
+        return openapi_parsers.vlans(
             self._api_get("/v0/configuration/vlan"), self._api_get("/v1/state/vlan")
         )
 
@@ -339,11 +339,18 @@ class FEDriver(FEDriverBase):
         vrf: str = "",
     ) -> models.TracerouteResultDict:
         """Traceroute through ``operation/system/traceroute``; a refused or
-        timed-out operation is returned as ``error``."""
-        body = {"TTL": min(ttl, 255), "waitTime": timeout}
+        timed-out operation is returned as ``error``.
+
+        The switch sends three probes per hop and only answers when it is
+        done: without a reply from the destination that takes ``3 * timeout``
+        seconds per hop up to ``ttl`` (25 minutes with the defaults), so the
+        driver waits that long.
+        """
+        max_ttl = max(1, min(ttl, 255))
+        body = {"TTL": max_ttl, "waitTime": timeout}
         try:
             reply = self._operation(
-                "traceroute", destination, body, source, vrf, 3 * timeout * min(ttl, 30)
+                "traceroute", destination, body, source, vrf, 3 * timeout * max_ttl
             )
         except (CommandErrorException, ConnectionException) as exc:
             return {"error": str(exc)}
@@ -352,7 +359,7 @@ class FEDriver(FEDriverBase):
     def _operation(
         self, kind: str, destination: str, body: Dict[str, Any], source: str, vrf: str, wait: int
     ) -> Any:
-        """POST ``operation/system/<kind>/<IPv4|IPv6|HostName>/host/<destination>/:transmit``.
+        """POST ``operation/system/<kind>/<IPv4|IPv6|hostname>/host/<destination>/:transmit``.
 
         The switch stores VRF names in lower case and only accepts those;
         ``wait`` (seconds) is added to the HTTP timeout. The destination is
@@ -369,8 +376,8 @@ class FEDriver(FEDriverBase):
     @staticmethod
     def _ip_type(address: str) -> str:
         """``IPv4`` / ``IPv6`` (host type of the ping / traceroute operations);
-        host names are ``HostName``."""
+        host names are ``hostname`` (9.4 refuses any other spelling: 400)."""
         try:
             return "IPv6" if ipaddress.ip_address(address).version == 6 else "IPv4"
         except ValueError:
-            return "HostName"
+            return "hostname"

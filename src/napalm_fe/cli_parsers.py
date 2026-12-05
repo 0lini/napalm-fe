@@ -1346,12 +1346,17 @@ def parse_boot_config_choice(output: str) -> Dict[str, str]:
 
 # Commands that enter a configuration context which is left with "exit".
 # "router isis enable" is a plain command, "router isis" enters a context.
+# "ip vrf <name>" only creates the VRF (its context is "router vrf <name>").
 CONTEXT_RE = re.compile(
     r"^(?:interface\s+\S+(?:\s+\S+)?|router\s+(?:isis|ospf|rip|bgp(?:\s+\d+)?|vrf\s+\S+)"
-    r"|mgmt\s+\S+(?:\s+\S+)?|logical-intf\s+.+|application|i-sid\s+\d+.*|ip\s+vrf\s+\S+)\s*$",
+    r"|mgmt\s+\S+(?:\s+\S+)?|logical-intf\s+.+|application|i-sid\s+\d+.*)\s*$",
     re.IGNORECASE,
 )
-IGNORED_LINES = {"exit", "end", "config terminal", "configure terminal", "enable"}
+# Lines around a configuration ("show running-config" prints "config terminal"
+# first and "end" last) that are not configuration themselves. "enable" is not
+# one of them for the diff: it is a real command in the "mgmt" contexts.
+IGNORED_LINES = {"end", "config terminal", "configure terminal"}
+SESSION_PREFIX_LINES = {"enable", "config terminal", "configure terminal"}
 
 
 def _normalize(line: str) -> str:
@@ -1374,7 +1379,7 @@ def _config_contexts(config: str) -> Dict[str, List[str]]:
         if norm == "exit":
             current = ""
             continue
-        if norm in IGNORED_LINES:
+        if not current and norm in IGNORED_LINES:
             continue
         if not current and CONTEXT_RE.match(line):
             current = norm
@@ -1419,7 +1424,7 @@ def merge_diff(running_config: str, candidate: str) -> str:
                 diff.append("exit")
             context, context_line, context_shown = "", "", False
             continue
-        if norm in IGNORED_LINES:
+        if not context and norm in IGNORED_LINES:
             continue
         if not context and CONTEXT_RE.match(line):
             context, context_line, context_shown = norm, line, False
@@ -1442,12 +1447,23 @@ def merge_diff(running_config: str, candidate: str) -> str:
 
 
 def config_lines(config: str) -> List[str]:
-    """Configuration lines without comments and blank lines."""
-    return [
+    """Configuration lines to send: without comments and blank lines.
+
+    The lines that wrap a complete configuration (``enable`` and ``config
+    terminal`` first, ``end`` last, as ``show running-config`` prints them)
+    are dropped as well: the driver enters and leaves configuration mode
+    itself, so the output of ``get_config()`` can be loaded as a candidate.
+    """
+    lines = [
         line.rstrip()
         for line in config.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
+    while lines and _normalize(lines[0]) in SESSION_PREFIX_LINES:
+        del lines[0]
+    while lines and _normalize(lines[-1]) == "end":
+        del lines[-1]
+    return lines
 
 
 def replace_diff(running_config: str, candidate: str) -> str:

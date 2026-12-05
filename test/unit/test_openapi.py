@@ -272,3 +272,152 @@ def test_is_alive_asks_the_switch():
     assert driver.is_alive() == {"is_alive": True}
     driver.api.token = None
     assert driver.is_alive() == {"is_alive": False}
+
+
+# --- connecting by name: no SNI, the certificate is still checked -----------
+
+
+@pytest.fixture
+def tls_switch(tmp_path):
+    """A local HTTPS server that answers the token request and records the SNI
+    of every handshake; its certificate is for ``switch.example.com``."""
+    import datetime
+    import http.server
+    import json
+    import ssl
+    import threading
+
+    x509 = pytest.importorskip("cryptography.x509")
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "switch.example.com")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=5))
+        .not_valid_after(now + datetime.timedelta(hours=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("switch.example.com")]), False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+        .sign(key, hashes.SHA256())
+    )
+    cert_file, key_file = tmp_path / "cert.pem", tmp_path / "key.pem"
+    cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            body = json.dumps({"token": "t", "ttl": 86400}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    sni = []
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert_file, key_file)
+    context.sni_callback = lambda sock, server_name, ctx: sni.append(server_name)
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    server.handle_error = lambda *args: None  # a refused certificate ends the handshake
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield {"port": server.server_address[1], "ca": str(cert_file), "sni": sni}
+    server.shutdown()
+    server.server_close()
+
+
+def _resolve_to_localhost(monkeypatch):
+    lookups = []
+
+    def getaddrinfo(host, port, *args, **kwargs):
+        lookups.append(host)
+        return [(2, 1, 6, "", ("127.0.0.1", port))]
+
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", getaddrinfo)
+    return lookups
+
+
+def test_connect_by_name_sends_no_sni_and_checks_the_certificate(monkeypatch, tls_switch):
+    """Fabric Engine 9.3.2 / 9.4.0 abort a handshake with SNI: the session
+    connects to the name's address, and still checks the name."""
+    lookups = _resolve_to_localhost(monkeypatch)
+    session = OpenApiSession(
+        "switch.example.com", "rwa", "secret", port=tls_switch["port"], verify=tls_switch["ca"]
+    )
+    session.open()
+    assert session.token == "t"
+    # the name is looked up once; the connection itself goes to the address
+    assert lookups[0] == "switch.example.com" and lookups.count("switch.example.com") == 1
+    assert session.base_url == f"https://127.0.0.1:{tls_switch['port']}/rest/openapi"
+    assert tls_switch["sni"] == [None]
+    session.close()
+
+
+def test_connect_by_name_refuses_a_certificate_for_another_name(monkeypatch, tls_switch):
+    _resolve_to_localhost(monkeypatch)
+    session = OpenApiSession(
+        "other.example.com", "rwa", "secret", port=tls_switch["port"], verify=tls_switch["ca"]
+    )
+    with pytest.raises(ConnectionException, match="(?i)certificate|hostname"):
+        session.open()
+    assert session.token is None
+
+
+def test_connect_by_name_without_verify(monkeypatch, tls_switch):
+    _resolve_to_localhost(monkeypatch)
+    session = OpenApiSession("switch.example.com", "rwa", "secret", port=tls_switch["port"])
+    session.open()
+    assert session.token == "t" and tls_switch["sni"] == [None]
+
+
+def test_name_that_does_not_resolve(monkeypatch):
+    def getaddrinfo(*args, **kwargs):
+        raise OSError("Name or service not known")
+
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", getaddrinfo)
+    with pytest.raises(ConnectionException, match="Cannot resolve nowhere.example.com"):
+        OpenApiSession("nowhere.example.com", "rwa", "secret").open()
+
+
+def test_address_is_not_looked_up(monkeypatch):
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", lambda *a, **kw: pytest.fail("lookup"))
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t"})])
+    session.open()
+    assert http.requests[0][1].startswith("https://192.0.2.10:9443/")
+    assert openapi.resolve("2001:db8::1", 9443) == "2001:db8::1"
+
+
+# --- converters of the getters added from the schema -------------------------
+
+
+def test_name_with_several_addresses_uses_one_that_answers(monkeypatch, tls_switch):
+    """``localhost`` on the lab host is ``::1`` and ``127.0.0.1``; the API
+    only listens on the second (seen 2026-12-05)."""
+
+    def getaddrinfo(host, port, *args, **kwargs):
+        v6, v4 = (10, 1, 6, "", ("::1", port, 0, 0)), (2, 1, 6, "", ("127.0.0.1", port))
+        return {"::1": [v6], "127.0.0.1": [v4]}.get(host, [v6, v4])
+
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", getaddrinfo)
+    assert openapi.resolve("switch.example.com", tls_switch["port"]) == "127.0.0.1"
+    # no address answers: the first one, the request then reports the error
+    monkeypatch.setattr(
+        openapi.socket, "create_connection", lambda *a, **kw: (_ for _ in ()).throw(OSError())
+    )
+    assert openapi.resolve("switch.example.com", tls_switch["port"]) == "::1"

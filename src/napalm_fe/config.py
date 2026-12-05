@@ -37,7 +37,7 @@ from napalm.base.exceptions import (
     MergeConfigException,
     ReplaceConfigException,
 )
-from netmiko.exceptions import ConfigInvalidException
+from netmiko.exceptions import ConfigInvalidException, ReadTimeout
 
 from napalm_fe import cli_parsers as parsers
 from napalm_fe.file_transfer import ExtremeVspFileTransfer
@@ -157,8 +157,12 @@ class ConfigManagement:
         return output
 
     def _send_config(self, lines: List[str]) -> str:
-        """Send lines in configuration mode; stop at the first rejected line
-        (``ConfigInvalidException``)."""
+        """Send lines in configuration mode; stop at the first rejected line.
+
+        Raises ``ConfigInvalidException`` for a rejected line and
+        ``ReadTimeout`` for one the switch does not finish in time; the
+        session is taken out of configuration mode before either is raised.
+        """
         device = self._ssh()
         try:
             return str(
@@ -169,12 +173,14 @@ class ConfigManagement:
                     read_timeout=self.timeout,
                 )
             )
-        except ConfigInvalidException:
+        except (ConfigInvalidException, ReadTimeout):
             try:
                 device.exit_config_mode()
             except Exception:  # pragma: no cover - best effort
                 pass
             raise
+        except (OSError, EOFError) as exc:
+            raise ConnectionClosedException(str(exc)) from exc
 
     def _save_config_file(self, path: str, exc_class: type) -> None:
         """Save the running configuration to ``path`` (``save config file``).
@@ -495,7 +501,7 @@ class ConfigManagement:
         logger.info("%s: merging %d line(s)", self.hostname, len(lines))
         try:
             output = self._send_config(lines)
-        except ConfigInvalidException as exc:
+        except (ConfigInvalidException, ReadTimeout) as exc:
             raise self._merge_failed(str(exc)) from exc
         if CLI_ERROR_RE.search(output):
             raise self._merge_failed(output)

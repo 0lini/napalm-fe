@@ -18,6 +18,7 @@ from napalm.base.exceptions import ConnectionClosedException
 from napalm.base.helpers import mac as napalm_mac
 from napalm.base.helpers import sanitize_configs
 from napalm.base.netmiko_helpers import netmiko_args
+from netmiko.exceptions import ReadTimeout
 
 from napalm_fe import cli_parsers as parsers
 from napalm_fe.base import FEDriverBase
@@ -230,7 +231,16 @@ class FESSHDriver(FEDriverBase):
             }
         vlan_macs = parsers.parse_vlan_advance(self._show("show vlan advance"))
         mgmt = parsers.parse_interfaces(self._show("show interfaces mgmt")).get("mgmt", {})
-        for row in self._ip_rows():
+        # VLAN interfaces, loopbacks, then the management port
+        kinds = ("Vlan", "Clip")
+
+        def order(row: Dict[str, str]) -> Tuple[int, int]:
+            name = row["interface"]
+            kind = next((i for i, k in enumerate(kinds) if name.startswith(k)), len(kinds))
+            number = re.search(r"\d+$", name)
+            return kind, int(number.group()) if number else 0
+
+        for row in sorted(self._ip_rows(), key=order):
             intf = row["interface"]
             if intf in result:  # a brouter port, or a second address
                 continue
@@ -302,7 +312,7 @@ class FESSHDriver(FEDriverBase):
         ]  # type: ignore[misc]
 
     def get_vlans(self) -> Dict[str, models.VlanDict]:
-        """Return the VLANs (keyed by VLAN ID) and their member ports / MLTs.
+        """Return the VLANs (keyed by VLAN ID, a string) and their member ports / MLTs.
 
         ``show vlan basic`` and ``show vlan members``; the members of an MLT
         are reported as the MLT (``show mlt``), after the ports. The internal VLANs the CLI
@@ -311,13 +321,12 @@ class FESSHDriver(FEDriverBase):
         names = parsers.parse_vlan_basic(self._show("show vlan basic"))
         members = parsers.parse_vlan_members(self._show("show vlan members"))
         mlt_of = parsers.mlt_members(parsers.parse_mlt(self._show("show mlt")))
-        # NAPALM annotates str keys, but its getter tests expect the VLAN ID (int)
-        result: Dict[int, Dict[str, Any]] = {}
+        result: Dict[str, models.VlanDict] = {}
         for vid, name in names.items():
             ports = [p for p in members.get(vid, []) if p not in mlt_of]
             mlts = dict.fromkeys(mlt_of[p] for p in members.get(vid, []) if p in mlt_of)
-            result[vid] = {"name": name, "interfaces": ports + list(mlts)}
-        return result  # type: ignore[return-value]
+            result[str(vid)] = {"name": name, "interfaces": ports + list(mlts)}
+        return result
 
     def get_ntp_servers(self) -> Dict[str, models.NTPServerDict]:
         """Return the NTP servers (``show ntp server``, also the one the cloud
@@ -664,6 +673,14 @@ class FESSHDriver(FEDriverBase):
             return f"gigabitEthernet {name}"
         raise ValueError(f"source_interface must be a port or Vlan<id>, not {name!r}")
 
+    def _interrupt(self) -> None:
+        """Stop a running command (Ctrl-C) and drop what it printed, so that
+        the next command starts at a prompt."""
+        device = self._ssh()
+        device.write_channel("\x03")
+        device.find_prompt()
+        device.clear_buffer()
+
     def traceroute(
         self,
         destination: str,
@@ -673,13 +690,23 @@ class FESSHDriver(FEDriverBase):
         vrf: str = "",
     ) -> models.TracerouteResultDict:
         """Traceroute from the switch's CLI (``traceroute <dest> -m <ttl> -w
-        <timeout> [vrf <vrf>] [source <ip>]``; three probes per hop)."""
+        <timeout> [vrf <vrf>] [source <ip>]``; three probes per hop).
+
+        Without a reply from the destination the switch goes on up to ``ttl``
+        hops, ``3 * timeout`` seconds each (25 minutes with the defaults), so
+        the driver waits that long. If the switch still does not finish, the
+        traceroute is stopped (Ctrl-C) and reported as ``error``.
+        """
         max_ttl = max(1, min(ttl, 255))
         command = f"traceroute {destination} -m {max_ttl} -w {timeout}"
         if vrf:
             command += f" vrf {vrf.lower()}"
         if source:
             command += f" source {source}"
-        wait = 3 * timeout * min(max_ttl, 30)
-        output = self._send_command(command, read_timeout=self.timeout + wait)
+        wait = 3 * timeout * max_ttl
+        try:
+            output = self._send_command(command, read_timeout=self.timeout + wait)
+        except ReadTimeout:
+            self._interrupt()
+            return {"error": f"{command!r} did not finish in {self.timeout + wait} s"}
         return parsers.parse_traceroute(output)  # type: ignore[return-value]
