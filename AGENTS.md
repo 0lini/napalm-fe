@@ -29,6 +29,97 @@ rules) stay here so they are not lost; the code is on the branches. User docs
 of a feature (README, `docs/fe.rst`, CHANGELOG) come back with its merge
 (`archive/full` has them).
 
+## Handover: work for an agent with lab access (2026-12-05)
+
+Written by a cloud session that had no switch. Everything below "State" is
+on `main`; "To do" is ordered by value. The safety rules further down apply
+to every step (read-only unless the user allows writing on a lab switch).
+
+### State
+
+- API only: JSON getters, the API's CLI operation for the rest, no SSH.
+  `pytest --cov`, `ruff` and `mypy` pass (108 tests); **nothing of the
+  following was run against a switch**, the last live run was the SSH /
+  `transport="https"` code of 2026-11-21 on 9.4.0.0.
+- Changed since that live run and therefore unverified live:
+  1. the merge of the API-only driver itself (getter suite and
+     `TestFEDriver.py` over the API)
+  2. connecting by name without SNI (`openapi.resolve`, `_NameCheckAdapter`);
+     tested only against a local TLS server
+  3. the guard against commands that ask for a password
+     (`parsers.asks_for_password`) - do **not** test it by sending such a
+     command, only check that it refuses
+  4. MAC addresses in upper case, `get_vlans` keyed by strings, the merge
+     diff fixes (`ip vrf`, `enable` in `mgmt` contexts), `config terminal` /
+     `end` dropped from candidates
+  5. `get_users` (real capture of 2026-11-21), and three getters written
+     from the schema with `synthetic` cases only: `get_network_instances`,
+     `get_ipv6_neighbors_table`, `get_route_to`
+- Not merged: the `feature/*` branches (still Netmiko, see "Branches").
+  `docs/DESIGN.md` is a plan (module layout, Diode getters), not the state.
+
+### To do, in this order
+
+1. **Live baseline** (steps 4 and 5 of "Working with a test switch"): getter
+   suite with `NAPALM_TEST_MOCK=0`, then `TestFEDriver.py`. Fix what fails
+   before anything else. Once with the switch's IP address and once with a
+   DNS / hosts name (the SNI change); with a name also try
+   `ssl_verify` = path of the switch's certificate.
+2. **Captures for the schema-only getters.** Save each response as
+   `test/unit/mocked_data/<test>/fabric_engine_9.4/<file>.json`, anonymise,
+   write `expected_result.json` by hand-checking, then delete the
+   `synthetic` case and the `[#s1]_` footnote in `docs/fe.rst`:
+
+   | GET (below `/rest/openapi`) | Test directory | File | Check |
+   |---|---|---|---|
+   | `/v0/configuration/vrf` | `test_get_network_instances` | `_v0_configuration_vrf.json` | `id` 0 is `GlobalRouter`; what `portList` / `vlanIdList` hold |
+   | `/v0/state/forwarding/ipv6-nd` | `test_get_ipv6_neighbors_table` | `_v0_state_forwarding_ipv6_nd.json` | `interfaceName` of a VLAN interface (assumed: the VLAN ID), `port` of the switch's own address (assumed `cpp`), unit of `lastUpdatedTime` (then fill `age`) |
+   | `/v0/state/route` | `test_get_route_to`, `test_get_route_to_longer` | `_v0_state_route.json` | one flat list with `vrName` per route (assumed), `localInterfaceName` for VLAN / port, unit of `age`, `origin` values |
+
+   NAPALM's `test_get_route_to` asks for `1.0.4.0/24` with protocol `bgp`
+   and needs a non-empty result, so a real case needs such a route in the
+   lab or stays next to the `synthetic` one. The lab needs IPv6 neighbours
+   (hosts on VLAN 10) and a few routes for these captures.
+3. **Paging.** `state/route`, `state/forwarding/ip-arp`, `ipv6-nd` and
+   `mac-fdb` take `start` / `count`; the driver sends neither. Find the
+   default page size (compare the entry count with the CLI on a table with
+   many entries, try `?count=1`, `?start=1`) and, if the API cuts off, add
+   paging to `OpenApiSession.get` callers. A cut-off table is silent today.
+4. **CPU / memory endpoint.** `GET /v0/state/system/debug-stats` is supported
+   by 9.4.0.0 and unexamined. Capture it; also grep the full schema
+   (`~/vms/gns3/openapi`) for `cpu`, `memory`, `utilization`, `temperature`.
+   If it has the data, move that part of `get_environment` to JSON.
+5. **Fans and power supplies from JSON** (`/v0/state/system/fans`,
+   `/v0/state/system/power-supplies`): capture both next to `show sys-info`
+   of the same switch. Keep the names the CLI path returns (`Tray 1 Fan 1`,
+   `Ps#1`); find out whether `Ps#<n>` is `unit` or `slot`, how an empty bay
+   is reported (CLI: `Ps#2 Status : empty` -> `status` false) and fill
+   `capacity` / `output` from `capacity` / `outputPower`. Hardware gives
+   better data than the VM here.
+6. **`get_interfaces` from JSON** where the API has it (`v1/state/ports`,
+   `configuration/ports`); MTU and `last_flapped` are not in the API, so
+   either keep the CLI or read only those from it. Until then at least send
+   the sub-commands instead of all 13 tables (open item 9).
+7. **`ping`**: `POST /v0/operation/system/ping/{IPv4|IPv6|hostname}/host/{host}/:transmit`
+   with a body like `{"count": 5, "vrf": "GlobalRouter"}` (all fields in
+   Extreme's `extreme_fe_ping.py`: `count`, `datasize`, `timeoutInterval`,
+   `transmissionInterval`, `sourceIpAddress`, `vrf`, `managementType`,
+   `interface`). Capture the reply for a reachable and an unreachable host,
+   then implement NAPALM's `ping` (`traceroute`: same path with
+   `traceroute`).
+8. **`get_optics`** (`/v0/state/transceiver/{port}`): needs a switch with
+   optics; units of the `ddi` values, and how a port without a transceiver
+   answers (`populated`).
+9. **9.4.2**: check the claim that the API needs no license, and diff
+   `GET /v0/state/capabilities/urls` against
+   `test/unit/openapi/supported_operations.txt`.
+10. Then the plan in `docs/DESIGN.md` (short token TTL, version check in
+    `open()`, LAG / switchport / module getters) and porting the
+    `feature/*` branches to the API primitives.
+
+After each step: update this file (move the item to the findings, with the
+date and release), `docs/fe.rst`, `README.md` and `CHANGELOG.md`.
+
 ## Layout
 
 | Path | What |
