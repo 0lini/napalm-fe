@@ -95,8 +95,7 @@ Run all of them before every commit, and only commit when they pass
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
 - `show running-config` (and so most config related commands) needs
-  privileged mode; the driver enters it after login (`enable`), as Netmiko /
-  the IOS driver do. `show logging file` also works in user mode.
+  privileged mode; every request of the API's CLI operation starts in it.
 
 ## Working with a test switch
 
@@ -126,7 +125,7 @@ Run all of them before every commit, and only commit when they pass
 
    ```bash
    NAPALM_TEST_MOCK=0 NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> \
-   NAPALM_PASSWORD=<pw> NAPALM_OPTIONAL_ARGS='{"port": 22}' \
+   NAPALM_PASSWORD=<pw> NAPALM_OPTIONAL_ARGS='{"ssl_verify": false}' \
    pytest test/unit/test_getters.py
    ```
 
