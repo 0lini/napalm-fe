@@ -44,6 +44,8 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   shows): Fabric Engine rejects some lines that are already configured. The
   output of `get_config` can be loaded as a merge candidate.
 - NetBox discovery (orb-agent): `get_interfaces_lag`,
-  `get_interfaces_vlans` and `get_modules` (power supplies), in both drivers. Tested end to end with
+  `get_interfaces_vlans`, `get_modules` (power supplies) and
+  `get_chassis_members` (the switch's entry in its vIST pair), in both
+  drivers. Tested end to end with
   NetBox 4.7, Diode and orb-agent.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.

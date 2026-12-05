@@ -98,8 +98,9 @@ Not implemented: `get_ntp_peers` (Fabric Engine has NTP servers only),
 `get_optics`, probes, firewall policies.
 
 **NetBox discovery** (orb-agent and Diode): both drivers also have the agent's
-optional `get_interfaces_lag`, `get_interfaces_vlans` and `get_modules` (power
-supplies); the first two are tested with NetBox 4.7 and Diode (`fe`). Policy example and interface type patterns
+optional `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` (power
+supplies) and `get_chassis_members` (the vIST pair as a virtual chassis; needs
+an agent change, see the docs). Tested with NetBox 4.7 and Diode (`fe`). Policy example and interface type patterns
 in [docs/fe.rst](docs/fe.rst#netbox-discovery).
 
 ## Reporting problems

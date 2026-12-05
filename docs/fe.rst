@@ -351,10 +351,23 @@ drivers have these three:
   are not listed (the switch reports no model for them); uplink modules and
   transceivers are not implemented (no data from the tested VM).
 
-The agent's ``get_chassis_members()`` is not implemented: it describes a
-stack with one management address. The two switches of a vIST pair are
-managed and discovered separately, and a switch knows its vIST peer only by
-address and system ID, not by serial number.
+* ``get_chassis_members()`` - the switch's own entry in its vIST pair, or
+  ``None`` without a vIST peer: ``{"name": "vist-0c55.3799.0084-0c88.f990.0084",
+  "domain": None, "members": [{"id": 2, "serial": ..., "model": ..., "role":
+  "member", "priority": None, "mac": ..., "state": "up"}], "peer": {"address":
+  ..., "system_id": ..., "vlan": ...}}`` (``v0/state/mlag/peers``,
+  ``v0/state/system``; ``fe_ssh``: ``show virtual-ist``, ``show isis spbm``,
+  ``show isis``, ``show sys-info``). The two switches of a pair are managed
+  and discovered separately and know each other only by IS-IS system ID and
+  address, so each reports itself: ``name`` is the two system IDs in
+  ascending order (the same on both), ``id`` is 1 on the split-BEB primary
+  and 2 on the secondary, ``state`` the state of the IST.
+
+  The released agent only builds a virtual chassis from a stack (two or more
+  members behind one address) and ignores this single-member form. With the
+  agent change "virtual chassis membership for separately managed pairs"
+  both switches join one NetBox virtual chassis named ``name``, at position
+  ``id``, and keep their own names and interfaces.
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's

@@ -311,20 +311,35 @@ Fabric Engine 9.4.0.0 unless a release is named.
   `partNumber`, `serialNumber`), transceivers (`state/transceiver/{port}`:
   `vendorName`, `partNumber`, `vendorSn`; the VM answers `populated: false`
   on 1:25 / 1:26), line cards of a multi-slot chassis.
-- `get_chassis_members` is not implemented (the user asked for it for vIST,
-  2026-12-05; open decision). The agent models a stack: it renames the
-  discovered device to `<hostname>-<id>`, creates the other members as
-  devices without interfaces and needs every member's serial number. A vIST
-  peer is a separate switch with its own name and discovery run, and the
-  switch knows it only by IP address and system ID (`state/mlag/peers`,
-  `configuration/mlag/peers`, `show virtual-ist`). Tried with the agent's
-  translator: fe1 became `fe1-1`, the peer `fe1-2` without model and
-  interfaces; fe2's own run would add `fe2-1` / `fe2-2` with the same
-  serial numbers.
+- `get_chassis_members` (2026-12-05, the user wants the vIST pair in
+  discovery): the agent's own contract is a stack - two or more members
+  behind one address; it renames the device to `<hostname>-<id>`, creates
+  the other members without interfaces and needs every serial number. A
+  vIST peer is a separate switch with its own discovery run, known only by
+  address and IS-IS system ID. So the drivers return one member (the switch
+  itself: `id` 1 = split-BEB primary, 2 = secondary) plus a `name` both
+  peers compute alike (`vist-<system IDs ascending>`) and a `peer` block.
+  The released agent ignores that (fewer than two members: single device).
+  The agent change is on the local branch
+  `feat/device-discovery-mlag-peer-chassis` of `~/vms/netbox/orb-agent-src`
+  (one commit on `origin/develop`, not pushed; its 3110 tests pass): a named
+  single member makes the device join the virtual chassis `name` at
+  position `id`. End to end in the NetBox lab with the image
+  `orb-agent-fe-vist` (two runs): one virtual chassis without a master,
+  fe1 at position 2 and fe2 at 1, names and 66 interfaces unchanged, 4 PSU
+  modules; the second run changed nothing. `state` is `chkptState` in the
+  API and `IST STATUS` in the CLI - both `down` in the lab; that they also
+  agree when the IST is up is not verified.
 - The agent names the platform `<DRIVER> <os_version>`; only the policy can
   change that (`docs/fe.rst`).
 
 ## Open items
+
+0. Under the discovery agent, which opens several devices in threads, the
+   `InsecureRequestWarning` of `fe` shows up in the agent's log (level
+   ERROR): `warnings.catch_warnings()` around each request is not
+   thread-safe. Muting the warning once per process would fix it; the user
+   chose per-request muting earlier, so this is their call.
 
 1. Hardware and other 9.x releases with the current drivers: `show
    sys-info`, `show interfaces gigabitEthernet`, `show khi performance`,
