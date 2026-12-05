@@ -1250,7 +1250,9 @@ def parse_ping(output: str, count: int) -> Dict:
     summary ``3 packets transmitted, 3 packets received, 0% packet loss``.
     Without an answer the switch prints ``ping: timeout`` / ``no answer from
     ...``; for a single probe it prints only ``<host> is alive`` (no round
-    trip time: -1). ``Unknown Destination`` and CLI errors are errors.
+    trip time: -1). ``Unknown Destination`` and CLI errors are errors, and so
+    is anything else the switch prints instead of pinging (``Invalid Vlan
+    Id.``).
     """
     error = re.search(r"Unknown Destination.*|^\s*% .*|^\s*Error\s*:.*", output, re.M)
     if error:
@@ -1270,8 +1272,11 @@ def parse_ping(output: str, count: int) -> Dict:
     elif alive:
         sent, received = count, 1
         results = [{"ip_address": alive.group(1), "rtt": -1.0}]
-    else:
+    elif results or re.search(r"ping: timeout|no answer from", output):
         sent, received = count, len(results)
+    else:
+        lines = [line.strip() for line in output.splitlines() if line.strip()]
+        return {"error": lines[-1] if lines else "no output from ping"}
     rtts = [r["rtt"] for r in results if r["rtt"] >= 0]
     avg = sum(rtts) / len(rtts) if rtts else -1.0
     return {

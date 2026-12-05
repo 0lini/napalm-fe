@@ -11,6 +11,7 @@ transfer and no immediate reboot; the SSH session is opened on first use.
 
 import ipaddress
 import logging
+import re
 import time
 from typing import Any, Dict, List, Optional, Union
 from urllib.parse import quote
@@ -312,23 +313,31 @@ class FEDriver(FEDriverBase):
     ) -> models.PingResultDict:
         """Ping through ``operation/system/ping``.
 
-        ``ttl`` and ``source_interface`` are not supported by the switch's
-        operation (``NotImplementedError`` unless left at their defaults).
-        ``timeout`` is not passed on: with ``timeoutInterval`` every ping of
-        Fabric Engine 9.4 times out, whatever its value, so the switch's
-        default applies (``timeout`` only extends the HTTP timeout). A
-        refused or timed-out operation is returned as ``error``.
+        ``source_interface`` is a port (``1/3``) or a VLAN interface
+        (``Vlan10``); ``ttl`` is not supported by the switch's operation
+        (``NotImplementedError`` unless left at its default). A refused or
+        timed-out operation is returned as ``error``.
         """
-        if source_interface:
-            raise NotImplementedError("source_interface is not supported, use source")
         if ttl != 255:
             raise NotImplementedError("ttl is not supported by the switch's ping operation")
-        body = {"count": count, "datasize": size}
+        body: Dict[str, Any] = {"count": count, "datasize": size, "timeoutInterval": timeout}
+        if source_interface and not source:
+            body["interface"] = self._interface_body(source_interface)
         try:
             reply = self._operation("ping", destination, body, source, vrf, count * timeout)
         except (CommandErrorException, ConnectionException) as exc:
             return {"error": str(exc)}
         return openapi_parsers.ping(reply or {}, count)
+
+    @staticmethod
+    def _interface_body(name: str) -> Dict[str, Any]:
+        """``Vlan10`` / ``1/3`` -> the ``interface`` of the ping operation."""
+        vlan = re.fullmatch(r"Vlan(\d+)", name)
+        if vlan:
+            return {"interfaceType": "VLAN", "vlanId": int(vlan.group(1))}
+        if re.fullmatch(r"\d+/\d+(?:/\d+)?", name):
+            return {"interfaceType": "GIGABITETHERNET", "port": name.replace("/", ":")}
+        raise ValueError(f"source_interface must be a port or Vlan<id>, not {name!r}")
 
     def traceroute(
         self,

@@ -124,6 +124,11 @@ def test_ping_results():
         "error": "Unknown Destination: srv1.example.com"
     }
     assert "Invalid input" in cli_parsers.parse_ping(INVALID_INPUT, 5)["error"]
+    # real outputs (9.4) of a ping the switch does not send
+    assert cli_parsers.parse_ping("\nInvalid Vlan Id.\n", 5) == {"error": "Invalid Vlan Id."}
+    assert cli_parsers.parse_ping("Error: No IP address configured on outgoing interface ", 5) == {
+        "error": "Error: No IP address configured on outgoing interface"
+    }
 
 
 def test_traceroute():

@@ -21,6 +21,7 @@ certificate is still checked against the name.
 import ipaddress
 import logging
 import socket
+import time
 import warnings
 from datetime import datetime
 from email.utils import parsedate_to_datetime
@@ -36,6 +37,14 @@ logger = logging.getLogger(__name__)
 BASE_PATH = "/rest/openapi"
 TOKEN_PATH = "/v0/operation/auth-token/:generate"
 DEFAULT_PORT = 9443
+
+# Seconds to wait for one of a name's addresses when choosing between them
+ADDRESS_PROBE_TIMEOUT = 2.0
+# TLS failures of the switch's server that go away when the request is sent
+# again (Extreme's Ansible collection retries the same ones), and how often
+TLS_RETRY_SIGNATURES = ("DECRYPTION_FAILED_OR_BAD_RECORD_MAC", "LENGTH_MISMATCH")
+TLS_ATTEMPTS = 5
+TLS_RETRY_DELAY = 2.0
 
 # Fields of an error body that are safe to show ("debugLog" is not)
 ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
@@ -56,7 +65,7 @@ def _host(hostname: str) -> str:
     return hostname
 
 
-def resolve(hostname: str, port: int, timeout: float = 10) -> str:
+def resolve(hostname: str, port: int, timeout: float = ADDRESS_PROBE_TIMEOUT) -> str:
     """The address to connect to: ``hostname`` itself if it is one, otherwise
     the first of the name's addresses that accepts a connection to ``port``
     (a name may have an IPv6 and an IPv4 address and the switch only one of
@@ -124,7 +133,7 @@ class OpenApiSession:
         self.session = requests.Session()
         self.session.verify = self.verify
         if not _is_address(self.hostname):
-            address = resolve(self.hostname, self.port, self.timeout)
+            address = resolve(self.hostname, self.port)
             self.base_url = f"https://{_host(address)}:{self.port}{BASE_PATH}"
             if self.verify:
                 self.session.mount("https://", _NameCheckAdapter(self.hostname))
@@ -153,15 +162,23 @@ class OpenApiSession:
         # per request: with REQUESTS_CA_BUNDLE / CURL_CA_BUNDLE in the environment
         # requests ignores the session's "verify"
         kwargs.setdefault("verify", self.verify)
-        try:
-            with warnings.catch_warnings():
-                if not self.verify:
-                    # self-signed certificate: no warning on every request (only
-                    # for this session's requests, not process-wide)
-                    warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
-                return self.session.request(method, self.base_url + path, **kwargs)
-        except requests.RequestException as exc:
-            raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
+        for attempt in range(1, TLS_ATTEMPTS + 1):
+            try:
+                with warnings.catch_warnings():
+                    if not self.verify:
+                        # self-signed certificate: no warning on every request (only
+                        # for this session's requests, not process-wide)
+                        warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
+                    return self.session.request(method, self.base_url + path, **kwargs)
+            except requests.exceptions.SSLError as exc:
+                retry = any(signature in str(exc) for signature in TLS_RETRY_SIGNATURES)
+                if not retry or attempt == TLS_ATTEMPTS:
+                    raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
+                logger.debug("%s %s: TLS error, attempt %d", method, path, attempt)
+                time.sleep(TLS_RETRY_DELAY)
+            except requests.RequestException as exc:
+                raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def _login(self) -> None:
         self.token = None

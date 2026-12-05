@@ -41,17 +41,31 @@ def test_ping_request_body():
     driver.ping("198.51.100.10", source="198.51.100.1", vrf="TEST", count=2, size=64)
     path, body = sent[0]
     assert path == "/v0/operation/system/ping/IPv4/host/198.51.100.10/:transmit"
-    # the switch stores VRF names in lower case; "timeoutInterval" breaks every ping
+    # the switch stores VRF names in lower case
     assert body == {
         "count": 2,
         "datasize": 64,
+        "timeoutInterval": 2,
         "vrf": "test",
         "sourceIpAddress": {"address": "198.51.100.1", "ipAddressType": "IPv4"},
     }
     with pytest.raises(NotImplementedError):
-        driver.ping("192.0.2.2", source_interface="Vlan10")
-    with pytest.raises(NotImplementedError):
         driver.ping("192.0.2.2", ttl=10)
+
+
+def test_ping_source_interface():
+    """The operation's ``interface`` (9.4: a VLAN that does not exist is 422
+    "VLAN with ID 999 does not exist", a port is written ``1:3``)."""
+    driver = _driver("test_ping")
+    sent = []
+    driver.api.post = lambda path, body, timeout=None: sent.append(body) or {"isTimeout": True}
+    driver.ping("192.0.2.2", source_interface="Vlan10", timeout=1, count=1)
+    driver.ping("10.3.0.2", source_interface="1/3", count=1)
+    assert sent[0]["interface"] == {"interfaceType": "VLAN", "vlanId": 10}
+    assert sent[0]["timeoutInterval"] == 1
+    assert sent[1]["interface"] == {"interfaceType": "GIGABITETHERNET", "port": "1:3"}
+    with pytest.raises(ValueError, match="port or Vlan"):
+        driver.ping("192.0.2.2", source_interface="mgmt-oob")
 
 
 def test_destination_is_quoted():

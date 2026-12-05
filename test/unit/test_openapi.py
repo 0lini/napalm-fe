@@ -424,3 +424,29 @@ def test_name_with_several_addresses_uses_one_that_answers(monkeypatch, tls_swit
         openapi.socket, "create_connection", lambda *a, **kw: (_ for _ in ()).throw(OSError())
     )
     assert openapi.resolve("switch.example.com", tls_switch["port"]) == "::1"
+
+
+def test_tls_record_errors_are_retried(monkeypatch):
+    """The switch's TLS server sometimes fails a record
+    (DECRYPTION_FAILED_OR_BAD_RECORD_MAC, LENGTH_MISMATCH); the request is
+    sent again. Other TLS errors (a certificate) are not."""
+    monkeypatch.setattr(openapi.time, "sleep", lambda seconds: None)
+    glitch = requests.exceptions.SSLError("[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption")
+    session, http = _session(
+        monkeypatch,
+        [FakeResponse(200, {"token": "t"}), glitch, glitch, FakeResponse(200, {"sysName": "fe1"})],
+    )
+    session.open()
+    assert session.get("/v0/state/system") == {"sysName": "fe1"}
+    assert len(http.requests) == 4
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t"})] + [glitch] * 5)
+    session.open()
+    with pytest.raises(ConnectionException, match="BAD_RECORD_MAC"):
+        session.get("/v0/state/system")
+    assert len(http.requests) == 6
+    session, http = _session(
+        monkeypatch, [requests.exceptions.SSLError("CERTIFICATE_VERIFY_FAILED")]
+    )
+    with pytest.raises(ConnectionException, match="CERTIFICATE_VERIFY_FAILED"):
+        session.open()
+    assert len(http.requests) == 1
