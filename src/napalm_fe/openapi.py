@@ -20,6 +20,7 @@ certificate is still checked against the name.
 
 import ipaddress
 import logging
+import re
 import socket
 import time
 import warnings
@@ -132,12 +133,15 @@ class OpenApiSession:
     def open(self) -> None:
         self.session = requests.Session()
         self.session.verify = self.verify
+        address = self.hostname
         if not _is_address(self.hostname):
             address = resolve(self.hostname, self.port)
             self.base_url = f"https://{_host(address)}:{self.port}{BASE_PATH}"
             if self.verify:
                 self.session.mount("https://", _NameCheckAdapter(self.hostname))
         self.session.headers["Accept"] = "application/json"
+        if not self.verify:
+            self._mute_insecure_warning(address)
         try:
             self._login()
         except _NoReply as exc:
@@ -147,6 +151,23 @@ class OpenApiSession:
                 "Pilot / Extreme Platform ONE) license and 'openapi local-mgmt enable' "
                 "(application mode)"
             ) from exc
+
+    @staticmethod
+    def _mute_insecure_warning(address: str) -> None:
+        """No ``InsecureRequestWarning`` for requests to ``address`` (the
+        certificate is self-signed and ``verify`` is off).
+
+        A filter for this address only, added once and kept: requests of
+        other code to other hosts still warn. Muting around each request
+        (``warnings.catch_warnings``) is not thread-safe - with several
+        sessions in threads the warning came through (seen under the NetBox
+        discovery agent).
+        """
+        warnings.filterwarnings(
+            "ignore",
+            message=rf"Unverified HTTPS request is being made to host '{re.escape(address)}'",
+            category=urllib3.exceptions.InsecureRequestWarning,
+        )
 
     def close(self) -> None:
         if self.session is not None:
@@ -164,12 +185,7 @@ class OpenApiSession:
         kwargs.setdefault("verify", self.verify)
         for attempt in range(1, TLS_ATTEMPTS + 1):
             try:
-                with warnings.catch_warnings():
-                    if not self.verify:
-                        # self-signed certificate: no warning on every request (only
-                        # for this session's requests, not process-wide)
-                        warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
-                    return self.session.request(method, self.base_url + path, **kwargs)
+                return self.session.request(method, self.base_url + path, **kwargs)
             except requests.exceptions.SSLError as exc:
                 retry = any(signature in str(exc) for signature in TLS_RETRY_SIGNATURES)
                 if not retry or attempt == TLS_ATTEMPTS:

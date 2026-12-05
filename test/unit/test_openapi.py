@@ -219,29 +219,34 @@ def test_driver_without_connection():
         driver._api_get("/v0/state/system")
 
 
-def test_insecure_warning_only_for_own_requests(monkeypatch):
-    """verify=False mutes urllib3's warning for the session's requests, not
-    process-wide."""
+def test_insecure_warning_only_for_the_switch(monkeypatch):
+    """verify=False mutes urllib3's warning for requests to the switch's
+    address (urllib3's own message), not for other hosts; the filter stays,
+    so it also holds for sessions in other threads."""
+    import threading
     import warnings
 
-    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
+    insecure = openapi.urllib3.exceptions.InsecureRequestWarning
+    message = "Unverified HTTPS request is being made to host '{}'. Adding certificate ..."
 
-    def request(method, url, **kwargs):
-        warnings.warn("unverified", openapi.urllib3.exceptions.InsecureRequestWarning, stacklevel=1)
-        return FakeHttp.request(http, method, url, **kwargs)
-
-    http.request = request
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
+        session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
         session.open()  # verify=False is the default
+        thread = threading.Thread(
+            target=lambda: warnings.warn(message.format("192.0.2.10"), insecure, stacklevel=1)
+        )
+        thread.start()
+        thread.join()
+        warnings.warn(message.format("192.0.2.10"), insecure, stacklevel=1)
         assert caught == []
-        warnings.warn("other", openapi.urllib3.exceptions.InsecureRequestWarning, stacklevel=1)
+        warnings.warn(message.format("192.0.2.100"), insecure, stacklevel=1)
         assert len(caught) == 1
-    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
-    http.request = request
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
+        session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
         session.open()
+        warnings.warn(message.format("192.0.2.10"), insecure, stacklevel=1)
         assert len(caught) == 1
 
 

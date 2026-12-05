@@ -178,6 +178,11 @@ Fabric Engine 9.4.0.0 unless a release is named.
   `ssl_verify` is. Extreme's collection also retries the TLS record errors
   `DECRYPTION_FAILED_OR_BAD_RECORD_MAC` and `LENGTH_MISMATCH`; the driver
   does the same (not seen in the lab).
+- `ssl_verify=False`: urllib3's `InsecureRequestWarning` is muted with a
+  permanent filter for the switch's address only. Muting around each request
+  (`warnings.catch_warnings`) is not thread-safe: with several sessions in
+  threads (the discovery agent) the warning came through and the agent logged
+  it at level ERROR (reproduced with four threads, 2026-12-05).
 - Token: `POST /v0/operation/auth-token/:generate` with username and
   password -> `{"token", "ttl": 86400}`, sent as `X-Auth-Token`. Basic auth
   is in the schema but refused. A wrong password is 401 `Invalid username or
@@ -334,12 +339,6 @@ Fabric Engine 9.4.0.0 unless a release is named.
   change that (`docs/fe.rst`).
 
 ## Open items
-
-0. Under the discovery agent, which opens several devices in threads, the
-   `InsecureRequestWarning` of `fe` shows up in the agent's log (level
-   ERROR): `warnings.catch_warnings()` around each request is not
-   thread-safe. Muting the warning once per process would fix it; the user
-   chose per-request muting earlier, so this is their call.
 
 1. Hardware and other 9.x releases with the current drivers: `show
    sys-info`, `show interfaces gigabitEthernet`, `show khi performance`,
