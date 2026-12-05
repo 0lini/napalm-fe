@@ -78,6 +78,10 @@ def resolve(hostname: str, port: int, timeout: float = 10) -> str:
     return addresses[0]
 
 
+class _NoReply(ConnectionException):
+    """A request the switch did not answer (refused, timed out, TLS)."""
+
+
 class _NameCheckAdapter(HTTPAdapter):
     """Checks the certificate against ``hostname`` although the connection
     goes to its address."""
@@ -127,7 +131,8 @@ class OpenApiSession:
         self.session.headers["Accept"] = "application/json"
         try:
             self._login()
-        except ConnectionException as exc:
+        except _NoReply as exc:
+            # not for a refused login (HTTP 401): the API is there
             raise ConnectionException(
                 f"{exc}. The OpenAPI needs Fabric Engine 9.3.1 or later, a Premier (or "
                 "Pilot / Extreme Platform ONE) license and 'openapi local-mgmt enable' "
@@ -156,7 +161,7 @@ class OpenApiSession:
                     warnings.simplefilter("ignore", urllib3.exceptions.InsecureRequestWarning)
                 return self.session.request(method, self.base_url + path, **kwargs)
         except requests.RequestException as exc:
-            raise ConnectionException(f"OpenAPI {method} {path} failed: {exc}") from exc
+            raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
 
     def _login(self) -> None:
         self.token = None

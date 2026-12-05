@@ -546,3 +546,47 @@ def test_merge_read_timeout_and_lost_connection():
     fake.send_config_set = lambda lines, **kw: (_ for _ in ()).throw(EOFError("closed"))
     with pytest.raises(ConnectionClosedException):
         driver.commit_config()
+
+
+def test_merge_sends_only_the_lines_that_change_something():
+    """Fabric Engine rejects some lines that are already configured (9.4:
+    ``ip vrf test vrfid 1`` -> ``Error: VRF ID already exists``), so a merge
+    sends what compare_config() shows."""
+    candidate = (
+        "ip vrf test vrfid 1\nmgmt oob\nenable\nexit\n"
+        'vlan create 89 name "x" type port-mstprstp 0\n'
+        "mgmt oob\nno enable\nexit\nno ntp server 192.0.2.10\nrouter vrf blue\nip bgp\nexit\n"
+    )
+    assert parsers.merge_commands(RUNNING_CONFIG, candidate) == [
+        'vlan create 89 name "x" type port-mstprstp 0',
+        "mgmt oob",
+        "no enable",
+        "exit",
+        "no ntp server 192.0.2.10",
+        "router vrf blue",
+        "ip bgp",
+        "exit",
+    ]
+    # lines earlier in the candidate count: removed and added again
+    assert parsers.merge_commands(RUNNING_CONFIG, "mgmt oob\nno enable\nenable\nexit") == [
+        "mgmt oob",
+        "no enable",
+        "enable",
+        "exit",
+    ]
+    assert parsers.merge_diff(RUNNING_CONFIG, "vlan create 89 type port-mstprstp 0\n" * 2) == (
+        "+vlan create 89 type port-mstprstp 0"
+    )
+    fake = FakeCli()
+    driver = _driver(fake)
+    driver.load_merge_candidate(
+        config='vlan create 10 name "users" type port-mstprstp 0\nprompt "fe2"\nsys mtu 9000'
+    )
+    driver.commit_config()
+    assert fake.config_lines == ["sys mtu 9000"]
+    # nothing to change: nothing is sent, the commit still saves
+    fake.config_lines.clear()
+    driver.load_merge_candidate(config='prompt "fe2"')
+    driver.commit_config()
+    assert fake.config_lines == []
+    assert fake.commands[-1] == "y" or fake.commands[-1].startswith("save config file")

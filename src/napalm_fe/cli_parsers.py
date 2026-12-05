@@ -1390,6 +1390,61 @@ def _config_contexts(config: str) -> Dict[str, List[str]]:
     return contexts
 
 
+def _merge_changes(running_config: str, candidate: str) -> List[Tuple[str, str]]:
+    """The candidate lines that change the running configuration.
+
+    ``(kind, line)`` in the candidate's order; ``kind`` is ``"+"`` (a new
+    line), ``"-"`` (``no <line>`` of a configured line), ``""`` (the line of
+    an existing context that has changes) or ``"exit"``. A line the running
+    configuration already has in the same context is left out; lines earlier
+    in the candidate count (``no x`` followed by ``x`` are both changes).
+    """
+    running = {ctx: set(lines) for ctx, lines in _config_contexts(running_config).items()}
+    changes: List[Tuple[str, str]] = []
+    context = ""
+    context_line = ""
+    context_shown = False
+
+    def emit(kind: str, entry: str) -> None:
+        nonlocal context_shown
+        if context and not context_shown:
+            changes.append(("" if context in running else "+", context_line))
+            context_shown = True
+        changes.append((kind, entry))
+
+    for raw in candidate.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        norm = _normalize(line)
+        if norm == "exit":
+            if context_shown:
+                changes.append(("exit", "exit"))
+            context, context_line, context_shown = "", "", False
+            continue
+        if not context and norm in IGNORED_LINES:
+            continue
+        if not context and CONTEXT_RE.match(line):
+            context, context_line, context_shown = norm, line, False
+            if norm not in running:
+                changes.append(("+", line))
+                context_shown = True
+                running[""].add(norm)
+            continue
+        existing = running.setdefault(context, set())
+        if norm in existing:
+            continue
+        if norm.startswith("no ") and norm[3:] in existing:
+            existing.discard(norm[3:])
+            emit("-", line[3:].strip())
+            continue
+        existing.add(norm)
+        emit("+", line)
+    if context_shown:
+        changes.append(("exit", "exit"))
+    return changes
+
+
 def merge_diff(running_config: str, candidate: str) -> str:
     """Incremental diff of a merge candidate against the running config.
 
@@ -1400,50 +1455,23 @@ def merge_diff(running_config: str, candidate: str) -> str:
     * context lines (``interface ...``) are shown unprefixed before their
       changes, or as ``+interface ...`` if the context itself is new
     """
-    running = {ctx: set(lines) for ctx, lines in _config_contexts(running_config).items()}
-    diff: List[str] = []
-    context = ""
-    context_line = ""
-    context_shown = False
+    return "\n".join(
+        line if kind in ("", "exit") else f"{kind}{line}"
+        for kind, line in _merge_changes(running_config, candidate)
+    )
 
-    def emit(entry: str) -> None:
-        nonlocal context_shown
-        if context and not context_shown:
-            prefix = "" if context in running else "+"
-            diff.append(f"{prefix}{context_line}")
-            context_shown = True
-        diff.append(entry)
 
-    for raw in candidate.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        norm = _normalize(line)
-        if norm == "exit":
-            if context_shown:
-                diff.append("exit")
-            context, context_line, context_shown = "", "", False
-            continue
-        if not context and norm in IGNORED_LINES:
-            continue
-        if not context and CONTEXT_RE.match(line):
-            context, context_line, context_shown = norm, line, False
-            if norm not in running:
-                diff.append(f"+{line}")
-                context_shown = True
-            continue
-        existing = running.get(context, set())
-        if norm in existing:
-            continue
-        if norm.startswith("no "):
-            positive = norm[3:]
-            if positive in existing:
-                emit(f"-{line[3:].strip()}")
-                continue
-        emit(f"+{line}")
-    if context_shown:
-        diff.append("exit")
-    return "\n".join(diff)
+def merge_commands(running_config: str, candidate: str) -> List[str]:
+    """The lines a merge sends: what ``merge_diff`` shows, as commands.
+
+    Fabric Engine rejects some lines that are already configured (``ip vrf
+    test vrfid 1``: ``Error: VRF ID already exists``, seen on 9.4), so only
+    the lines that change something are sent.
+    """
+    return [
+        f"no {line}" if kind == "-" else line
+        for kind, line in _merge_changes(running_config, candidate)
+    ]
 
 
 def config_lines(config: str) -> List[str]:

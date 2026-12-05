@@ -49,3 +49,12 @@ def test_same_as_the_api():
                     ssh = json.load(fh)
                 else:
                     assert json.load(fh) == ssh, getter
+
+
+def test_vlans_are_keyed_by_strings():
+    """As NAPALM declares get_vlans, and as ``fe`` returns them."""
+    driver = PatchedFESSHDriver("h", "u", "p")
+    driver.device.current_test = "test_get_vlans"
+    driver.device.current_test_case = "fabric_engine_9.4_lab"
+    vlans = driver.get_vlans()
+    assert "10" in vlans and all(isinstance(vid, str) for vid in vlans)

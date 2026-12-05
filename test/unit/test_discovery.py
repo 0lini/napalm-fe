@@ -46,3 +46,13 @@ def test_interfaces_vlans_shape():
         assert all(1 <= v <= 4094 for v in entry["tagged"])
         assert entry["untagged"] is None or 1 <= entry["untagged"] <= 4094
         assert entry["untagged"] not in entry["tagged"]
+
+
+def test_vlans_are_keyed_by_strings():
+    """As NAPALM declares get_vlans (NAPALM's own test compares JSON, where
+    an int key would pass as well)."""
+    driver = PatchedFEDriver("h", "u", "p")
+    driver.api.current_test = "test_get_vlans"
+    driver.api.current_test_case = "fabric_engine_9.4_lab"
+    vlans = driver.get_vlans()
+    assert "10" in vlans and all(isinstance(vid, str) for vid in vlans)

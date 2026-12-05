@@ -114,8 +114,11 @@ def test_error_body_without_debug_log(monkeypatch):
 
 def test_login_failures(monkeypatch):
     session, _ = _session(monkeypatch, [FakeResponse(401, {"errorCode": 401, "errorMessage": "x"})])
-    with pytest.raises(ConnectionException, match="login failed"):
+    with pytest.raises(ConnectionException, match="login failed") as refused:
         session.open()
+    # a refused login (9.4: 401 "Invalid username or password"): the API is
+    # there, so no hint about what it needs
+    assert "local-mgmt" not in str(refused.value)
     # Fabric Engine 9.3.0.0 (no OpenAPI): the reply tells what is needed
     session, _ = _session(monkeypatch, [requests.ConnectionError("Connection reset by peer")])
     with pytest.raises(ConnectionException, match="9.3.1 or later.*local-mgmt enable"):

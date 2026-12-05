@@ -32,11 +32,17 @@ Tested on Fabric Engine 9.4 (GNS3 VM, see `docs/fe.rst`).
   `Clip1`, `mgmt-oob`; a port without link reports its highest supported
   speed), `get_interfaces_ip`, `get_lldp_neighbors`,
   `get_lldp_neighbors_detail`, `get_arp_table`, `get_mac_address_table`,
-  `get_vlans`, `get_ntp_servers`, `get_snmp_information` (with the community
+  `get_vlans` (keyed by the VLAN ID as a string), `get_ntp_servers`, `get_snmp_information` (with the community
   strings), `get_network_instances`, `get_users`, `get_ipv6_neighbors_table`,
   `get_route_to`, `is_alive`; `ping` and `traceroute` through the API's
   operations. The same interface names in every getter, MAC addresses in
   NAPALM's format.
+- A switch can be addressed by name: `fe` connects to the name's address,
+  because Fabric Engine 9.4.0 ends a TLS handshake with SNI; with
+  `ssl_verify` the certificate is still checked against the name.
+- A merge sends only the lines that change something (what `compare_config`
+  shows): Fabric Engine rejects some lines that are already configured. The
+  output of `get_config` can be loaded as a merge candidate.
 - NetBox discovery (orb-agent): `get_interfaces_lag` and
   `get_interfaces_vlans` (both drivers). Tested end to end with
   NetBox 4.7, Diode and orb-agent.

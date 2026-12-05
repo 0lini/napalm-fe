@@ -141,8 +141,10 @@ class ConfigManagement:
     def _show(self, command: str) -> str:
         """Send a ``show`` command; a CLI error is raised."""
         output = self._send_command(command)
-        if CLI_ERROR_RE.search(output):
-            raise CommandErrorException(f"{command!r} failed: {output.strip()}")
+        error = CLI_ERROR_RE.search(output)
+        if error:
+            # the switch's message, without the banner before it
+            raise CommandErrorException(f"{command!r} failed: {error.group().strip()}")
         return output
 
     def _confirm(self, command: str) -> str:
@@ -440,10 +442,11 @@ class ConfigManagement:
         """Apply the candidate. The running configuration is first saved to
         ``rollback_cfg`` (for ``rollback()``).
 
-        * merge: the lines are sent in configuration mode; the first rejected
-          line stops the merge (``MergeConfigException``; the lines before it
-          stay applied, unsaved). Saved to the primary config file unless
-          ``save_config`` is ``False``.
+        * merge: the lines that change something (``compare_config()``) are
+          sent in configuration mode; the first rejected line stops the merge
+          (``MergeConfigException``; the lines before it stay applied,
+          unsaved). Saved to the primary config file unless ``save_config``
+          is ``False``.
         * replace (``allow_reboot``): the candidate becomes the primary boot
           configuration, the configuration before the commit the backup; the
           switch reboots, the driver waits for it (``reboot_timeout``). If
@@ -497,8 +500,13 @@ class ConfigManagement:
         self.config_replace = False
 
     def _merge(self) -> None:
-        lines = (self.candidate_config or "").splitlines()
+        # only the lines compare_config() shows: the switch rejects some
+        # lines that are already configured
+        running = parsers.clean_config(self._show("show running-config"))
+        lines = parsers.merge_commands(running, self.candidate_config or "")
         logger.info("%s: merging %d line(s)", self.hostname, len(lines))
+        if not lines:
+            return
         try:
             output = self._send_config(lines)
         except (ConfigInvalidException, ReadTimeout) as exc:

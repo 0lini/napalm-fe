@@ -42,11 +42,17 @@ Optional arguments
 __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
-* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``: the switch's certificate is self-signed).
+* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``: the switch's certificate is self-signed). The certificate a switch generates itself has no name of the switch in it (subject ``CommonNameOrHostname``, no subject alternative name), so it never passes the check, not even with the certificate itself as the CA bundle; ``ssl_verify`` needs a certificate issued for the name (or address) the driver connects to.
 * :code:`ssh_port` (default ``22``) and Netmiko's arguments (``secret``, ``key_file``, ...) - the SSH session of the configuration management.
 * the options of the configuration management, see `Configuration management`_.
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
+
+A switch can be addressed by name. Fabric Engine 9.4.0 ends a TLS handshake
+that carries the server name (SNI), which every client sends when it
+connects by name; so the driver looks the name up and connects to the
+address (the first one that accepts a connection, if the name has several).
+With ``ssl_verify`` the certificate is still checked against the name.
 
 
 Data source per getter
@@ -153,7 +159,13 @@ _____________
   operation (``NotImplementedError`` unless left at their defaults), and
   ``timeout`` is not passed on (with ``timeoutInterval`` every ping of Fabric
   Engine 9.4 times out). VRF names are sent in lower case. ``ping`` and
-  ``traceroute`` return a refused or timed-out operation as ``error``.
+  ``traceroute`` return a refused or timed-out operation as ``error`` (also
+  a name the switch cannot resolve: ``Failed to resolve host``). A ping
+  without any answer has the round trip times -1.
+* ``traceroute``: the switch answers when it is done. Without a reply from
+  the destination that is ``3 * timeout`` seconds per hop up to ``ttl`` -
+  25 minutes with NAPALM's defaults (``ttl=255``, ``timeout=2``); pass a
+  smaller ``ttl`` (30 hops: 3 minutes). The driver waits that long.
 * ``is_alive`` sends one small GET (``v0/state/capabilities/openapi``).
 
 
@@ -236,8 +248,9 @@ Differences from ``fe``, because the CLI shows other data than the API:
   preference (-1).
 * ``get_bgp_*``: the GlobalRouter only (``global``); no neighbor description,
   no received prefixes (-1).
-* ``get_mac_address_table``: without the switch's own MAC of a brouter port's
-  internal VLAN (not in ``show vlan mac-address-entry``).
+* ``get_mac_address_table``: without the entries of a brouter port's internal
+  VLAN - the switch's own MAC and the neighbour's (not in ``show vlan
+  mac-address-entry``).
 * ``get_config``: ``startup`` is the configuration the switch boots with: the
   primary ``config-file`` of ``boot config choice``, or its
   ``backup-config-file`` if the switch cannot read the first (the order the
@@ -247,6 +260,9 @@ Differences from ``fe``, because the CLI shows other data than the API:
 * ``ping`` also supports ``source_interface`` (a port ``1/3`` or ``Vlan10``);
   ``ttl`` is not supported. For a single probe the switch only says ``is
   alive`` (no round trip time: -1). In a VRF the switch wants a ``source``.
+* ``traceroute``: as with ``fe`` the driver waits for every hop that was
+  asked for; a traceroute that still does not end is stopped (Ctrl-C) and
+  returned as ``error``.
 * ``get_interfaces_vlans``: ``show mlt`` has no untagged VLAN for an MLT.
 
 
@@ -264,8 +280,13 @@ and ``revert_in`` reboot the switch and are refused without it;
 :code:`save_config` (``True``) - save after a merge; :code:`reboot_timeout`
 (1200 s) - how long to wait for the switch after a reboot.
 
-* **Merge** (``load_merge_candidate``): the lines are sent in configuration
-  mode; the first line the switch rejects stops the merge
+* **Merge** (``load_merge_candidate``): the lines that change something
+  (what ``compare_config`` shows) are sent in configuration mode - Fabric
+  Engine rejects some lines that are already configured (``ip vrf test vrfid
+  1``: ``Error: VRF ID already exists``). The lines around a complete
+  configuration (``enable``, ``config terminal``, ``end``) are dropped, so
+  the output of ``get_config`` can be loaded. The first line the switch
+  rejects stops the merge
   (``MergeConfigException`` with the switch's message, e.g. ``Error: The
   specified Vlan name has been used.``); the lines before it stay applied
   (not saved). ``compare_config`` shows only lines that would change
