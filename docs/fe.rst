@@ -61,10 +61,21 @@ Method                                 Source
 ``get_vlans``                          API ``configuration/vlan``, ``state/vlan``
 ``get_ntp_servers``                    API ``configuration/ntp``
 ``get_snmp_information``               API ``configuration/snmp``, ``state/system``
+``get_users``                          API ``configuration/accounts``
+``get_network_instances`` [#s1]_       API ``configuration/vrf``
+``get_ipv6_neighbors_table`` [#s1]_    API ``state/forwarding/ipv6-nd``
+``get_route_to`` [#s1]_                API ``state/route``
 ``get_config``                         CLI ``show running-config [verbose]``, ``more <startup file>``
 ``cli``                                any command (``POST operation/system/cli``); CLI errors are
                                        returned as output
 ====================================== ==============================================================
+
+.. [#s1] Written from the API's schema, not yet run against a switch: the
+   test data of these getters is hand-written.
+
+``get_ipv6_neighbors_table`` and ``get_route_to`` return the entries of the
+``GlobalRouter``. ``get_users`` returns the encrypted secrets the switch
+stores, so treat its result as a secret.
 
 The API has no CPU, memory, temperature or counter data, so those getters use
 the CLI operation. Its output is the CLI's, without the ``Command Execution
@@ -111,6 +122,10 @@ prefix::
 Known gotchas
 _____________
 
+* Fabric Engine 9.3.2 and 9.4.0 abort the TLS handshake when the client
+  sends the SNI extension, which every client does that connects by name. The
+  driver therefore looks the name up and connects to the address; with
+  ``ssl_verify`` the certificate is still checked against the name.
 * VRF names are stored in lower case (``ip vrf TEST`` becomes ``test``).
 * Every API request starts in privileged EXEC mode. Configuration lines are
   sent as one request (``configure terminal`` ... ``end``) and the switch

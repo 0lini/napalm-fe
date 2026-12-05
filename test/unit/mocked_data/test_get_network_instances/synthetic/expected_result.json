@@ -1,0 +1,37 @@
+{
+    "GlobalRouter": {
+        "name": "GlobalRouter",
+        "type": "DEFAULT_INSTANCE",
+        "state": {
+            "route_distinguisher": ""
+        },
+        "interfaces": {
+            "interface": {
+                "Vlan10": {},
+                "1/5": {}
+            }
+        }
+    },
+    "test": {
+        "name": "test",
+        "type": "L3VRF",
+        "state": {
+            "route_distinguisher": ""
+        },
+        "interfaces": {
+            "interface": {
+                "Vlan20": {}
+            }
+        }
+    },
+    "MgmtRouter": {
+        "name": "MgmtRouter",
+        "type": "L3VRF",
+        "state": {
+            "route_distinguisher": ""
+        },
+        "interfaces": {
+            "interface": {}
+        }
+    }
+}

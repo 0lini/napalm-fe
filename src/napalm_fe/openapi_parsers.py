@@ -5,6 +5,7 @@ same structures as the CLI path. Field names and formats are from real
 responses of Fabric Engine 9.4 (OpenAPI server 0.1.13.12, schema 0.2.0).
 """
 
+import ipaddress
 from typing import Any, Dict, List
 
 from napalm_fe.parsers import normalize_mac, parse_os_version
@@ -23,6 +24,27 @@ LLDP_CAPABILITIES = {
 }
 
 DEFAULT_VRF = "GlobalRouter"
+
+# Access levels of the accounts (ro, l1, l2, l3, rw, rwa) -> NAPALM privilege
+# level (0 - 15, like IOS: 15 = full access, 1 = read only)
+ACCOUNT_LEVELS = {
+    "READ_ONLY": 1,
+    "L1_LIMITED": 2,
+    "L2_LIMITED": 3,
+    "L3_LIMITED": 4,
+    "ADMIN_LIMITED": 14,
+    "ADMIN": 15,
+}
+
+# "origin" of a route -> NAPALM protocol name; origins that are not listed
+# are returned in lower case ("OSPF_EXT1" -> "ospf", see route_protocol)
+ROUTE_PROTOCOLS = {
+    "DIRECT": "connected",
+    "DIRECT_INTER_VR": "connected",
+    "EBGP": "bgp",
+    "IBGP": "bgp",
+    "SPBM_L1": "isis",
+}
 
 
 def port_name(name: str) -> str:
@@ -175,3 +197,154 @@ def snmp_information(snmp: Dict, system: Dict) -> Dict[str, Any]:
             if access.get("community")
         },
     }
+
+
+def users(accounts: List[Dict]) -> Dict[str, Dict]:
+    """``configuration/accounts`` -> NAPALM users.
+
+    ``password`` is the encrypted secret as the switch stores it (like IOS
+    returns the hash); SSH keys are not in the API, so ``sshkeys`` is empty.
+    """
+    return {
+        account["username"]: {
+            "level": ACCOUNT_LEVELS.get(account.get("level", ""), 0),
+            "password": account.get("secret", {}).get("value", ""),
+            "sshkeys": [],
+        }
+        for account in accounts
+        if account.get("username")
+    }
+
+
+def network_instances(vrfs: List[Dict], name: str = "") -> Dict[str, Dict]:
+    """``configuration/vrf`` -> NAPALM network instances.
+
+    The router with ID 0 (``GlobalRouter``) is the ``DEFAULT_INSTANCE``, all
+    others (also ``MgmtRouter``) are ``L3VRF``. Interfaces are the VLAN
+    interfaces (``Vlan<id>``) and routed ports of the instance. Fabric Engine
+    has no route distinguisher here. ``name`` is compared case-insensitively
+    (the switch stores VRF names in lower case).
+    """
+    result: Dict[str, Dict] = {}
+    for vrf in vrfs:
+        vrf_name = vrf.get("name", "")
+        if not vrf_name or (name and vrf_name.lower() != name.lower()):
+            continue
+        interfaces = [f"Vlan{vlan_id}" for vlan_id in vrf.get("vlanIdList") or []]
+        interfaces += [port_name(port) for port in vrf.get("portList") or []]
+        result[vrf_name] = {
+            "name": vrf_name,
+            "type": "DEFAULT_INSTANCE" if vrf.get("id") == 0 else "L3VRF",
+            "state": {"route_distinguisher": ""},
+            "interfaces": {"interface": {interface: {} for interface in interfaces}},
+        }
+    return result
+
+
+def ipv6_neighbors_table(neighbors: List[Dict]) -> List[Dict]:
+    """``state/forwarding/ipv6-nd`` -> the neighbors of the ``GlobalRouter``.
+
+    Like the ARP table: a neighbor is reported on its port, the switch's own
+    addresses on their VLAN interface. ``state`` is the API's
+    ``nbrDetectionState`` (``REACHABLE``, ``STALE``, ...). The unit of
+    ``lastUpdatedTime`` is not documented, so ``age`` is -1.
+    """
+    entries: List[Dict] = []
+    for table in neighbors:
+        if table.get("vrName", "").lower() != DEFAULT_VRF.lower():
+            continue
+        for entry in table.get("ipv6NdList", []):
+            port = entry.get("port", "")
+            interface_name = str(entry.get("interfaceName", ""))
+            if port and port != "cpp":
+                interface = port_name(port)
+            elif entry.get("interfaceType") == "VLAN" and interface_name.isdigit():
+                interface = f"Vlan{interface_name}"
+            else:
+                interface = interface_name
+            try:
+                address = ipaddress.IPv6Address(entry.get("ipAddress", "")).compressed
+            except ValueError:
+                continue
+            entries.append(
+                {
+                    "interface": interface,
+                    "mac": normalize_mac(entry.get("physicalAddress", "")),
+                    "ip": address,
+                    "age": -1.0,
+                    "state": entry.get("nbrDetectionState", ""),
+                }
+            )
+    return entries
+
+
+def route_protocol(origin: str) -> str:
+    """``OSPF_EXT1`` -> ``ospf``, ``DIRECT`` -> ``connected``, ``STATIC`` -> ``static``."""
+    if origin in ROUTE_PROTOCOLS:
+        return ROUTE_PROTOCOLS[origin]
+    for family in ("OSPFV3", "OSPF", "ISIS", "MBGP", "BGP", "RIPNG", "RIP", "MPLS"):
+        if origin == family or origin.startswith(family + "_"):
+            return family.lower()
+    return origin.lower()
+
+
+def _route_interface(route: Dict) -> str:
+    name = route.get("localInterfaceName", "")
+    kind = route.get("localInterfaceType", "")
+    if name in ("", None) or kind == "NONE":
+        return ""
+    if kind == "VLAN":
+        return f"Vlan{name}"
+    if kind == "PORT":
+        return port_name(str(name))
+    return str(name)
+
+
+def route_to(
+    routes: List[Dict], destination: str = "", protocol: str = "", longer: bool = False
+) -> Dict[str, List[Dict]]:
+    """``state/route`` -> NAPALM routes of the ``GlobalRouter``.
+
+    ``destination`` selects the routes to exactly that prefix, with ``longer``
+    also the more specific ones; without it all routes are returned.
+    ``age`` is the API's value as reported (-1 without one).
+    """
+    wanted = ipaddress.ip_network(destination, strict=False) if destination else None
+    result: Dict[str, List[Dict]] = {}
+    for route in routes:
+        if route.get("vrName", DEFAULT_VRF).lower() != DEFAULT_VRF.lower():
+            continue
+        prefix = route.get("prefix") or {}
+        try:
+            network = ipaddress.ip_network(
+                f"{prefix.get('address')}/{prefix.get('maskLength')}", strict=False
+            )
+        except ValueError:
+            continue
+        if wanted is not None:
+            if network.version != wanted.version:
+                continue
+            if not (network == wanted or (longer and network.subnet_of(wanted))):  # type: ignore[arg-type]
+                continue
+        route_protocol_name = route_protocol(route.get("origin", ""))
+        if protocol and protocol.lower() != route_protocol_name:
+            continue
+        active = route.get("status") == "ACTIVE"
+        age = route.get("age")
+        preference = route.get("preference")
+        result.setdefault(str(network), []).append(
+            {
+                "protocol": route_protocol_name,
+                "current_active": active,
+                "last_active": active,
+                "age": age if isinstance(age, int) else -1,
+                "next_hop": (route.get("nextHop") or {}).get("address", ""),
+                "outgoing_interface": _route_interface(route),
+                "selected_next_hop": active,
+                "preference": preference if isinstance(preference, int) else -1,
+                "inactive_reason": "",
+                "routing_table": route.get("vrName", DEFAULT_VRF),
+                "protocol_attributes": {},
+            }
+        )
+    return result

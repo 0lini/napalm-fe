@@ -373,6 +373,40 @@ class FEDriver(NetworkDriver):
             self._api_get("/v0/configuration/snmp"), self._api_get("/v0/state/system")
         )
 
+    def get_users(self) -> Dict[str, models.UsersDict]:
+        """Return the user accounts (default and user defined, also disabled ones).
+
+        The access level is mapped to NAPALM's privilege level (``rwa`` 15,
+        ``rw`` 14, ``l3`` 4, ``l2`` 3, ``l1`` 2, ``ro`` 1). ``password`` is
+        the encrypted secret the switch stores; SSH keys are not reported.
+        """
+        return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))  # type: ignore[return-value]
+
+    def get_network_instances(self, name: str = "") -> Dict[str, models.NetworkInstanceDict]:
+        """Return the routers of the switch: ``GlobalRouter`` (the default
+        instance) and the VRFs, with their VLAN interfaces and routed ports."""
+        return openapi_parsers.network_instances(  # type: ignore[return-value]
+            self._api_get("/v0/configuration/vrf"), name
+        )
+
+    def get_ipv6_neighbors_table(self) -> List[models.IPV6NeighborDict]:
+        """Return the IPv6 neighbors of the ``GlobalRouter``."""
+        return openapi_parsers.ipv6_neighbors_table(  # type: ignore[return-value]
+            self._api_get("/v0/state/forwarding/ipv6-nd")
+        )
+
+    def get_route_to(
+        self, destination: str = "", protocol: str = "", longer: bool = False
+    ) -> Dict[str, List[models.RouteDict]]:
+        """Return the routes of the ``GlobalRouter`` to ``destination``
+        (with ``longer`` also more specific ones), optionally of one protocol."""
+        try:
+            return openapi_parsers.route_to(  # type: ignore[return-value]
+                self._api_get("/v0/state/route"), destination, protocol, longer
+            )
+        except ValueError as exc:
+            raise CommandErrorException(f"Invalid destination {destination!r}: {exc}") from exc
+
     def get_config(
         self,
         retrieve: str = "all",

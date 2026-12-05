@@ -1,0 +1,162 @@
+[
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "0.0.0.0",
+   "maskLength": 0
+  },
+  "origin": "STATIC",
+  "nextHop": {
+   "address": "192.0.2.254"
+  },
+  "localInterfaceName": 10,
+  "localInterfaceType": "VLAN",
+  "preference": 5,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 3600,
+  "blackhole": false,
+  "defaultRoute": true,
+  "name": ""
+ },
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "192.0.2.0",
+   "maskLength": 24
+  },
+  "origin": "DIRECT",
+  "nextHop": {
+   "address": "192.0.2.1"
+  },
+  "localInterfaceName": 10,
+  "localInterfaceType": "VLAN",
+  "preference": 0,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 3600,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ },
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "1.0.4.0",
+   "maskLength": 24
+  },
+  "origin": "EBGP",
+  "nextHop": {
+   "address": "192.0.2.10"
+  },
+  "localInterfaceName": 10,
+  "localInterfaceType": "VLAN",
+  "preference": 45,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 120,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ },
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "1.0.4.0",
+   "maskLength": 24
+  },
+  "origin": "OSPF_EXT2",
+  "nextHop": {
+   "address": "192.0.2.20"
+  },
+  "localInterfaceName": "1:5",
+  "localInterfaceType": "PORT",
+  "preference": 125,
+  "weight": 1,
+  "status": "INACTIVE",
+  "age": 3600,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ },
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "1.0.4.128",
+   "maskLength": 25
+  },
+  "origin": "IBGP",
+  "nextHop": {
+   "address": "192.0.2.11"
+  },
+  "localInterfaceName": 10,
+  "localInterfaceType": "VLAN",
+  "preference": 175,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 60,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ },
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "1.0.5.0",
+   "maskLength": 24
+  },
+  "origin": "EBGP",
+  "nextHop": {
+   "address": "192.0.2.10"
+  },
+  "localInterfaceName": 10,
+  "localInterfaceType": "VLAN",
+  "preference": 45,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 3600,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ },
+ {
+  "vrName": "test",
+  "prefix": {
+   "address": "1.0.4.0",
+   "maskLength": 24
+  },
+  "origin": "EBGP",
+  "nextHop": {
+   "address": "198.51.100.10"
+  },
+  "localInterfaceName": 20,
+  "localInterfaceType": "VLAN",
+  "preference": 45,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 3600,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ },
+ {
+  "vrName": "GlobalRouter",
+  "prefix": {
+   "address": "2001:db8:4::",
+   "maskLength": 48
+  },
+  "origin": "STATIC",
+  "nextHop": {
+   "address": "2001:db8:10::10"
+  },
+  "localInterfaceName": 10,
+  "localInterfaceType": "VLAN",
+  "preference": 5,
+  "weight": 1,
+  "status": "ACTIVE",
+  "age": 3600,
+  "blackhole": false,
+  "defaultRoute": false,
+  "name": ""
+ }
+]

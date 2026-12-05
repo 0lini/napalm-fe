@@ -330,3 +330,225 @@ def test_insecure_warning_disabled_without_verify(monkeypatch):
     session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
     session.open()
     assert len(disabled) == 1
+
+
+# --- connecting by name: no SNI, the certificate is still checked -----------
+
+
+@pytest.fixture
+def tls_switch(tmp_path):
+    """A local HTTPS server that answers the token request and records the SNI
+    of every handshake; its certificate is for ``switch.example.com``."""
+    import datetime
+    import http.server
+    import json
+    import ssl
+    import threading
+
+    x509 = pytest.importorskip("cryptography.x509")
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "switch.example.com")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=5))
+        .not_valid_after(now + datetime.timedelta(hours=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("switch.example.com")]), False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+        .sign(key, hashes.SHA256())
+    )
+    cert_file, key_file = tmp_path / "cert.pem", tmp_path / "key.pem"
+    cert_file.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            body = json.dumps({"token": "t", "ttl": 86400}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    sni = []
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert_file, key_file)
+    context.sni_callback = lambda sock, server_name, ctx: sni.append(server_name)
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield {"port": server.server_address[1], "ca": str(cert_file), "sni": sni}
+    server.shutdown()
+    server.server_close()
+
+
+def _resolve_to_localhost(monkeypatch):
+    lookups = []
+
+    def getaddrinfo(host, port, *args, **kwargs):
+        lookups.append(host)
+        return [(2, 1, 6, "", ("127.0.0.1", port))]
+
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", getaddrinfo)
+    return lookups
+
+
+def test_connect_by_name_sends_no_sni_and_checks_the_certificate(monkeypatch, tls_switch):
+    """Fabric Engine 9.3.2 / 9.4.0 abort a handshake with SNI: the session
+    connects to the name's address, and still checks the name."""
+    lookups = _resolve_to_localhost(monkeypatch)
+    session = OpenApiSession(
+        "switch.example.com", "rwa", "secret", port=tls_switch["port"], verify=tls_switch["ca"]
+    )
+    session.open()
+    assert session.token == "t"
+    # the name is looked up once; the connection itself goes to the address
+    assert lookups[0] == "switch.example.com" and lookups.count("switch.example.com") == 1
+    assert session.base_url == f"https://127.0.0.1:{tls_switch['port']}/rest/openapi"
+    assert tls_switch["sni"] == [None]
+    session.close()
+
+
+def test_connect_by_name_refuses_a_certificate_for_another_name(monkeypatch, tls_switch):
+    _resolve_to_localhost(monkeypatch)
+    session = OpenApiSession(
+        "other.example.com", "rwa", "secret", port=tls_switch["port"], verify=tls_switch["ca"]
+    )
+    with pytest.raises(ConnectionException, match="(?i)certificate|hostname"):
+        session.open()
+    assert session.token is None
+
+
+def test_connect_by_name_without_verify(monkeypatch, tls_switch):
+    _resolve_to_localhost(monkeypatch)
+    session = OpenApiSession("switch.example.com", "rwa", "secret", port=tls_switch["port"])
+    session.open()
+    assert session.token == "t" and tls_switch["sni"] == [None]
+
+
+def test_name_that_does_not_resolve(monkeypatch):
+    def getaddrinfo(*args, **kwargs):
+        raise OSError("Name or service not known")
+
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", getaddrinfo)
+    with pytest.raises(ConnectionException, match="Cannot resolve nowhere.example.com"):
+        OpenApiSession("nowhere.example.com", "rwa", "secret").open()
+
+
+def test_address_is_not_looked_up(monkeypatch):
+    monkeypatch.setattr(openapi.socket, "getaddrinfo", lambda *a, **kw: pytest.fail("lookup"))
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t"})])
+    session.open()
+    assert http.requests[0][1].startswith("https://192.0.2.10:9443/")
+    assert openapi.resolve("2001:db8::1", 9443) == "2001:db8::1"
+
+
+# --- converters of the getters added from the schema -------------------------
+
+
+def test_network_instances_by_name():
+    driver = _api_driver("test_get_network_instances", "synthetic")
+    assert list(driver.get_network_instances()) == ["GlobalRouter", "test", "MgmtRouter"]
+    # VRF names are stored in lower case: compared case-insensitively
+    assert list(driver.get_network_instances(name="TEST")) == ["test"]
+    assert driver.get_network_instances(name="nope") == {}
+
+
+def test_route_to_filters():
+    driver = _api_driver("test_get_route_to", "synthetic")
+    everything = driver.get_route_to()
+    # only the GlobalRouter; both families
+    assert list(everything) == [
+        "0.0.0.0/0",
+        "192.0.2.0/24",
+        "1.0.4.0/24",
+        "1.0.4.128/25",
+        "1.0.5.0/24",
+        "2001:db8:4::/48",
+    ]
+    assert [r["protocol"] for r in everything["1.0.4.0/24"]] == ["bgp", "ospf"]
+    assert everything["192.0.2.0/24"][0]["protocol"] == "connected"
+    inactive = driver.get_route_to("1.0.4.0/24", protocol="ospf")["1.0.4.0/24"][0]
+    assert inactive["current_active"] is False and inactive["outgoing_interface"] == "1/5"
+    # a host address selects the route to its network only with the exact prefix
+    assert driver.get_route_to("1.0.4.1") == {}
+    assert list(driver.get_route_to("1.0.0.0/8", longer=True)) == [
+        "1.0.4.0/24",
+        "1.0.4.128/25",
+        "1.0.5.0/24",
+    ]
+    assert list(driver.get_route_to("2001:db8::/32", longer=True)) == ["2001:db8:4::/48"]
+    with pytest.raises(CommandErrorException, match="Invalid destination"):
+        driver.get_route_to("not-a-prefix")
+
+
+def test_route_protocol_names():
+    from napalm_fe.openapi_parsers import route_protocol
+
+    assert [
+        route_protocol(o) for o in ("STATIC", "DIRECT", "OSPF_INTRA", "OSPFV3_EXT1", "ISIS_L1")
+    ] == ["static", "connected", "ospf", "ospfv3", "isis"]
+    assert [route_protocol(o) for o in ("IBGP", "RIPNG", "RIP", "SPBM_L1", "DVR", "")] == [
+        "bgp",
+        "ripng",
+        "rip",
+        "isis",
+        "dvr",
+        "",
+    ]
+
+
+def test_converters_tolerate_missing_fields():
+    from napalm_fe import openapi_parsers
+
+    assert openapi_parsers.users([{"level": "ADMIN"}, {"username": "x"}]) == {
+        "x": {"level": 0, "password": "", "sshkeys": []}
+    }
+    assert openapi_parsers.network_instances([{}, {"name": "v", "id": 3}]) == {
+        "v": {
+            "name": "v",
+            "type": "L3VRF",
+            "state": {"route_distinguisher": ""},
+            "interfaces": {"interface": {}},
+        }
+    }
+    assert (
+        openapi_parsers.ipv6_neighbors_table(
+            [{"vrName": "GlobalRouter", "ipv6NdList": [{"ipAddress": "bad"}, {}]}]
+        )
+        == []
+    )
+    assert (
+        openapi_parsers.route_to([{"vrName": "GlobalRouter"}, {"prefix": {"address": "x"}}]) == {}
+    )
+    route = {"prefix": {"address": "10.0.0.0", "maskLength": 8}, "localInterfaceType": "NONE"}
+    assert openapi_parsers.route_to([route])["10.0.0.0/8"][0] == {
+        "protocol": "",
+        "current_active": False,
+        "last_active": False,
+        "age": -1,
+        "next_hop": "",
+        "outgoing_interface": "",
+        "selected_next_hop": False,
+        "preference": -1,
+        "inactive_reason": "",
+        "routing_table": "GlobalRouter",
+        "protocol_attributes": {},
+    }

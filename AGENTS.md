@@ -328,9 +328,41 @@ and a reboot; then `admin` / `admin` with a forced complex password, roles
 admin / privilege / operator / security / auditor, users with `password
 create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 
-Not implemented yet (NotImplementedError, skipped in tests): BGP, users,
-optics, route table, NTP stats/peers, network instances, ping/traceroute,
-IPv6 neighbours. Implement them with real captures only.
+Not implemented yet (NotImplementedError, skipped in tests): BGP, optics,
+NTP stats/peers, ping/traceroute. Implement them with real captures only.
+
+Getters written from the schema without a capture (2026-12-05, on the user's
+request; `synthetic` cases only, never run against a switch):
+`get_network_instances` (`configuration/vrf`), `get_ipv6_neighbors_table`
+(`state/forwarding/ipv6-nd`), `get_route_to` (`state/route`). To verify with
+a capture each, then replace the `synthetic` case: the value of
+`interfaceName` for a VLAN interface (assumed: the VLAN ID) and the unit of
+`lastUpdatedTime` (ipv6-nd), the unit of `age` and the value of
+`localInterfaceName` (route), whether `state/route` and `ipv6-nd` return all
+VRFs and all entries without `vr_name` / `start` / `count` (the ARP endpoint
+does). `get_users` (`configuration/accounts`) has a real 9.4 capture.
+
+Extreme's own Ansible collection (`extremenetworks/ansible_collections.extreme.fe`,
+1.3.0, tested on 9.3.2.0) is a reference for the API: which paths exist, the
+bodies of operations, the SNI finding below. Checked 2026-12-05:
+
+- it has no CPU, memory or temperature source either (its hardware facts are
+  `state/system/fans`, `state/system/power-supplies`, `state/poe-power/ports`).
+  `GET /v0/state/system/debug-stats` is supported by the 9.4 VM, used by
+  nobody and not in our schema copy: capture it once, it may have them
+- 9.3.2.0 / 9.4.0.0 abort the TLS handshake when the ClientHello carries SNI
+  (its README; not tried by us). `openapi.py` therefore connects to the
+  name's address (`resolve`), and with `verify` checks the certificate against
+  the name (`_NameCheckAdapter`); `verify` is passed with every request,
+  because requests lets `REQUESTS_CA_BUNDLE` override the session's value
+- still to do with a capture: fans and power supplies of `get_environment`
+  from the API (`capacity`, `outputPower`; is `Ps#<n>` the `unit` or the
+  `slot`, what is an empty bay?), `ping` (`POST
+  operation/system/ping/{host_type}/host/{host}/:transmit`, body in the
+  collection's `extreme_fe_ping.py`; the reply's fields are unknown except
+  `result: FAIL`), `get_optics` (`state/transceiver/{port}`: units of the
+  `ddi` values), LAG and switchport data (`configuration/lag`,
+  `configuration/vlan/ports`; formats in `docs/DESIGN.md`)
 
 ## OpenAPI (the only transport)
 

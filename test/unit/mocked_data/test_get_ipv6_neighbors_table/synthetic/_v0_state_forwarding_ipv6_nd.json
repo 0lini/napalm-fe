@@ -1,0 +1,42 @@
+[
+ {
+  "vrName": "GlobalRouter",
+  "ipv6NdList": [
+   {
+    "interfaceName": "10",
+    "interfaceType": "VLAN",
+    "ipAddress": "2001:db8:10:0:0:0:0:1",
+    "lastUpdatedTime": 0,
+    "nbrDetectionState": "REACHABLE",
+    "nbrType": "LOCAL",
+    "physicalAddress": "0c:3b:8d:e3:01:01",
+    "port": "cpp"
+   },
+   {
+    "interfaceName": "10",
+    "interfaceType": "VLAN",
+    "ipAddress": "2001:db8:10:0:0:0:0:10",
+    "lastUpdatedTime": 1200,
+    "nbrDetectionState": "STALE",
+    "nbrType": "DYNAMIC",
+    "physicalAddress": "00:50:79:66:68:02",
+    "port": "1:2"
+   }
+  ]
+ },
+ {
+  "vrName": "test",
+  "ipv6NdList": [
+   {
+    "interfaceName": "20",
+    "interfaceType": "VLAN",
+    "ipAddress": "2001:db8:20:0:0:0:0:10",
+    "lastUpdatedTime": 30,
+    "nbrDetectionState": "REACHABLE",
+    "nbrType": "DYNAMIC",
+    "physicalAddress": "00:50:79:66:68:03",
+    "port": "1:3"
+   }
+  ]
+ }
+]

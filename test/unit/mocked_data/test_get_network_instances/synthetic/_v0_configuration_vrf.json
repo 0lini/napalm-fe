@@ -1,0 +1,41 @@
+[
+ {
+  "id": 0,
+  "name": "GlobalRouter",
+  "vrType": "VR",
+  "isMgmt": false,
+  "ipRoutingEnabled": true,
+  "dynamic": false,
+  "portList": [
+   "1:5"
+  ],
+  "dynamicPortList": [],
+  "vlanIdList": [
+   10
+  ]
+ },
+ {
+  "id": 1,
+  "name": "test",
+  "vrType": "VRF",
+  "isMgmt": false,
+  "ipRoutingEnabled": true,
+  "dynamic": false,
+  "portList": [],
+  "dynamicPortList": [],
+  "vlanIdList": [
+   20
+  ]
+ },
+ {
+  "id": 512,
+  "name": "MgmtRouter",
+  "vrType": "VRF",
+  "isMgmt": true,
+  "ipRoutingEnabled": false,
+  "dynamic": false,
+  "portList": [],
+  "dynamicPortList": [],
+  "vlanIdList": []
+ }
+]

@@ -10,15 +10,23 @@ called.
 
 Error bodies contain a ``debugLog`` with the decoded token (user, source
 address, expiry); it is never passed on.
+
+Fabric Engine 9.3.2 and 9.4.0 abort the TLS handshake when the client sends
+the SNI extension (Extreme's Ansible collection ``extreme.fe`` documents
+this), and a client sends it whenever it connects by name. So the session
+looks the name up and connects to the address; with ``verify`` the
+certificate is still checked against the name.
 """
 
 import ipaddress
 import logging
+import socket
 from typing import Any, Dict, List, Optional, Union
 
 import requests
 import urllib3
 from napalm.base.exceptions import CommandErrorException, ConnectionException
+from requests.adapters import HTTPAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -35,13 +43,44 @@ SKIPPED = 409
 ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
 
 
-def _host(hostname: str) -> str:
+def _is_address(hostname: str) -> bool:
     try:
-        if ipaddress.ip_address(hostname).version == 6:
-            return f"[{hostname}]"
+        ipaddress.ip_address(hostname)
     except ValueError:
-        pass
+        return False
+    return True
+
+
+def _host(hostname: str) -> str:
+    """``hostname`` as it is written in a URL (IPv6 addresses in brackets)."""
+    if _is_address(hostname) and ipaddress.ip_address(hostname).version == 6:
+        return f"[{hostname}]"
     return hostname
+
+
+def resolve(hostname: str, port: int) -> str:
+    """The address to connect to: ``hostname`` itself if it is one, otherwise
+    the first address the resolver returns for it."""
+    if _is_address(hostname):
+        return hostname
+    try:
+        info = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ConnectionException(f"Cannot resolve {hostname}: {exc}") from exc
+    return str(info[0][4][0])
+
+
+class _NameCheckAdapter(HTTPAdapter):
+    """Checks the certificate against ``hostname`` although the connection
+    goes to its address."""
+
+    def __init__(self, hostname: str) -> None:
+        self.hostname = hostname
+        super().__init__()
+
+    def init_poolmanager(self, *args: Any, **kwargs: Any) -> None:
+        kwargs["assert_hostname"] = self.hostname
+        super().init_poolmanager(*args, **kwargs)
 
 
 class OpenApiSession:
@@ -56,6 +95,9 @@ class OpenApiSession:
         verify: Union[bool, str] = False,
         timeout: int = 60,
     ) -> None:
+        self.hostname = hostname
+        self.port = port
+        # with a name: set by open(), which connects to the name's address
         self.base_url = f"https://{_host(hostname)}:{port}{BASE_PATH}"
         self.username = username
         self.password = password
@@ -70,6 +112,11 @@ class OpenApiSession:
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         self.session = requests.Session()
         self.session.verify = self.verify
+        if not _is_address(self.hostname):
+            address = resolve(self.hostname, self.port)
+            self.base_url = f"https://{_host(address)}:{self.port}{BASE_PATH}"
+            if self.verify:
+                self.session.mount("https://", _NameCheckAdapter(self.hostname))
         self.session.headers["Accept"] = "application/json"
         try:
             self._login()
@@ -91,6 +138,9 @@ class OpenApiSession:
             raise ConnectionException("OpenAPI session is not open, call open() first")
         logger.debug("%s %s%s", method, self.base_url, path)
         kwargs.setdefault("timeout", self.timeout)
+        # per request: with REQUESTS_CA_BUNDLE / CURL_CA_BUNDLE in the environment
+        # requests ignores the session's "verify"
+        kwargs.setdefault("verify", self.verify)
         try:
             return self.session.request(method, self.base_url + path, **kwargs)
         except requests.RequestException as exc:

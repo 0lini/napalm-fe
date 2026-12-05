@@ -58,7 +58,9 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 Getters: `get_facts`, `get_environment`, `get_interfaces`, `get_interfaces_ip`,
 `get_interfaces_counters`, `get_lldp_neighbors`, `get_lldp_neighbors_detail`,
 `get_arp_table`, `get_mac_address_table`, `get_vlans`, `get_ntp_servers`,
-`get_snmp_information`, `get_config` (with `sanitized`), `cli`, `is_alive`.
+`get_snmp_information`, `get_users`, `get_network_instances`,
+`get_ipv6_neighbors_table`, `get_route_to`, `get_config` (with `sanitized`),
+`cli`, `is_alive`.
 
 Configuration (in the format of NAPALM's configuration support matrix):
 
