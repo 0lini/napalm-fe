@@ -1,0 +1,58 @@
+[
+ {
+  "chkptState": "DOWN",
+  "counters": {
+   "deleteMacAddressRx": 0,
+   "deleteMacAddressTx": 0,
+   "dialectNegotiateRx": 0,
+   "dialectNegotiateTx": 0,
+   "entryUpdateRx": 0,
+   "entryUpdateTx": 0,
+   "helloRx": 0,
+   "helloTimeouts": 0,
+   "helloTx": 0,
+   "igmpRx": 0,
+   "igmpTx": 0,
+   "learnMacAddressRx": 0,
+   "learnMacAddressTx": 0,
+   "macAddressAgeoutRx": 0,
+   "macAddressAgeoutTx": 0,
+   "macAddressExpiredRx": 0,
+   "macAddressExpiredTx": 0,
+   "mltTableSyncRequestRx": 0,
+   "mltTableSyncRequestTx": 0,
+   "mltTableSyncRx": 0,
+   "mltTableSyncTx": 0,
+   "pollCountHighWatermark": 13256,
+   "portDownRx": 0,
+   "portDownTx": 0,
+   "portUpdateRx": 0,
+   "portUpdateTx": 0,
+   "requestMacTableRx": 0,
+   "requestMacTableTx": 0,
+   "sendMacAddressRx": 0,
+   "sendMacAddressTx": 0,
+   "smltDownRx": 0,
+   "smltDownTx": 0,
+   "smltUpRx": 0,
+   "smltUpTx": 0,
+   "transactionQueueHighWatermark": 0,
+   "unknownMessageRx": 0,
+   "updateResponseRx": 0,
+   "updateResponseTx": 0
+  },
+  "localIdentifier": "0c88.f990.0084",
+  "localIpAddress": {
+   "address": "10.99.0.1",
+   "ipAddressType": "IPv4"
+  },
+  "localVlanId": 4000,
+  "peerId": "Default",
+  "peerIdentifier": "0c55.3799.0084",
+  "peerIpAddress": {
+   "address": "10.99.0.2",
+   "ipAddressType": "IPv4"
+  },
+  "smltSplitBeb": "SECONDARY"
+ }
+]

@@ -57,3 +57,24 @@ def test_vlans_are_keyed_by_strings():
     driver.api.current_test_case = "fabric_engine_9.4_lab"
     vlans = driver.get_vlans()
     assert "10" in vlans and all(isinstance(vid, str) for vid in vlans)
+
+
+def test_chassis_members_without_vist():
+    """Real replies (9.4) of a switch without a vIST peer: no entry."""
+    from napalm_fe import openapi_parsers
+
+    peers = [
+        {
+            "chkptState": "DOWN",
+            "localIdentifier": "0c88.f990.0084",
+            "localVlanId": 0,
+            "peerId": "Default",
+            "peerIdentifier": "",
+            "peerIpAddress": {"address": "0.0.0.0", "ipAddressType": "IPv4"},
+            "smltSplitBeb": "PRIMARY",
+        }
+    ]
+    assert openapi_parsers.vist(peers, {"cards": []}) is None
+    driver = PatchedFEDriver("h", "u", "p")
+    driver._vist = lambda: None
+    assert driver.get_chassis_members() is None

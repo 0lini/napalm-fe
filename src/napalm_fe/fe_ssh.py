@@ -636,6 +636,24 @@ class FESSHDriver(FEDriverBase):
         sys-info``; the agent's ``{"members": {None: {"bays": [...]}}}``)."""
         return parsers.parse_sys_info_modules(self._show("show sys-info"))
 
+    def _vist(self) -> Optional[Dict[str, Any]]:
+        """``show virtual-ist``, ``show isis spbm``, ``show isis`` and ``show
+        sys-info``; ``state`` is the IST status (``up`` / ``down``)."""
+        ist = parsers.parse_virtual_ist(self._show("show virtual-ist"))
+        smlt = parsers.parse_isis_spbm_smlt(self._show("show isis spbm"))
+        if not ist or not smlt.get("peer_system_id"):
+            return None
+        info = parsers.parse_sys_info(self._show("show sys-info"))
+        return {
+            "system_id": parsers.parse_sys_info(self._show("show isis")).get("System ID", ""),
+            "peer_system_id": smlt["peer_system_id"],
+            "primary": smlt["split_beb"] == "primary",
+            "serial": info.get("Serial#", ""),
+            "model": info.get("ModelName", ""),
+            "mac": _mac(info.get("BaseMacAddr", "")),
+            **ist,
+        }
+
     def ping(
         self,
         destination: str,

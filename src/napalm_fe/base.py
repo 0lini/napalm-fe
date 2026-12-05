@@ -51,6 +51,12 @@ class FEDriverBase(ConfigManagement, NetworkDriver):
     def _network_instances(self) -> Dict[str, models.NetworkInstanceDict]:
         raise NotImplementedError
 
+    def _vist(self) -> Optional[Dict[str, Any]]:
+        """The vIST of the switch, ``None`` without a peer: ``system_id``,
+        ``peer_system_id``, ``primary`` (split-BEB role), ``serial``,
+        ``model``, ``mac``, ``state``, ``address`` and ``vlan`` of the peer."""
+        raise NotImplementedError
+
     def _routes(self) -> List[Dict[str, Any]]:
         """All routes of all VRFs: ``{"prefix": "<network>", **RouteDict}``."""
         raise NotImplementedError
@@ -94,6 +100,41 @@ class FEDriverBase(ConfigManagement, NetworkDriver):
         """
         result = self._network_instances()
         return {k: v for k, v in result.items() if k == name} if name else result
+
+    def get_chassis_members(self) -> Optional[Dict[str, Any]]:
+        """Return the switch's own entry in its vIST pair (NetBox discovery),
+        ``None`` without a vIST peer.
+
+        The two switches of a pair are managed separately, so each reports
+        only itself, with a ``name`` both agree on: their IS-IS system IDs in
+        ascending order (a switch knows its peer by system ID and address,
+        not by name or serial number). The split-BEB primary is member 1,
+        the secondary member 2.
+        """
+        vist = self._vist()
+        if vist is None:
+            return None
+        system_ids = sorted((vist["system_id"].lower(), vist["peer_system_id"].lower()))
+        return {
+            "name": "vist-" + "-".join(system_ids),
+            "domain": None,
+            "members": [
+                {
+                    "id": 1 if vist["primary"] else 2,
+                    "serial": vist["serial"],
+                    "model": vist["model"],
+                    "role": "member",
+                    "priority": None,
+                    "mac": vist["mac"],
+                    "state": vist["state"],
+                }
+            ],
+            "peer": {
+                "address": vist["address"],
+                "system_id": vist["peer_system_id"].lower(),
+                "vlan": vist["vlan"],
+            },
+        }
 
     def get_route_to(
         self, destination: str = "", protocol: str = "", longer: bool = False

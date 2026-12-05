@@ -59,3 +59,41 @@ def test_vlans_are_keyed_by_strings():
     driver.device.current_test_case = "fabric_engine_9.4_lab"
     vlans = driver.get_vlans()
     assert "10" in vlans and all(isinstance(vid, str) for vid in vlans)
+
+
+VIRTUAL_IST_NONE = """
+====================================================================================================
+                                    IST Info
+====================================================================================================
+PEER-IP              VLAN     ENABLE   IST
+ADDRESS              ID       IST      STATUS
+-----------------------------------------------------------------------------------------------------------
+
+NEGOTIATED                                    MASTER/
+DIALECT      IST STATE                        SLAVE
+-----------------------------------------------------------------------------------------------------------
+"""
+
+ISIS_SPBM_SMLT_NONE = """
+                                                  ISIS SPBM SMLT Info
+SPBM       SMLT-SPLIT-BEB       SMLT-VIRTUAL-BMAC    SMLT-PEER-SYSTEM-ID  SMLT-PEER-NICK-NAME  SMLT-PEER-HOST-NAME
+INSTANCE
+1          primary              00:00:00:00:00:00                          N/A                 N/A
+"""
+
+
+def test_chassis_members_without_vist():
+    """Real outputs (9.4) of a switch without a vIST peer: no entry."""
+    from napalm_fe import cli_parsers
+
+    assert cli_parsers.parse_virtual_ist(VIRTUAL_IST_NONE) == {}
+    assert cli_parsers.parse_isis_spbm_smlt(ISIS_SPBM_SMLT_NONE) == {
+        "split_beb": "primary",
+        "peer_system_id": "",
+    }
+    driver = PatchedFESSHDriver("h", "u", "p")
+    driver._show = lambda command: {
+        "show virtual-ist": VIRTUAL_IST_NONE,
+        "show isis spbm": ISIS_SPBM_SMLT_NONE,
+    }[command]
+    assert driver.get_chassis_members() is None

@@ -644,6 +644,32 @@ def modules(power_supplies: List[Dict]) -> Dict[str, Dict]:
     return {"members": {None: {"bays": bays, "interfaces_by_bay": {}}}}
 
 
+def vist(peers: List[Dict], system: Dict) -> Optional[Dict[str, Any]]:
+    """``state/mlag/peers`` + ``state/system`` -> the vIST of the switch (the
+    hook of ``get_chassis_members``), ``None`` without a vIST peer.
+
+    ``state`` is the checkpoint state of the IST (``up`` / ``down`` /
+    ``unknown``).
+    """
+    card: Dict[str, Any] = next(iter(system.get("cards", [])), {})
+    for peer in peers:
+        address = peer.get("peerIpAddress", {}).get("address", "")
+        if not peer.get("peerIdentifier") or address in ("", "0.0.0.0"):
+            continue
+        return {
+            "system_id": peer.get("localIdentifier", ""),
+            "peer_system_id": peer["peerIdentifier"],
+            "primary": peer.get("smltSplitBeb") == "PRIMARY",
+            "serial": card.get("serialNumber", ""),
+            "model": card.get("modelName", ""),
+            "mac": mac(card.get("baseMacAddress", "")),
+            "state": peer.get("chkptState", "").lower(),
+            "address": address,
+            "vlan": peer.get("localVlanId", -1),
+        }
+    return None
+
+
 def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
     """``state/lag`` -> ``{member port: "MLT-<id>"}`` (NetBox discovery)."""
     return {

@@ -305,6 +305,11 @@ class FEDriver(FEDriverBase):
         ``{"members": {None: {"bays": [...]}}}``)."""
         return openapi_parsers.modules(self._api_get("/v0/state/system/power-supplies"))
 
+    def _vist(self) -> Optional[Dict[str, Any]]:
+        return openapi_parsers.vist(
+            self._api_get("/v0/state/mlag/peers"), self._api_get("/v0/state/system")
+        )
+
     def ping(
         self,
         destination: str,

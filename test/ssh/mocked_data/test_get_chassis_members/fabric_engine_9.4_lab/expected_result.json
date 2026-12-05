@@ -1,0 +1,20 @@
+{
+    "name": "vist-0c55.3799.0084-0c88.f990.0084",
+    "domain": null,
+    "members": [
+        {
+            "id": 2,
+            "serial": "SIMF990-0000",
+            "model": "5520-24T-FabricEngine",
+            "role": "member",
+            "priority": null,
+            "mac": "0C:88:F9:90:00:00",
+            "state": "down"
+        }
+    ],
+    "peer": {
+        "address": "10.99.0.2",
+        "system_id": "0c55.3799.0084",
+        "vlan": 4000
+    }
+}

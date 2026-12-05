@@ -606,6 +606,37 @@ def parse_sys_info_modules(output: str) -> Dict[str, Dict]:
     return {"members": {None: {"bays": bays, "interfaces_by_bay": {}}}}
 
 
+def parse_virtual_ist(output: str) -> Dict[str, Any]:
+    """Parse ``show virtual-ist``: ``{"address", "vlan", "state"}``, empty
+    without a vIST peer::
+
+        PEER-IP              VLAN     ENABLE   IST
+        ADDRESS              ID       IST      STATUS
+        10.99.0.2            4000     true     down
+    """
+    match = re.search(rf"^\s*({IPV4_RE})\s+(\d+)\s+(?:true|false)\s+(\S+)\s*$", output, re.M)
+    if not match or match.group(1) == "0.0.0.0":
+        return {}
+    return {"address": match.group(1), "vlan": int(match.group(2)), "state": match.group(3).lower()}
+
+
+def parse_isis_spbm_smlt(output: str) -> Dict[str, str]:
+    """Parse the ``ISIS SPBM SMLT Info`` table of ``show isis spbm``:
+    ``{"split_beb": "primary" | "secondary", "peer_system_id"}``::
+
+        SPBM       SMLT-SPLIT-BEB       SMLT-VIRTUAL-BMAC    SMLT-PEER-SYSTEM-ID  ...
+        1          secondary            02:00:00:00:99:00    0c55.3799.0084        N/A
+    """
+    match = re.search(
+        rf"^\s*\d+\s+(primary|secondary)\s+{MAC_RE}\s+([0-9a-fA-F]{{4}}\.[0-9a-fA-F]{{4}}\.[0-9a-fA-F]{{4}})?",
+        output,
+        re.M,
+    )
+    if not match:
+        return {}
+    return {"split_beb": match.group(1), "peer_system_id": (match.group(2) or "").lower()}
+
+
 def parse_sys_info_power(output: str) -> Dict[str, Dict]:
     """Parse the ``Power Supply Info`` section of ``show sys-info``.
 
