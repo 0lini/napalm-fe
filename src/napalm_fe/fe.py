@@ -188,8 +188,10 @@ class FEDriver(FEDriverBase):
         Names as on the CLI: ports ``1/1``, MLTs ``MLT-1``, ``Vlan10``,
         loopbacks ``Clip1``, ``mgmt-oob``. ``last_flapped`` is only known for
         ports that changed state since the boot (``state/link-flap-detect``);
-        ``is_up`` of loopbacks and ``mgmt-oob`` is their admin state. A port
-        without link reports its highest supported speed.
+        ``is_up`` of loopbacks and ``mgmt-oob`` is their admin state; a VLAN
+        interface is up if its VLAN is, or if the switch has an active
+        direct route of the VLAN. A port without link reports its highest
+        supported speed.
         """
         flaps = self._api_get("/v0/state/link-flap-detect")
         now = self._api().last_date  # the switch's clock (Date header)
@@ -203,6 +205,7 @@ class FEDriver(FEDriverBase):
             flaps,
             now,
             openapi_parsers.nominal_speeds(self._api_get("/v0/state/capabilities/system/ports")),
+            self._api_get("/v0/state/route"),
         )
 
     def get_config(

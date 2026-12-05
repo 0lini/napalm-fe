@@ -245,6 +245,7 @@ def interfaces(
     flaps: List[Dict],
     now: Optional[datetime],
     nominal: Dict[str, float],
+    routes: List[Dict],
 ) -> Dict[str, models.InterfaceDict]:
     """NAPALM ``get_interfaces`` (one MTU for all ports: ``l2mtu``).
 
@@ -257,13 +258,23 @@ def interfaces(
     * MLTs (``state/lag``): description = MLT name, up if a member is up,
       speed = sum of the members that are up; no admin state
     * IP interfaces (``ip_interfaces``): a VLAN interface is up if its VLAN is
-      (``v1/state/vlan``); loopbacks and ``mgmt-oob`` have no operational
+      (``v1/state/vlan``) or if the switch has an active direct route of the
+      VLAN (``state/route``): a VLAN without ports that is attached to the
+      fabric by an I-SID is ``DOWN`` in ``state/vlan`` while its IP interface
+      is up, and the API has no state of the IP interface itself (9.4: an
+      interface that is down has no direct route). Loopbacks and
+      ``mgmt-oob`` have no operational
       state in the API, so ``is_up`` is ``is_enabled``. ``mgmt-oob`` has the
       speed of the management port. No MAC address.
     """
     config = {p.get("name"): p.get("settings", {}) for p in port_config}
     flapped = {f.get("port"): f["lastLinkFlapTime"] for f in flaps if f.get("lastLinkFlapTime")}
     vlan_up = {v.get("vlanId"): v.get("state") == "UP" for v in vlan_state}
+    routed_vlans = {
+        r.get("vlanId")
+        for r in routes
+        if r.get("origin") == "DIRECT" and r.get("status") == "ACTIVE"
+    }
 
     def entry(up: bool, enabled: bool, mtu: int, **values: Any) -> models.InterfaceDict:
         return {
@@ -310,7 +321,10 @@ def interfaces(
         )
     for l3 in l3_interfaces:
         if l3["name"] not in result:  # brouter ports are already there
-            up = vlan_up.get(l3["vlan"], False) if l3["vlan"] else l3["enabled"]
+            if l3["vlan"]:
+                up = vlan_up.get(l3["vlan"], False) or l3["vlan"] in routed_vlans
+            else:
+                up = l3["enabled"]
             speed = nominal.get("mgmt", 0.0) if l3["name"] == "mgmt-oob" else 0.0
             result[l3["name"]] = entry(up, l3["enabled"], l3["mtu"], speed=speed)
     return result

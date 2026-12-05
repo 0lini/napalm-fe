@@ -212,3 +212,22 @@ def test_ipv6_neighbor_interfaces():
         ("MLT-2", "2001:db8::2", ""),
         ("1/3", "2001:db8::3", ""),
     ]
+
+
+def test_vlan_interface_state_from_the_direct_route():
+    """A VLAN without ports that is attached to the fabric (the vIST VLAN) is
+    DOWN in state/vlan while its IP interface is up; the API shows that only
+    as an active direct route. Without the route the interface is down (9.4:
+    a VLAN interface on a VLAN without an active port had none)."""
+    driver = _driver("test_get_interfaces")
+    driver.api.current_test_case = "fabric_engine_9.4_vist"
+    assert driver.get_interfaces()["Vlan4000"]["is_up"] is True
+    get = driver.api.get
+    driver.api.get = lambda path: (
+        [r for r in get(path) if r.get("vlanId") != 4000]
+        if path == "/v0/state/route"
+        else get(path)
+    )
+    interfaces = driver.get_interfaces()
+    assert interfaces["Vlan4000"]["is_up"] is False
+    assert interfaces["Vlan10"]["is_up"] is True

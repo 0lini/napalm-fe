@@ -1,0 +1,851 @@
+[
+ {
+  "port": "mgmt",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [],
+   "managementPort": true,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "NONE"
+  }
+ },
+ {
+  "port": "1:1",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:2",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:3",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:4",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:5",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:6",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:7",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:8",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:9",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:10",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:11",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:12",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:13",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:14",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:15",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:16",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:17",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:18",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:19",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:20",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:21",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:22",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:23",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:24",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL",
+    "1000-FULL"
+   ],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10-HALF",
+    "10-FULL",
+    "100-HALF",
+    "100-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": false,
+   "channelizedSubPorts": [],
+   "mediaTypes": [
+    "COPPER"
+   ],
+   "ddiSupported": false,
+   "configurable": true,
+   "connectorType": "RJ45",
+   "macsecSupported": "INTERNAL"
+  }
+ },
+ {
+  "port": "1:25",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10000-FULL",
+    "25000-FULL",
+    "40000-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": true,
+   "channelizedSubPorts": [
+    "4X10G"
+   ],
+   "mediaTypes": [
+    "FIBER"
+   ],
+   "ddiSupported": false,
+   "configurable": false,
+   "connectorType": "QSFP+",
+   "macsecSupported": "NONE"
+  }
+ },
+ {
+  "port": "1:26",
+  "capabilities": {
+   "autoNegotiation": "CONFIGURABLE",
+   "autoNegOnSupportedAdvList": [],
+   "autoNegOffSupportedSpeedDuplexList": [
+    "10000-FULL",
+    "25000-FULL",
+    "40000-FULL"
+   ],
+   "managementPort": false,
+   "reservedPort": false,
+   "loopbackPort": false,
+   "vimPort": false,
+   "channelizationSupport": true,
+   "channelizedSubPorts": [
+    "4X10G"
+   ],
+   "mediaTypes": [
+    "FIBER"
+   ],
+   "ddiSupported": false,
+   "configurable": false,
+   "connectorType": "QSFP+",
+   "macsecSupported": "NONE"
+  }
+ }
+]

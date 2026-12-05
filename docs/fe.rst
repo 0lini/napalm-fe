@@ -71,7 +71,8 @@ Method                           OpenAPI request (GET unless noted, below ``/res
                                  ``v0/configuration/mgmt-interface``,
                                  ``v0/configuration/forwarding``,
                                  ``v0/state/link-flap-detect``,
-                                 ``v0/state/capabilities/system/ports``
+                                 ``v0/state/capabilities/system/ports``,
+                                 ``v0/state/route``
 ``get_interfaces_ip``            ``v0/configuration/vlan``, ``v0/configuration/loopback``,
                                  ``v0/configuration/mgmt-interface``
 ``get_lldp_neighbors[_detail]``  ``v0/state/lldp``
@@ -121,6 +122,10 @@ The names the switch's CLI uses, the same in every getter:
 ============== ==============================================================
 
 The IP address of a brouter port is reported on the port itself (``1/3``).
+A VLAN interface is up if its VLAN is up or if the switch has an active
+direct route of the VLAN (a VLAN without ports that reaches the fabric
+through an I-SID, such as the vIST VLAN, is ``DOWN`` in the API's VLAN state
+while its IP interface is up).
 Loopbacks and ``mgmt-oob`` have no operational state in the API: ``is_up``
 is their admin state. VLAN interfaces, loopbacks and MLTs have no MAC address
 in the API (``""``). ``last_flapped`` is only known for ports whose link
@@ -367,7 +372,9 @@ drivers have these three:
   members behind one address) and ignores this single-member form. With the
   agent change "virtual chassis membership for separately managed pairs"
   both switches join one NetBox virtual chassis named ``name``, at position
-  ``id``, and keep their own names and interfaces.
+  ``id``, and keep their own names and interfaces. A switch whose vIST was
+  removed returns ``None``; the agent then leaves its device in the virtual
+  chassis (remove it in NetBox by hand).
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's

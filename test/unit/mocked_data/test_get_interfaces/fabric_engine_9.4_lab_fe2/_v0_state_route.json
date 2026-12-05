@@ -1,0 +1,106 @@
+[
+ {
+  "prefix": {
+   "address": "192.0.2.0",
+   "maskLength": 24,
+   "ipAddressType": "IPv4"
+  },
+  "nextHop": {
+   "address": "192.0.2.2",
+   "ipAddressType": "IPv4"
+  },
+  "preference": 0,
+  "weight": 1,
+  "defaultRoute": false,
+  "blackhole": false,
+  "age": 0,
+  "origin": "DIRECT",
+  "status": "ACTIVE",
+  "vlanId": 10,
+  "vlanName": "users",
+  "isid": 0,
+  "isidName": "",
+  "vrName": "GlobalRouter",
+  "nextHopId": "",
+  "localInterfaceType": "VLAN",
+  "localInterfaceName": 10
+ },
+ {
+  "prefix": {
+   "address": "10.3.0.0",
+   "maskLength": 30,
+   "ipAddressType": "IPv4"
+  },
+  "nextHop": {
+   "address": "10.3.0.2",
+   "ipAddressType": "IPv4"
+  },
+  "preference": 0,
+  "weight": 1,
+  "defaultRoute": false,
+  "blackhole": false,
+  "age": 0,
+  "origin": "DIRECT",
+  "status": "ACTIVE",
+  "vlanId": 2003,
+  "vlanName": "BP-1:3",
+  "isid": 0,
+  "isidName": "",
+  "vrName": "test",
+  "nextHopId": "",
+  "localInterfaceType": "PORT",
+  "localInterfaceName": "1:3"
+ },
+ {
+  "prefix": {
+   "address": "198.51.100.0",
+   "maskLength": 24,
+   "ipAddressType": "IPv4"
+  },
+  "nextHop": {
+   "address": "198.51.100.2",
+   "ipAddressType": "IPv4"
+  },
+  "preference": 0,
+  "weight": 1,
+  "defaultRoute": false,
+  "blackhole": false,
+  "age": 0,
+  "origin": "DIRECT",
+  "status": "ACTIVE",
+  "vlanId": 20,
+  "vlanName": "servers",
+  "isid": 0,
+  "isidName": "",
+  "vrName": "test",
+  "nextHopId": "",
+  "localInterfaceType": "VLAN",
+  "localInterfaceName": 20
+ },
+ {
+  "prefix": {
+   "address": "2001:db8:10:0:0:0:0:0",
+   "maskLength": 64,
+   "ipAddressType": "IPv6"
+  },
+  "nextHopId": "",
+  "nextHop": {
+   "address": "0:0:0:0:0:0:0:0",
+   "ipAddressType": "IPv6"
+  },
+  "preference": 0,
+  "weight": 1,
+  "defaultRoute": false,
+  "blackhole": false,
+  "age": 0,
+  "origin": "DIRECT",
+  "status": "ACTIVE",
+  "vlanId": 10,
+  "vlanName": "users",
+  "isid": 0,
+  "isidName": "",
+  "vrName": "GlobalRouter",
+  "localInterfaceType": "VLAN",
+  "localInterfaceName": 10
+ }
+]

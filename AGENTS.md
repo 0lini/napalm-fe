@@ -210,6 +210,12 @@ Fabric Engine 9.4.0.0 unless a release is named.
   the operations `operation/system/reboot/:schedule` / `:cancel` exist, so
   a scheduled reset cannot be read. `state/system-services` exists (cloud
   connector, IQ agent, SSH / Telnet / FTP state); no getter needs it.
+- `state/vlan` is the port view of a VLAN: one without active ports is
+  `DOWN` even when it reaches the fabric through an I-SID and its IP
+  interface is up (the vIST VLAN; `show ip interface`: OPER up). The API has
+  no state of a VLAN's IP interface; `state/route` has an `ACTIVE` `DIRECT`
+  route with the `vlanId` exactly when it is up (checked with a VLAN
+  interface that was down: no route), so `get_interfaces` uses that.
 - `state/link-flap-detect` `lastLinkFlapTime`: Unix time of a port's last
   link change, 0 if none since the boot.
 - Ping operation `POST /v0/operation/system/ping/<IPv4|IPv6|hostname>/host/
@@ -334,7 +340,14 @@ Fabric Engine 9.4.0.0 unless a release is named.
   fe1 at position 2 and fe2 at 1, names and 66 interfaces unchanged, 4 PSU
   modules; the second run changed nothing. `state` is `chkptState` in the
   API and `IST STATUS` in the CLI - both `down` in the lab; that they also
-  agree when the IST is up is not verified.
+  agree when the IST is up is not verified. More runs (2026-12-05): the
+  released agent with the new driver ingests as before; `fe_ssh` with
+  `capture_running_config` gives the same chassis and modules; after the
+  vIST was removed on fe2 both drivers return `None` and NetBox keeps fe2
+  in the virtual chassis (the agent does not clear a membership). Removing
+  a vIST: `no router isis enable`, `no virtual-ist peer-ip`, `router isis`
+  `no spbm 1 smlt-peer-system-id` (and the virtual B-MAC back to zero
+  before IS-IS can be enabled again).
 - The agent names the platform `<DRIVER> <os_version>`; only the policy can
   change that (`docs/fe.rst`).
 
