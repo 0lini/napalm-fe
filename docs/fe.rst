@@ -334,8 +334,8 @@ NetBox discovery
 NetBox Labs' discovery agent (orb-agent, ``device_discovery`` backend) finds
 installed NAPALM community drivers; use the driver ``fe`` (or ``fe_ssh``,
 which also gives the configuration for ``capture_running_config``). Besides
-NAPALM's getters it calls two optional ones when a driver has them, and both
-drivers have them:
+NAPALM's getters it calls optional ones when a driver has them, and both
+drivers have these three:
 
 * ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}`` (``v0/state/lag``)
 * ``get_interfaces_vlans()`` - 802.1Q mode per port / MLT:
@@ -345,6 +345,16 @@ drivers have them:
   ``v0/configuration/vlan/ports``). A trunk's untagged VLAN is the port's
   default VLAN if it is sent untagged (``untag-port-default-vlan``).
   Members of an MLT are not listed.
+* ``get_modules()`` - the installed power supplies as module bays ``Ps#1``,
+  ``Ps#2`` with their model and serial number (``v0/state/system/power-supplies``;
+  ``fe_ssh``: ``show sys-info``); set ``discover_modules`` in the policy. Fans
+  are not listed (the switch reports no model for them); uplink modules and
+  transceivers are not implemented (no data from the tested VM).
+
+The agent's ``get_chassis_members()`` is not implemented: it describes a
+stack with one management address. The two switches of a vIST pair are
+managed and discovered separately, and a switch knows its vIST peer only by
+address and system ID, not by serial number.
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's

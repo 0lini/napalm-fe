@@ -631,6 +631,11 @@ class FESSHDriver(FEDriverBase):
     # Ping / traceroute
     # ------------------------------------------------------------------
 
+    def get_modules(self) -> Dict[str, Dict]:
+        """Return the installed power supplies as module bays (``show
+        sys-info``; the agent's ``{"members": {None: {"bays": [...]}}}``)."""
+        return parsers.parse_sys_info_modules(self._show("show sys-info"))
+
     def ping(
         self,
         destination: str,

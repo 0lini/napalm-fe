@@ -300,6 +300,11 @@ class FEDriver(FEDriverBase):
             self._api_get("/v0/configuration/vlan/ports"),
         )
 
+    def get_modules(self) -> Dict[str, Dict]:
+        """Return the installed power supplies as module bays (the agent's
+        ``{"members": {None: {"bays": [...]}}}``)."""
+        return openapi_parsers.modules(self._api_get("/v0/state/system/power-supplies"))
+
     def ping(
         self,
         destination: str,

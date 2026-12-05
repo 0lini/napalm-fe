@@ -293,10 +293,34 @@ Fabric Engine 9.4.0.0 unless a release is named.
 - orb-agent (`device_discovery`) needs `get_facts`, `get_interfaces`,
   `get_interfaces_ip`, `get_vlans` (it accepts string or int keys),
   `get_config` for the configuration capture, and uses the optional
-  `get_interfaces_lag`, `get_interfaces_vlans` and `get_network_instances`
-  when a driver has them. NAPALM's `test_method_signatures` rejects public
-  methods `NetworkDriver` does not have, so `test_getters.py` adds exactly
-  the two optional ones to the check. The agent names the platform
+  `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` and
+  `get_network_instances` when a driver has them. NAPALM's
+  `test_method_signatures` rejects public methods `NetworkDriver` does not
+  have, so `test_getters.py` adds exactly the optional ones to the check
+  (`DISCOVERY_GETTERS`).
+- `get_modules` (2026-12-05): `{"members": {None: {"bays": [{"name",
+  "position", "module": {"model", "serial", "type", "description",
+  "sub_bays"}}], "interfaces_by_bay": {}}}}`, types `linecard`,
+  `supervisor`, `fan`, `psu`, `transceiver`. Implemented for the power
+  supplies (`Ps#<unit>`; the CLI's "Part Number" is the API's `modelName`;
+  serial numbers are empty on the VM). Checked with the agent's own
+  `translate_data` in the `orb-agent-fe-develop` image: 2 module bays + 2
+  modules. Fan trays have no model in the API or the CLI (not emitted: the
+  agent would create a module type "Unknown"). Not implemented for lack of
+  real data: uplink modules (`state/system` `cards[].vims[]`: `type`,
+  `partNumber`, `serialNumber`), transceivers (`state/transceiver/{port}`:
+  `vendorName`, `partNumber`, `vendorSn`; the VM answers `populated: false`
+  on 1:25 / 1:26), line cards of a multi-slot chassis.
+- `get_chassis_members` is not implemented (the user asked for it for vIST,
+  2026-12-05; open decision). The agent models a stack: it renames the
+  discovered device to `<hostname>-<id>`, creates the other members as
+  devices without interfaces and needs every member's serial number. A vIST
+  peer is a separate switch with its own name and discovery run, and the
+  switch knows it only by IP address and system ID (`state/mlag/peers`,
+  `configuration/mlag/peers`, `show virtual-ist`). Tried with the agent's
+  translator: fe1 became `fe1-1`, the peer `fe1-2` without model and
+  interfaces; fe2's own run would add `fe2-1` / `fe2-2` with the same
+  serial numbers. The agent names the platform
   `<DRIVER> <os_version>`; only the policy can change that (`docs/fe.rst`).
 
 ## Open items

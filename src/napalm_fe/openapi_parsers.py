@@ -620,6 +620,30 @@ def traceroute(hops: List[Dict]) -> models.TracerouteResultDict:
     return {"success": result}  # type: ignore[typeddict-item]
 
 
+def modules(power_supplies: List[Dict]) -> Dict[str, Dict]:
+    """``state/system/power-supplies`` -> module bays (NetBox discovery).
+
+    One bay ``Ps#<unit>`` per power supply that reports a model; the serial
+    number is what the switch reports (``""`` on the VM).
+    """
+    bays = [
+        {
+            "name": f"Ps#{psu['unit']}",
+            "position": str(psu["unit"]),
+            "module": {
+                "model": psu["modelName"],
+                "serial": psu.get("serialNumber", ""),
+                "type": "psu",
+                "description": "",
+                "sub_bays": [],
+            },
+        }
+        for psu in power_supplies
+        if psu.get("modelName") and "unit" in psu
+    ]
+    return {"members": {None: {"bays": bays, "interfaces_by_bay": {}}}}
+
+
 def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
     """``state/lag`` -> ``{member port: "MLT-<id>"}`` (NetBox discovery)."""
     return {

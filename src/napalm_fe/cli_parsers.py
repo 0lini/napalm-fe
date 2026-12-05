@@ -571,6 +571,41 @@ def parse_sys_info_fans(output: str) -> Dict[str, Dict]:
     return result
 
 
+def parse_sys_info_modules(output: str) -> Dict[str, Dict]:
+    """Module bays (NetBox discovery) from the power supplies of ``show sys-info``::
+
+        Ps#1 Status       : UP
+        Ps#1 Description  : 1100W AC Power Supply
+        Ps#1 Serial Number:
+        Ps#1 Part Number  : XN-ACPWR-1100W-FB
+
+    One bay ``Ps#<n>`` per power supply with a part number (the model). The
+    description is left out: the API has none, and both drivers report the
+    same modules.
+    """
+    supplies: Dict[str, Dict[str, str]] = {}
+    for number, field, value in re.findall(
+        r"^\s*Ps#(\d+) (Serial Number|Part Number)[ \t]*:[ \t]*(.*)$", output, re.M
+    ):
+        supplies.setdefault(number, {})[field] = value.strip()
+    bays = [
+        {
+            "name": f"Ps#{number}",
+            "position": number,
+            "module": {
+                "model": fields["Part Number"],
+                "serial": fields.get("Serial Number", ""),
+                "type": "psu",
+                "description": "",
+                "sub_bays": [],
+            },
+        }
+        for number, fields in supplies.items()
+        if fields.get("Part Number")
+    ]
+    return {"members": {None: {"bays": bays, "interfaces_by_bay": {}}}}
+
+
 def parse_sys_info_power(output: str) -> Dict[str, Dict]:
     """Parse the ``Power Supply Info`` section of ``show sys-info``.
 

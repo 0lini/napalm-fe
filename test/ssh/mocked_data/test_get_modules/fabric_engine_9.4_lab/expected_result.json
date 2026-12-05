@@ -1,0 +1,31 @@
+{
+    "members": {
+        "null": {
+            "bays": [
+                {
+                    "name": "Ps#1",
+                    "position": "1",
+                    "module": {
+                        "model": "XN-ACPWR-1100W-FB",
+                        "serial": "",
+                        "type": "psu",
+                        "description": "",
+                        "sub_bays": []
+                    }
+                },
+                {
+                    "name": "Ps#2",
+                    "position": "2",
+                    "module": {
+                        "model": "XN-ACPWR-1100W-FB",
+                        "serial": "",
+                        "type": "psu",
+                        "description": "",
+                        "sub_bays": []
+                    }
+                }
+            ],
+            "interfaces_by_bay": {}
+        }
+    }
+}

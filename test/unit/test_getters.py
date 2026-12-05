@@ -7,7 +7,7 @@ from napalm.base.test.getters import BaseTestGetters
 from napalm_fe import FEDriver
 
 # Public methods NetBox discovery (orb-agent) calls besides NAPALM's
-DISCOVERY_GETTERS = ("get_interfaces_lag", "get_interfaces_vlans")
+DISCOVERY_GETTERS = ("get_interfaces_lag", "get_interfaces_vlans", "get_modules")
 
 
 @pytest.mark.usefixtures("set_device_parameters")

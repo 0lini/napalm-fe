@@ -31,7 +31,8 @@ def test_discovery_getters(getter, case):
     driver = PatchedFEDriver("h", "u", "p")
     driver.api.current_test = f"test_{getter}"
     driver.api.current_test_case = case
-    result = getattr(driver, getter)()
+    # through JSON, as the files are: get_modules has the member id None as a key
+    result = json.loads(json.dumps(getattr(driver, getter)()))
     with open(os.path.join(MOCKED_DATA, f"test_{getter}", case, "expected_result.json")) as fh:
         assert result == json.load(fh)
 
