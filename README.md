@@ -13,12 +13,12 @@ values where both have the data:
 | `fe`     | the switch's native **OpenAPI** (HTTPS, JSON) | Fabric Engine 9.3.1 or later, a **Premier license**, `openapi local-mgmt enable` |
 | `fe_ssh` | **SSH** (Netmiko, CLI `show` commands) | SSH access; no license |
 
-`fe_ssh` also has what only the CLI shows: interface counters, CPU / memory /
+A switch can be addressed by name or address. `fe_ssh` also has what only the CLI shows: interface counters, CPU / memory /
 temperature, BGP, NTP state, the configuration as text and `cli()`. `fe` has
 what only the API shows: SNMP community strings, the encrypted account
 secrets, PSU capacity and output. Both have **configuration management**
 (merge, replace, rollback, commit confirm) over SSH - `fe` opens an SSH
-session for it. Tested (GNS3 VMs): Fabric Engine 9.4 (both), 9.3.1 (`fe`).
+session for it. Tested on Fabric Engine 9.4.0.0 (GNS3 VMs), both drivers.
 Details in [docs/fe.rst](docs/fe.rst).
 
 > **Status: beta.** The getters are tested against real API responses and CLI
@@ -125,9 +125,11 @@ Tests:
   `test/<unit|ssh>/mocked_data/<test>/<case>/` (one JSON file per API request
   or one text file per CLI command, plus `expected_result.json`); all cases
   are real, anonymised responses.
-- `test_openapi.py`, `test_operations.py` and `test_discovery.py` (in both
-  directories) are unit tests for the transports, ping / traceroute / routes
-  and the NetBox discovery getters.
+- `test_openapi.py`, `test_operations.py`, `test_discovery.py`,
+  `test_config.py` and `test_file_transfer.py` are unit tests for the
+  transports, ping / traceroute / routes, the NetBox discovery getters and the
+  configuration management (a fake CLI session with the switch's real
+  answers).
 
 Releases: bump `version` in `pyproject.toml`, update `CHANGELOG.md`, push a tag
 `v<version>`; the release workflow tests, builds and publishes to PyPI.

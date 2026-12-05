@@ -15,8 +15,9 @@ license: the driver uses only the switch's OpenAPI, which older releases
 do not have (9.1 / 9.2: no ``openapi`` command; 9.3.0: refused for the
 license of the image). ``fe_ssh``: SSH access, no license.
 
-Tested: Fabric Engine 9.4 (GNS3 VM of Extreme, 2026-11, NAPALM's getter
-suite, both drivers); hardware not tested.
+Tested: Fabric Engine 9.4.0.0 (GNS3 VMs of Extreme, 2026-12-05): NAPALM's
+getter suite against two switches with both drivers, both drivers compared
+getter by getter, and the configuration management; hardware not tested.
 
 
 Prerequisites
@@ -155,13 +156,13 @@ _____________
   ... No protocol attributes (the API has no BGP path attributes).
 * ``get_ipv6_neighbors_table`` lists the switch's own addresses too (as the
   switch does); ``age`` is not reported (-1).
-* ``ping``: ``ttl`` and ``source_interface`` are not supported by the API's
-  operation (``NotImplementedError`` unless left at their defaults), and
-  ``timeout`` is not passed on (with ``timeoutInterval`` every ping of Fabric
-  Engine 9.4 times out). VRF names are sent in lower case. ``ping`` and
-  ``traceroute`` return a refused or timed-out operation as ``error`` (also
-  a name the switch cannot resolve: ``Failed to resolve host``). A ping
-  without any answer has the round trip times -1.
+* ``ping``: ``source_interface`` is a port (``1/3``) or a VLAN interface
+  (``Vlan10``); ``ttl`` is not supported by the API's operation
+  (``NotImplementedError`` unless left at its default). ``size`` must be
+  28 - 9216. VRF names are sent in lower case. ``ping`` and ``traceroute``
+  return a refused or timed-out operation as ``error`` (also a name the
+  switch cannot resolve: ``Failed to resolve host``). A ping without any
+  answer has the round trip times -1.
 * ``traceroute``: the switch answers when it is done. Without a reply from
   the destination that is ``3 * timeout`` seconds per hop up to ``ttl`` -
   25 minutes with NAPALM's defaults (``ttl=255``, ``timeout=2``); pass a
@@ -241,7 +242,9 @@ Differences from ``fe``, because the CLI shows other data than the API:
   no speed; VLAN interfaces have no MTU in the CLI (-1). An MLT has the ports'
   (system) MTU.
 * ``get_interfaces_ip``: no link-local addresses of ``mgmt-oob``.
-* ``get_vlans``: without the internal VLANs the CLI hides (4092, 4094).
+* ``get_vlans``: without the internal VLANs the CLI hides (4092, 4094), and
+  without an LACP MLT that has no active link (``show mlt`` lists no members
+  for it).
 * ``get_snmp_information``: no communities (the CLI never shows them).
 * ``get_users``: no passwords.
 * ``get_route_to``: the management routes (``MgmtRouter``) have no age and
@@ -257,9 +260,8 @@ Differences from ``fe``, because the CLI shows other data than the API:
   switch tries them); ``""`` if neither exists. The banner and timestamps are
   removed; ``sanitized`` masks
   SNMP communities, keys, secrets and passwords. No candidate configuration.
-* ``ping`` also supports ``source_interface`` (a port ``1/3`` or ``Vlan10``);
-  ``ttl`` is not supported. For a single probe the switch only says ``is
-  alive`` (no round trip time: -1). In a VRF the switch wants a ``source``.
+* ``ping``: for a single probe the switch only says ``is alive`` (no round
+  trip time: -1). In a VRF the switch wants a ``source``.
 * ``traceroute``: as with ``fe`` the driver waits for every hop that was
   asked for; a traceroute that still does not end is stopped (Ctrl-C) and
   returned as ``error``.
@@ -320,9 +322,10 @@ management access still boots - the boot config choice only falls back for
 a file the switch rejects; with ``revert_in`` the reset is only scheduled
 once the driver reached the switch again after the reboot.
 
-Tested on the Fabric Engine 9.4 VM (2026-12-03): merge, a rejected merge
-line, replace, a candidate with an invalid line (fallback), ``rollback()``,
-an expired ``revert_in`` (merge) and a confirmed one (replace, ``fe``).
+Tested on the Fabric Engine 9.4 VM (2026-12-05), through both drivers:
+merge, a rejected merge line, replace, a candidate with an invalid line
+(fallback), ``rollback()``, an expired ``revert_in``, a confirmed one
+(replace) and ``rollback()`` while a commit is pending.
 
 
 NetBox discovery

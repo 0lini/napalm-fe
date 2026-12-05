@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 First release (0.1.0). Requires Python 3.10+ and NAPALM 5; `fe` needs Fabric
 Engine 9.3.1 or later with a Premier license (OpenAPI), `fe_ssh` SSH access.
-Tested on Fabric Engine 9.4 (GNS3 VM, see `docs/fe.rst`).
+Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
 
 ### Added
 
@@ -19,8 +19,7 @@ Tested on Fabric Engine 9.4 (GNS3 VM, see `docs/fe.rst`).
   commands), with the same interface names and values where the CLI has
   the data, plus `get_interfaces_counters`, temperature / CPU / memory in
   `get_environment`, `get_bgp_neighbors`, `get_bgp_neighbors_detail`,
-  `get_bgp_config`, `get_ntp_stats`, `get_config` and `cli()`; `ping` with
-  `source_interface`.
+  `get_bgp_config`, `get_ntp_stats`, `get_config` and `cli()`.
 - Configuration management in both drivers (over SSH; `fe` opens the
   session on first use): merge, replace (SCP upload; the candidate becomes
   the primary boot configuration with the configuration before the commit as
@@ -32,11 +31,12 @@ Tested on Fabric Engine 9.4 (GNS3 VM, see `docs/fe.rst`).
   `Clip1`, `mgmt-oob`; a port without link reports its highest supported
   speed), `get_interfaces_ip`, `get_lldp_neighbors`,
   `get_lldp_neighbors_detail`, `get_arp_table`, `get_mac_address_table`,
-  `get_vlans` (keyed by the VLAN ID as a string), `get_ntp_servers`, `get_snmp_information` (with the community
-  strings), `get_network_instances`, `get_users`, `get_ipv6_neighbors_table`,
-  `get_route_to`, `is_alive`; `ping` and `traceroute` through the API's
-  operations. The same interface names in every getter, MAC addresses in
-  NAPALM's format.
+  `get_vlans` (keyed by the VLAN ID as a string), `get_ntp_servers`,
+  `get_snmp_information` (with the community strings),
+  `get_network_instances`, `get_users`, `get_ipv6_neighbors_table`,
+  `get_route_to`, `is_alive`; `ping` (with `source_interface`) and
+  `traceroute` through the API's operations. The same interface names in
+  every getter, MAC addresses in NAPALM's format.
 - A switch can be addressed by name: `fe` connects to the name's address,
   because Fabric Engine 9.4.0 ends a TLS handshake with SNI; with
   `ssl_verify` the certificate is still checked against the name.
