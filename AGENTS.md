@@ -169,8 +169,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
   9.1 / 9.2 have no `openapi` command, the 9.3.0.0 GNS3 image refuses it
   (`Software License Violation`). Enabled with `application` / `openapi
   local-mgmt enable`; it then takes up to ~3 minutes until TCP 9443 answers,
-  also after every reboot. Unverified claim of the cloud sessions: 9.4.2
-  needs no license.
+  also after every reboot.
 - TLS 1.2 and 1.3. A handshake with SNI is ended by the switch (`EOF
   occurred in violation of protocol`; 9.3.2 too, per Extreme's Ansible
   collection), so the driver connects to the name's address. The
@@ -201,8 +200,11 @@ Fabric Engine 9.4.0.0 unless a release is named.
   addresses of VLAN interfaces. Counters and CPU exist only in the telemetry
   the switch pushes to its own agent (`subscription/stats`).
   `state/system/debug-stats` has API statistics only. `state/system/reboot`
-  and `state/system-services` (used by Extreme's collection) are 404 on
-  9.4.0.0.
+  (read by Extreme's collection, which tolerates a 404) does not exist on
+  9.4.0.0: not in the schema, not in `state/capabilities/urls`, 404. Only
+  the operations `operation/system/reboot/:schedule` / `:cancel` exist, so
+  a scheduled reset cannot be read. `state/system-services` exists (cloud
+  connector, IQ agent, SSH / Telnet / FTP state); no getter needs it.
 - `state/link-flap-detect` `lastLinkFlapTime`: Unix time of a port's last
   link change, 0 if none since the boot.
 - Ping operation `POST /v0/operation/system/ping/<IPv4|IPv6|hostname>/host/
@@ -313,8 +315,9 @@ Fabric Engine 9.4.0.0 unless a release is named.
    accounts and roles, login behaviour untested.
 5. `ssl_verify` with a certificate issued for the switch's name (the lab
    only has the default certificate, which cannot pass).
-6. 9.4.2 or later: the license claim above, and `state/system/reboot`
-   (could replace the log reading of `has_pending_commit()`).
+6. A release that has `state/system/reboot` (9.4.0.0 is the newest and
+   has not): it could replace the log reading of `has_pending_commit()`.
+   The cloud sessions' claim that 9.4.2 needs no license has no source.
 7. Not implemented in either driver: NTP peers (Fabric Engine has servers
    only), optics, probes, firewall policies; `set_users` and templates
    (branches above).
