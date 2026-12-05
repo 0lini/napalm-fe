@@ -380,6 +380,20 @@ there (never in git).
   drops its MLD reports (`tc` filter in `lab.start`). If the lab is slow
   again: `get_interfaces_counters` twice, look for a multicast rate on 1/1;
   shutting and enabling ports 1/1-1/2 on one switch removes the frame.
+- vIST test (2026-12-05, configured by hand on fe1 / fe2, not in `labcfg`,
+  gone after a restart): VLAN 4000 with I-SID 1004000 and 10.99.0.1 / .2,
+  `router isis`: `spbm 1 smlt-peer-system-id <peer's IS-IS system ID>` and
+  `smlt-virtual-bmac` (IS-IS must be disabled for it), `virtual-ist peer-ip
+  <ip> vlan 4000`, then `router isis enable` (it refuses while only one of
+  peer system ID and peer IP is set). The split-BEB role is chosen by the
+  switch. Result on the VM: IS-IS logs `SPBM smlt peer up`, but the IST
+  stays down - traffic of the I-SID arrives in one direction only (fe2 to
+  fe1), so the IST's TCP session cannot form. Real output for the *down*
+  state exists: `show virtual-ist` (peer IP, VLAN, `IST STATUS down`,
+  Master / Slave), `state/mlag/peers` (`localIpAddress`, `localVlanId`,
+  `peerIdentifier`, `peerIpAddress`, `smltSplitBeb`, `chkptState: DOWN`),
+  `configuration/mlag/peers` (`peerSysId`, `virtualBmac`, `vistVlanId`).
+  Neither has the peer's serial number or model.
 - `lab_init.py`'s console login can miss the `Login:` prompt of a switch
   that has just rebooted (it reads old console output); then log in on the
   console by hand, as its `console_setup` does.
