@@ -320,8 +320,9 @@ Fabric Engine 9.4.0.0 unless a release is named.
   `configuration/mlag/peers`, `show virtual-ist`). Tried with the agent's
   translator: fe1 became `fe1-1`, the peer `fe1-2` without model and
   interfaces; fe2's own run would add `fe2-1` / `fe2-2` with the same
-  serial numbers. The agent names the platform
-  `<DRIVER> <os_version>`; only the policy can change that (`docs/fe.rst`).
+  serial numbers.
+- The agent names the platform `<DRIVER> <os_version>`; only the policy can
+  change that (`docs/fe.rst`).
 
 ## Open items
 
