@@ -130,6 +130,29 @@ BGP and NTP statistics. A parser still needs the command's real output first
 (capture it through `cli()`); the cloud session had none, so none of these is
 written yet. Commands that ask for a password stay forbidden.
 
+Functions on the CLI operation (CLI text through the API, parsed in
+`parsers.py`). "Done" rows work today; for the others the command is a
+candidate from the VOSS CLI, not checked on a switch by this project: confirm
+it, capture its output, then write the parser.
+
+| Function | CLI commands | State |
+|---|---|---|
+| `get_environment` | `show sys-info`, `show khi performance cpu`, `show khi performance memory` | done; stays CLI for temperature, CPU and memory unless `debug-stats` has them (step 4); fans / power may move to JSON (step 5) |
+| `get_interfaces` | `show interfaces gigabitEthernet`, `show clock` | done; MTU and `last_flapped` are only on the CLI (step 6) |
+| `get_interfaces_ip` | `show ip interface vrfids 0-512`, `show ipv6 address interface` | done; stays CLI (the JSON lists other addresses) |
+| `get_interfaces_counters` | `show interfaces gigabitEthernet statistics`, `... statistics verbose`, `... error` | done; stays CLI (counters are only in pushed telemetry) |
+| `get_config` | `show running-config [verbose]`, `more <startup file>` | done; stays CLI (the API has the configuration only as JSON) |
+| `compare_config`, `commit_config` | `show running-config`; `configure terminal`, the candidate lines, `end` | done; stays CLI (the API has no candidate, diff or commit) |
+| `cli` | whatever the caller passes | done |
+| `ping` | `ping <host> [count <n>] [vrf <name>]` | to do, unless the ping operation's reply has the round-trip times (step 7) |
+| `traceroute` | `traceroute <host> [vrf <name>]` | to do, same as `ping` |
+| `get_optics` | `show pluggable-optical-modules basic`, `... detail` | to do, unless `state/transceiver/{port}` documents its units (step 8) |
+| `get_bgp_neighbors`, `get_bgp_neighbors_detail`, `get_bgp_config` | `show ip bgp summary`, `show ip bgp neighbors`, `show running-config module bgp` | to do; no BGP state endpoint in `supported_operations.txt` |
+| `get_ntp_stats`, `get_ntp_peers` | `show ntp statistics` | to do; the API has only the NTP configuration |
+| `get_interfaces_ip` for IPv6 in a VRF | `show ipv6 address interface vrfids 0-512` (open item 10) | to check |
+
+Everything else reads JSON (`docs/fe.rst`, "Data per getter").
+
 After each step: update this file (move the item to the findings, with the
 date and release), `docs/fe.rst`, `README.md` and `CHANGELOG.md`.
 
