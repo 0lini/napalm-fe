@@ -197,9 +197,14 @@ Fabric Engine 9.4.0.0 unless a release is named.
   is in the schema but refused. A wrong password is 401 `Invalid username or
   password`. At most 3 requests at a time per client, 7 in total: one more
   is answered 429 `"Client generic API limit reached"` without a
-  `Retry-After` header and was not carried out; the driver sends it again
-  after a pause (0.5 s, doubling, five times). 12 parallel sessions of 15
-  getters each then finished without an error (2026-12-06).
+  `Retry-After` header and was not carried out. The client is the source
+  address: 4 requests at once are refused with one token as with four
+  (`perClientMaxRequestCount` of `state/capabilities/openapi`). So all
+  sessions of a process to one switch share a gate of 3 requests
+  (`openapi._gate`): 12 parallel sessions of 15 getters each got no 429
+  (2026-12-06). For other processes on the same address a 429 is waited out
+  and the request sent again (0.5 s, doubling, five times): three processes
+  of five sessions each finished without an error.
 - The `Date` header of a reply is the switch's clock (used for
   `last_flapped`; the VM's clock differs from the host's).
 - Names: ports `1:1` (CLI `1/1`); speeds are strings (`"1000M"`);

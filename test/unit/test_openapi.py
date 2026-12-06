@@ -555,3 +555,41 @@ def test_api_limit_is_waited_out(monkeypatch):
     with pytest.raises(CommandErrorException, match="HTTP 429"):
         session.get("/v0/state/system")
     assert len(http.requests) == 7
+
+
+def test_sessions_share_the_switch_limit(monkeypatch):
+    """The switch carries out three requests of a client address at a time
+    (9.4; a fourth is answered 429), whatever the number of sessions: all
+    sessions of the process to one switch share a gate."""
+    import threading
+    import time
+
+    running, peak, lock = [0], [0], threading.Lock()
+
+    class SlowHttp(FakeHttp):
+        def request(self, method, url, **kwargs):
+            with lock:
+                running[0] += 1
+                peak[0] = max(peak[0], running[0])
+            time.sleep(0.02)
+            with lock:
+                running[0] -= 1
+            return FakeResponse(200, {"token": "t"})
+
+    monkeypatch.setattr(openapi.requests, "Session", lambda: SlowHttp([]))
+    sessions = [OpenApiSession("192.0.2.10", "rwa", "secret") for _ in range(8)]
+    other = OpenApiSession("192.0.2.11", "rwa", "secret")
+
+    def work(session):
+        session.open()
+        for _ in range(3):
+            session.get("/v0/state/system")
+
+    threads = [threading.Thread(target=work, args=(session,)) for session in sessions]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert 1 < peak[0] <= openapi.MAX_PARALLEL_REQUESTS
+    assert sessions[0].gate is sessions[7].gate
+    assert other.gate is not sessions[0].gate

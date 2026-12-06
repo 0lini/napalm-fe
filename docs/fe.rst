@@ -116,8 +116,11 @@ Method                           CLI commands (through the API)
 ``cli``                          the commands it is given
 ================================ ==========================================================
 
-The switch allows three requests of a client at a time; the driver waits
-and repeats a request the switch refused for that (HTTP 429).
+The switch carries out three requests of a client address at a time. All
+``fe`` sessions of a process to one switch share that limit, so parallel
+sessions (threads) queue instead of being refused; a request the switch
+still refuses (HTTP 429, another process on the same address) is repeated
+after a pause.
 
 ``cli()`` returns the output of each command (a CLI error as output; without
 the ``Command Execution Time`` banner an SSH session prints). It

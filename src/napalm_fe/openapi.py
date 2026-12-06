@@ -23,11 +23,12 @@ import ipaddress
 import logging
 import re
 import socket
+import threading
 import time
 import warnings
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import requests
 import urllib3
@@ -48,9 +49,25 @@ ADDRESS_PROBE_TIMEOUT = 2.0
 TLS_RETRY_SIGNATURES = ("DECRYPTION_FAILED_OR_BAD_RECORD_MAC", "LENGTH_MISMATCH")
 TLS_ATTEMPTS = 5
 TLS_RETRY_DELAY = 2.0
+# Requests the switch carries out at a time for one client address, whatever
+# the number of sessions and tokens (9.4: "perClientMaxRequestCount" of
+# state/capabilities/openapi; one more is answered 429)
+MAX_PARALLEL_REQUESTS = 3
 # Pauses before a request refused with 429 is sent again (seconds; 9.4 sends
-# no Retry-After header)
+# no Retry-After header). Only needed when another process talks to the
+# switch from the same address.
 BUSY_DELAYS = (0.5, 1, 2, 4, 8)
+
+# One gate per switch for all sessions of this process: at most
+# MAX_PARALLEL_REQUESTS of their requests are on the way at a time.
+_GATES: Dict[Tuple[str, int], threading.BoundedSemaphore] = {}
+_GATES_LOCK = threading.Lock()
+
+
+def _gate(address: str, port: int) -> threading.BoundedSemaphore:
+    with _GATES_LOCK:
+        return _GATES.setdefault((address, port), threading.BoundedSemaphore(MAX_PARALLEL_REQUESTS))
+
 
 # Fields of an error body that are safe to show ("debugLog" is not)
 ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
@@ -131,6 +148,7 @@ class OpenApiSession:
         self.verify = verify
         self.timeout = timeout
         self.session: Optional[requests.Session] = None
+        self.gate = _gate(hostname, port)  # of the address, once open() knows it
         self.token: Optional[str] = None
         # the switch's time, from the Date header of the last reply
         self.last_date: Optional[datetime] = None
@@ -145,6 +163,7 @@ class OpenApiSession:
             if self.verify:
                 self.session.mount("https://", _NameCheckAdapter(self.hostname))
         self.session.headers["Accept"] = "application/json"
+        self.gate = _gate(address, self.port)
         if not self.verify:
             self._mute_insecure_warning(address)
         try:
@@ -193,7 +212,8 @@ class OpenApiSession:
         kwargs.setdefault("verify", self.verify)
         for attempt in range(1, attempts + 1):
             try:
-                return self.session.request(method, self.base_url + path, **kwargs)
+                with self.gate:
+                    return self.session.request(method, self.base_url + path, **kwargs)
             except requests.exceptions.SSLError as exc:
                 retry = any(signature in str(exc) for signature in TLS_RETRY_SIGNATURES)
                 if not retry or attempt == attempts:
