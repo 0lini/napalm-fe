@@ -26,7 +26,8 @@ from napalm.base.netmiko_helpers import netmiko_args
 
 from napalm_fe import openapi_parsers
 from napalm_fe.base import FEDriverBase
-from napalm_fe.config import NETMIKO_DEVICE_TYPE
+from napalm_fe.cli_getters import CliGetters
+from napalm_fe.config import CLI_ERROR_RE, NETMIKO_DEVICE_TYPE, PASSWORD_LINE_RE
 from napalm_fe.openapi import DEFAULT_PORT, OpenApiSession
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ API_START_TIMEOUT = 600
 ALIVE_PATH = "/v0/state/capabilities/openapi"
 
 
-class FEDriver(FEDriverBase):
+class FEDriver(CliGetters, FEDriverBase):
     """NAPALM driver for Extreme Networks Fabric Engine (OpenAPI)."""
 
     def __init__(
@@ -66,6 +67,7 @@ class FEDriver(FEDriverBase):
           (``napalm_candidate.cfg``), ``rollback_cfg`` (``napalm_rollback.cfg``).
         """
         super().__init__(hostname, username, password, timeout, optional_args)
+        self._init_cli_getters()
         self.port = int(self.optional_args.get("port", DEFAULT_PORT))
         self.ssl_verify: Union[bool, str] = self.optional_args.get("ssl_verify", False)
         self.api: Optional[OpenApiSession] = None
@@ -150,6 +152,32 @@ class FEDriver(FEDriverBase):
             raise ConnectionClosedException("Not connected to the device, call open() first")
         return self.api
 
+    def _cli(self, command: str) -> str:
+        """Run a CLI command through the API's CLI operation and return its
+        output (a CLI error included).
+
+        Commands that ask for a password are refused: the operation cannot
+        answer the prompt, and on Fabric Engine 9.4 the switch's main process
+        crashed and the switch rebooted.
+        """
+        if PASSWORD_LINE_RE.match(command):
+            raise CommandErrorException(
+                f"{command!r} asks for a password, which the API's CLI operation cannot answer"
+            )
+        try:
+            output = self._api().cli([command])[0]
+        except ConnectionException as exc:
+            raise ConnectionClosedException(str(exc)) from exc
+        return re.sub(r"^Please widen the terminal.*$", "", output, flags=re.M).strip()
+
+    def _cli_show(self, command: str) -> str:
+        """Run a ``show`` command through the CLI operation; a CLI error is raised."""
+        output = self._cli(command)
+        error = CLI_ERROR_RE.search(output)
+        if error:
+            raise CommandErrorException(f"{command!r} failed: {error.group().strip()}")
+        return output
+
     def _api_get(self, path: str) -> Any:
         """GET an OpenAPI path (below ``/rest/openapi``)."""
         return self._api().get(path)
@@ -164,16 +192,20 @@ class FEDriver(FEDriverBase):
         )
 
     def get_environment(self) -> models.EnvironmentDict:
-        """Return fans and power supplies.
+        """Return fans, power supplies, temperatures, CPU and memory.
 
-        Temperature, CPU and memory are not in the API's GET endpoints (only
-        in the telemetry the switch pushes): ``temperature`` and ``cpu`` are
-        empty, ``memory`` is -1.
+        Fans and power supplies from the API (with capacity and output);
+        temperature, CPU and memory are in no GET endpoint and come from the
+        CLI (``show sys-info``, ``show khi performance cpu`` / ``memory``).
         """
-        return openapi_parsers.environment(
+        environment = openapi_parsers.environment(
             self._api_get("/v0/state/system/fans"),
             self._api_get("/v0/state/system/power-supplies"),
         )
+        cli = self._cli_environment()
+        for key in ("temperature", "cpu", "memory"):
+            environment[key] = cli[key]  # type: ignore[literal-required]
+        return environment
 
     def _ip_interfaces(self) -> List[Dict]:
         return openapi_parsers.ip_interfaces(
@@ -207,16 +239,6 @@ class FEDriver(FEDriverBase):
             openapi_parsers.nominal_speeds(self._api_get("/v0/state/capabilities/system/ports")),
             self._api_get("/v0/state/route"),
         )
-
-    def get_config(
-        self,
-        retrieve: str = "all",
-        full: bool = False,
-        sanitized: bool = False,
-        format: str = "text",
-    ) -> models.ConfigDict:
-        """Not available: the OpenAPI has no configuration as text."""
-        raise NotImplementedError("Fabric Engine's OpenAPI has no configuration as text")
 
     def get_interfaces_ip(self) -> Dict[str, models.InterfacesIPDict]:
         """Return the IPv4 and IPv6 addresses of the IP interfaces."""

@@ -455,3 +455,82 @@ def test_tls_record_errors_are_retried(monkeypatch):
     with pytest.raises(ConnectionException, match="CERTIFICATE_VERIFY_FAILED"):
         session.open()
     assert len(http.requests) == 1
+
+
+# --- the API's CLI operation --------------------------------------------------
+
+# Real reply (Fabric Engine 9.4): the second command is counted as failed
+CLI_REPLY = {
+    "data": [
+        {"cliInput": "show clock", "cliOutput": "Sun Dec 06 11:55:30 2026 UTC", "statusCode": 200},
+        {
+            "cliInput": "show bogus",
+            "cliOutput": "^\r\n% Invalid input detected at '^' marker.",
+            "statusCode": 400,
+        },
+    ],
+    "metadata": {"failed": 1, "skipped": 0, "succeeded": 1},
+}
+
+
+def test_cli_operation(monkeypatch):
+    """One request for the list; every command runs; the text is returned
+    whatever the statusCode says, with the line ends of the CLI."""
+    session, http = _session(
+        monkeypatch, [FakeResponse(200, {"token": "t"}), FakeResponse(207, CLI_REPLY)]
+    )
+    session.open()
+    assert session.cli(["show clock", "show bogus"]) == [
+        "Sun Dec 06 11:55:30 2026 UTC",
+        "^\n% Invalid input detected at '^' marker.",
+    ]
+    method, url, _, kwargs = http.requests[1]
+    assert (method, url) == ("POST", "https://192.0.2.10:9443/rest/openapi/v0/operation/system/cli")
+    assert kwargs["params"] == {"continue_on_failure": "true"}
+    assert kwargs["json"] == ["show clock", "show bogus"]
+    # a reply that does not have one output per command is not trusted
+    session, http = _session(
+        monkeypatch, [FakeResponse(200, {"token": "t"}), FakeResponse(200, {"data": []})]
+    )
+    session.open()
+    with pytest.raises(CommandErrorException, match="0 outputs for 1 commands"):
+        session.cli(["show clock"])
+
+
+def test_cli_operation_is_sent_once(monkeypatch):
+    """A command may change something: no second attempt after a TLS failure."""
+    monkeypatch.setattr(openapi.time, "sleep", lambda seconds: None)
+    glitch = requests.exceptions.SSLError("[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption")
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t"}), glitch])
+    session.open()
+    with pytest.raises(ConnectionException, match="BAD_RECORD_MAC"):
+        session.cli(["show clock"])
+    assert len(http.requests) == 2
+
+
+def test_driver_cli_through_the_operation():
+    """cli() returns the output by command; a show getter raises a CLI error;
+    commands that ask for a password never reach the switch (9.4 crashed)."""
+    driver = FEDriver("192.0.2.10", "rwa", "secret")
+    sent = []
+
+    class Api:
+        def cli(self, commands, timeout=None):
+            sent.append(commands)
+            return ["^\n% Invalid input detected at '^' marker." for _ in commands]
+
+    driver.api = Api()
+    assert driver.cli(["show bogus"]) == {
+        "show bogus": "^\n% Invalid input detected at '^' marker."
+    }
+    with pytest.raises(CommandErrorException, match="'show ntp statistics' failed: % Invalid"):
+        driver.get_ntp_stats()
+    sent.clear()
+    for command in ("username add x level ro enable", "cli password rwa read-write-all"):
+        with pytest.raises(CommandErrorException, match="asks for a password"):
+            driver.cli([command])
+    assert sent == []
+    with pytest.raises(TypeError):
+        driver.cli("show clock")
+    with pytest.raises(NotImplementedError):
+        driver.cli(["show clock"], encoding="json")

@@ -1,4 +1,3 @@
-openapi: 3.0.3
 info:
   contact:
     email: support@extremenetworks.com
@@ -10,6 +9,7 @@ info:
   termsOfService: https://www.extremenetworks.com/company/legal/terms-of-use/
   title: Extreme NOS API
   version: 0.2.0
+openapi: 3.0.3
 servers:
 - url: '{scheme}://{device_management_ip}:{port}/{base_path}'
   variables:
@@ -36,9 +36,9 @@ servers:
       - http
       - https
 paths:
-  /v0/state/system:
+  /v0/configuration/accounts:
     get:
-      operationId: get_system_state
+      operationId: get_username_list
       parameters:
       - explode: false
         in: header
@@ -84,7 +84,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SystemState'
+                $ref: '#/components/schemas/UsernameList'
           description: na
         default:
           content:
@@ -92,10 +92,298 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.device_management_controller
-  /v1/state/ports:
+      x-openapi-router-controller: openapi_server.controllers.user_account_management_controller
+    post:
+      operationId: add_user_account
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserAccount'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.user_account_management_controller
+  /v0/configuration/dns:
     get:
-      operationId: get_ethernet_interfaces_state_settings_v1
+      operationId: get_dns_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsSettings'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.dns_management_controller
+    put:
+      operationId: replace_dns_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DnsSettings'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.dns_management_controller
+  /v0/configuration/forwarding:
+    get:
+      operationId: get_device_forwarding_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceForwardingSettings'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.forwarding_management_controller
+    patch:
+      operationId: update_device_forwarding_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceForwardingSettings'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.forwarding_management_controller
+  /v0/configuration/lag:
+    get:
+      operationId: get_lag_all_settings
       parameters:
       - explode: false
         in: header
@@ -142,7 +430,7 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/EthernetInterfaceStateComponentLevelV1'
+                  $ref: '#/components/schemas/LagConfigs'
                 type: array
           description: na
         default:
@@ -151,7 +439,297 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.ethernet_interface_management_controller
+      x-openapi-router-controller: openapi_server.controllers.lag_management_controller
+    post:
+      operationId: create_lag
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LagCreateConfigs'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.lag_management_controller
+  /v0/configuration/loopback:
+    get:
+      operationId: get_loopback_interfaces
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/LoopbackSettings'
+                type: array
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.loopback_interface_management_controller
+  /v0/configuration/mgmt-interface:
+    get:
+      deprecated: true
+      operationId: get_mgmt_interface_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MgmtInterfaceSettings'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.management_interface_controller
+    put:
+      operationId: replace_mgmt_interface_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MgmtInterfaceSettings'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.management_interface_controller
+  /v0/configuration/ntp:
+    get:
+      operationId: get_ntp_configuration
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NtpSettings'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.ntp_management_controller
   /v0/configuration/ports:
     get:
       operationId: get_ethernet_interface_componenet_settings
@@ -211,9 +789,70 @@ paths:
                 $ref: '#/components/schemas/ErrorList'
           description: na
       x-openapi-router-controller: openapi_server.controllers.ethernet_interface_management_controller
-  /v0/state/lldp:
+    put:
+      operationId: replace_ethernet_interfaces_settings
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              items:
+                $ref: '#/components/schemas/EthernetInterfaceAdminState'
+              type: array
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.ethernet_interface_management_controller
+  /v0/configuration/snmp:
     get:
-      operationId: get_lldp_state
+      deprecated: true
+      operationId: get_snmp_configuration
       parameters:
       - explode: false
         in: header
@@ -259,7 +898,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LldpState'
+                $ref: '#/components/schemas/SnmpGetSettings'
           description: na
         default:
           content:
@@ -267,7 +906,905 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.lldp_management_controller
+      x-openapi-router-controller: openapi_server.controllers.snmp_management_controller
+    patch:
+      operationId: update_snmp_common_settings
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnmpCommonSettings'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.snmp_management_controller
+  /v0/configuration/vlan:
+    get:
+      operationId: get_vlan_summary_configuration
+      parameters:
+      - explode: true
+        in: query
+        name: start
+        required: false
+        schema:
+          format: int32
+          minimum: 0
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: count
+        required: false
+        schema:
+          format: int32
+          minimum: 0
+          type: integer
+        style: form
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/VlanInterfaceGetSettings'
+                type: array
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.vlan_management_controller
+  /v0/configuration/vlan/interfaces:
+    get:
+      operationId: get_port_vlan_all_interfaces
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PortVlanReadInterfaceSettings'
+                type: array
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.vlan_management_controller
+  /v0/configuration/vlan/ports:
+    get:
+      operationId: get_port_vlan_list
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PortVlanReadSettings'
+                type: array
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.vlan_management_controller
+  /v0/configuration/vrf:
+    get:
+      operationId: get_vrf_list
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VrfListWithVlanSummary'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.vrf_management_controller
+    post:
+      operationId: create_vrf
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VrfCreateObject'
+        description: na
+      responses:
+        '204':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.vrf_management_controller
+  /v0/operation/auth-token/:generate:
+    post:
+      operationId: generate_auth_token
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthTokenGenerate'
+        description: na
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+  /v0/operation/system/cli:
+    post:
+      operationId: execute_cli_commands
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: continue_on_failure
+        required: false
+        schema:
+          default: false
+          type: boolean
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SystemCliCommandRequest'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemCliCommandExecution'
+          description: na
+        '207':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemCliCommandExecution'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+  /v0/operation/system/config/:save:
+    post:
+      operationId: execute_save_config_file
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SystemSaveConfigFile'
+      responses:
+        '204':
+          description: na
+        '405':
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+  /v0/operation/system/ping/{host_type}/host/{host}/:transmit:
+    post:
+      operationId: execute_ping_host
+      parameters:
+      - explode: false
+        in: path
+        name: host_type
+        required: true
+        schema:
+          enum:
+          - hostname
+          - IPv4
+          - IPv6
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: host
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PingSettings'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PingResponseCommandExecution'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+  /v0/operation/system/traceroute/{host_type}/host/{host}/:transmit:
+    post:
+      operationId: execute_traceroute_host
+      parameters:
+      - explode: false
+        in: path
+        name: host_type
+        required: true
+        schema:
+          enum:
+          - hostname
+          - IPv4
+          - IPv6
+          type: string
+        style: simple
+      - explode: false
+        in: path
+        name: host
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TracerouteSettings'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TracerouteResponseCommandExecution'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+  /v0/state/capabilities/openapi:
+    get:
+      operationId: get_open_api_capability
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenApiCapabilities'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.capabilities_management_controller
+  /v0/state/capabilities/system/ports:
+    get:
+      operationId: get_ports_capability
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortsCapability'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.capabilities_management_controller
+  /v0/state/capabilities/urls:
+    get:
+      operationId: get_system_urls
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Urls'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.capabilities_management_controller
   /v0/state/forwarding/ip-arp:
     get:
       operationId: get_arp_list
@@ -534,9 +2071,359 @@ paths:
                 $ref: '#/components/schemas/ErrorList'
           description: na
       x-openapi-router-controller: openapi_server.controllers.forwarding_management_controller
-  /v0/configuration/vlan:
+  /v0/state/lag:
     get:
-      operationId: get_vlan_summary_configuration
+      operationId: get_lag_state
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LagStateAll'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.lag_management_controller
+  /v0/state/link-flap-detect:
+    get:
+      operationId: get_link_flap_detect_state
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkFlapDetectionState'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.ethernet_interface_management_controller
+  /v0/state/lldp:
+    get:
+      operationId: get_lldp_state
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LldpState'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.lldp_management_controller
+  /v0/state/lldp/ports/{port}:
+    get:
+      operationId: get_lldp_state_per_port
+      parameters:
+      - explode: false
+        in: path
+        name: port
+        required: true
+        schema:
+          $ref: '#/components/schemas/PortName'
+        style: simple
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LldpStatePerPort'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.lldp_management_controller
+  /v0/state/mlag/peers:
+    get:
+      operationId: get_mlag_peers_state
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MlagPeerStateList'
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.mlag_management_controller
+  /v0/state/openapi/schema:
+    get:
+      operationId: get_openapi_yaml
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/x-yaml:
+              schema:
+                format: binary
+                type: string
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+  /v0/state/route:
+    get:
+      operationId: get_routes_list
       parameters:
       - explode: true
         in: query
@@ -556,6 +2443,23 @@ paths:
           minimum: 0
           type: integer
         style: form
+      - explode: true
+        in: query
+        name: ip_type
+        required: false
+        schema:
+          enum:
+          - IPv4
+          - IPv6
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: vr_name
+        required: false
+        schema:
+          type: string
+        style: form
       - explode: false
         in: header
         name: X-Auth-Token
@@ -600,9 +2504,7 @@ paths:
           content:
             application/json:
               schema:
-                items:
-                  $ref: '#/components/schemas/VlanInterfaceGetSettings'
-                type: array
+                $ref: '#/components/schemas/IpRouteStateListAllVrs'
           description: na
         default:
           content:
@@ -610,10 +2512,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.vlan_management_controller
-  /v1/state/vlan:
+      x-openapi-router-controller: openapi_server.controllers.vrf_management_controller
+  /v0/state/system:
     get:
-      operationId: get_vlans_state_all_interfaces
+      operationId: get_system_state
       parameters:
       - explode: false
         in: header
@@ -659,9 +2561,7 @@ paths:
           content:
             application/json:
               schema:
-                items:
-                  $ref: '#/components/schemas/VlanStateGenericInterface'
-                type: array
+                $ref: '#/components/schemas/SystemState'
           description: na
         default:
           content:
@@ -669,179 +2569,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.vlan_management_controller
-  /v0/configuration/ntp:
-    get:
-      operationId: get_ntp_configuration
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NtpSettings'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.ntp_management_controller
-  /v0/configuration/snmp:
-    get:
-      deprecated: true
-      operationId: get_snmp_configuration
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SnmpGetSettings'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.snmp_management_controller
-  /v0/configuration/dns:
-    get:
-      operationId: get_dns_configuration
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DnsSettings'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.dns_management_controller
+      x-openapi-router-controller: openapi_server.controllers.device_management_controller
   /v0/state/system/fans:
     get:
       operationId: get_system_fans_state
@@ -960,272 +2688,6 @@ paths:
                 $ref: '#/components/schemas/ErrorList'
           description: na
       x-openapi-router-controller: openapi_server.controllers.device_management_controller
-  /v0/configuration/mgmt-interface:
-    get:
-      deprecated: true
-      operationId: get_mgmt_interface_configuration
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MgmtInterfaceSettings'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.management_interface_controller
-  /v0/configuration/loopback:
-    get:
-      operationId: get_loopback_interfaces
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: '#/components/schemas/LoopbackSettings'
-                type: array
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.loopback_interface_management_controller
-  /v0/configuration/vrf:
-    get:
-      operationId: get_vrf_list
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/VrfListWithVlanSummary'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.vrf_management_controller
-  /v0/state/route:
-    get:
-      operationId: get_routes_list
-      parameters:
-      - explode: true
-        in: query
-        name: start
-        required: false
-        schema:
-          format: int32
-          minimum: 0
-          type: integer
-        style: form
-      - explode: true
-        in: query
-        name: count
-        required: false
-        schema:
-          format: int32
-          minimum: 0
-          type: integer
-        style: form
-      - explode: true
-        in: query
-        name: ip_type
-        required: false
-        schema:
-          enum:
-          - IPv4
-          - IPv6
-          type: string
-        style: form
-      - explode: true
-        in: query
-        name: vr_name
-        required: false
-        schema:
-          type: string
-        style: form
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/IpRouteStateListAllVrs'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.vrf_management_controller
   /v0/state/transceiver/{port}:
     get:
       operationId: get_tranceiver_port_state_settings
@@ -1290,9 +2752,9 @@ paths:
                 $ref: '#/components/schemas/ErrorList'
           description: na
       x-openapi-router-controller: openapi_server.controllers.ethernet_interface_management_controller
-  /v0/configuration/accounts:
+  /v1/state/ports:
     get:
-      operationId: get_username_list
+      operationId: get_ethernet_interfaces_state_settings_v1
       parameters:
       - explode: false
         in: header
@@ -1338,7 +2800,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UsernameList'
+                items:
+                  $ref: '#/components/schemas/EthernetInterfaceStateComponentLevelV1'
+                type: array
           description: na
         default:
           content:
@@ -1346,10 +2810,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.user_account_management_controller
-  /v0/state/capabilities/urls:
+      x-openapi-router-controller: openapi_server.controllers.ethernet_interface_management_controller
+  /v1/state/vlan:
     get:
-      operationId: get_system_urls
+      operationId: get_vlans_state_all_interfaces
       parameters:
       - explode: false
         in: header
@@ -1395,7 +2859,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Urls'
+                items:
+                  $ref: '#/components/schemas/VlanStateGenericInterface'
+                type: array
           description: na
         default:
           content:
@@ -1403,275 +2869,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorList'
           description: na
-      x-openapi-router-controller: openapi_server.controllers.capabilities_management_controller
-  /v0/state/openapi/schema:
-    get:
-      operationId: get_openapi_yaml
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      responses:
-        '200':
-          content:
-            application/x-yaml:
-              schema:
-                format: binary
-                type: string
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.device_management_controller
-  /v0/operation/auth-token/:generate:
-    post:
-      operationId: generate_auth_token
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AuthTokenGenerate'
-        description: na
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthTokenResponse'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.device_management_controller
-  /v0/operation/system/cli:
-    post:
-      operationId: execute_cli_commands
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      - explode: true
-        in: query
-        name: continue_on_failure
-        required: false
-        schema:
-          default: false
-          type: boolean
-        style: form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SystemCliCommandRequest'
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SystemCliCommandExecution'
-          description: na
-        '207':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SystemCliCommandExecution'
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.device_management_controller
-  /v0/operation/system/config/:save:
-    post:
-      operationId: execute_save_config_file
-      parameters:
-      - explode: false
-        in: header
-        name: X-Auth-Token
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: Accept-encoding
-        required: false
-        schema:
-          type: string
-        style: simple
-      - explode: false
-        in: header
-        name: context-id
-        required: false
-        schema:
-          maxLength: 64
-          minLength: 1
-          type: string
-        style: simple
-      - explode: true
-        in: query
-        name: debug
-        required: false
-        schema:
-          type: boolean
-        style: form
-      - explode: true
-        in: query
-        name: debugLvl
-        required: false
-        schema:
-          maximum: 3
-          minimum: 1
-          type: integer
-        style: form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SystemSaveConfigFile'
-      responses:
-        '204':
-          description: na
-        '405':
-          description: na
-        default:
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorList'
-          description: na
-      x-openapi-router-controller: openapi_server.controllers.device_management_controller
+      x-openapi-router-controller: openapi_server.controllers.vlan_management_controller
 components:
-  securitySchemes:
-    basicAuth:
-      scheme: basic
-      type: http
-      x-basicInfoFunc: openapi_server.controllers.security_controller_.info_from_basicAuth
-    cookieAuth:
-      in: cookie
-      name: x-auth-token
-      type: apiKey
-      x-apikeyInfoFunc: openapi_server.controllers.security_controller_.info_from_cookieAuth
   schemas:
     AaaSecret:
       properties:
@@ -1979,6 +3178,16 @@ components:
           type: number
       title: DdiComponents
       type: object
+    DeviceForwardingSettings:
+      properties:
+        l2mtu:
+          format: int32
+          maximum: 9600
+          minimum: 1522
+          title: l2mtu
+          type: integer
+      title: DeviceForwardingSettings
+      type: object
     DnsDomain:
       properties:
         dynamic:
@@ -2114,6 +3323,18 @@ components:
           title: vimGroupSpeedOnly
           type: boolean
       title: EthernetInterface
+      type: object
+    EthernetInterfaceAdminState:
+      properties:
+        enabled:
+          default: true
+          title: enabled
+          type: boolean
+        port:
+          pattern: ^((\d{1,3}):(\d{1,3}):?(\d{1,2})?|(\d{1,3}):(s\d)|ge\d{1,3}|wifi\d{1,3}|wifi\d{1,2}\.\d|([1-8]:)?mgmt|([1-8]):(stack[1-2])|eth(\d{0,7})|pse\d{1,3}|agg0|red0|cpp)$
+          title: PortName
+          type: string
+      title: EthernetInterfaceAdminState
       type: object
     EthernetInterfaceComponentLevel:
       properties:
@@ -2337,6 +3558,26 @@ components:
           type: string
       title: GeneralIpAddressMask0
       type: object
+    GeneralPingHostOrIp:
+      anyOf:
+      - $ref: '#/components/schemas/HostName'
+      - $ref: '#/components/schemas/Ipv4Address'
+      - $ref: '#/components/schemas/Ipv6Address'
+      discriminator:
+        mapping:
+          IPv4: '#/components/schemas/Ipv4Address'
+          IPv6: '#/components/schemas/Ipv6Address'
+          hostname: '#/components/schemas/HostName'
+        propertyName: hostType
+      properties:
+        hostType:
+          enum:
+          - hostname
+          - IPv4
+          - IPv6
+          type: string
+      title: GeneralPingHostOrIp
+      type: object
     GenericInterface:
       properties:
         interfaceName:
@@ -2358,6 +3599,25 @@ components:
           type: string
       title: HostName
       type: object
+    IcmpPacketResponse:
+      properties:
+        TTL:
+          title: TTL
+          type: integer
+        bytesReceived:
+          title: bytesReceived
+          type: integer
+        host:
+          $ref: '#/components/schemas/GeneralPingHostOrIp'
+        icmpSequence:
+          title: icmpSequence
+          type: integer
+        roundtripTime:
+          format: float
+          title: roundtripTime
+          type: number
+      title: IcmpPacketResponse
+      type: object
     IfType:
       enum:
       - PORT
@@ -2377,6 +3637,13 @@ components:
       - NOT-PRESENT
       - LOWER-LAYER-DOWN
       title: InterfaceStatus
+      type: string
+    InterfaceType:
+      enum:
+      - GIGABITETHERNET
+      - TUNNEL
+      - VLAN
+      title: InterfaceType
       type: string
     IpArpState:
       properties:
@@ -2738,11 +4005,151 @@ components:
           type: array
       title: Ipv6NDStatePerVrf_allOf
       type: object
+    LagBasicConfigs:
+      properties:
+        lagId:
+          maxLength: 32
+          minLength: 1
+          title: lagId
+          type: string
+        name:
+          maxLength: 64
+          minLength: 0
+          title: name
+          type: string
+      title: LagBasicConfigs
+      type: object
+    LagConfigs:
+      allOf:
+      - $ref: '#/components/schemas/LagCreateConfigs'
+      - $ref: '#/components/schemas/LagConfigs_allOf'
+      title: LagConfigs
+    LagConfigs_allOf:
+      properties:
+        dynamic:
+          default: false
+          readOnly: true
+          title: dynamic
+          type: boolean
+        flexUni:
+          default: false
+          title: flexUni
+          type: boolean
+        origin:
+          enum:
+          - CONFIG
+          - AUTO-SENSE
+          - AUTO-LAG
+          readOnly: true
+          title: origin
+          type: string
+      title: LagConfigs_allOf
+      type: object
+    LagCreateConfigs:
+      allOf:
+      - $ref: '#/components/schemas/LagBasicConfigs'
+      - $ref: '#/components/schemas/LagCreateConfigs_allOf'
+      required:
+      - lagId
+      title: LagCreateConfigs
+    LagCreateConfigs_allOf:
+      properties:
+        lacpKey:
+          maxLength: 512
+          minLength: 1
+          title: lacpKey
+          type: string
+        loadBalanceAlgo:
+          $ref: '#/components/schemas/LagLoadBalanceAlgo'
+        memberPorts:
+          items:
+            $ref: '#/components/schemas/PortName'
+          title: LagMembers
+          type: array
+        mode:
+          $ref: '#/components/schemas/LagMode'
+      title: LagCreateConfigs_allOf
+      type: object
     LagId:
       maxLength: 32
       minLength: 1
       title: lagId
       type: string
+    LagLoadBalanceAlgo:
+      enum:
+      - L2
+      - L3
+      - L3_L4
+      - CUSTOM
+      - PORT
+      title: LagLoadBalanceAlgo
+      type: string
+    LagMode:
+      enum:
+      - STATIC
+      - LACP
+      - VLACP
+      - HEALTH_CHECK
+      title: LagMode
+      type: string
+    LagState:
+      allOf:
+      - $ref: '#/components/schemas/LagBasicConfigs'
+      - $ref: '#/components/schemas/LagState_allOf'
+      title: LagState
+    LagStateAll:
+      items:
+        $ref: '#/components/schemas/LagState'
+      type: array
+    LagState_allOf:
+      properties:
+        memberPorts:
+          items:
+            $ref: '#/components/schemas/PortName'
+          title: LagMembersState
+          type: array
+      title: LagState_allOf
+      type: object
+    LinkFlapDetectionState:
+      items:
+        $ref: '#/components/schemas/LinkFlapDetectionState_inner'
+      type: array
+    LinkFlapDetectionState_inner:
+      properties:
+        currentLinkFlaps:
+          minimum: 0
+          title: currentLinkFlaps
+          type: integer
+        enabled:
+          title: enabled
+          type: boolean
+        lastLinkFlapTime:
+          format: int64
+          minimum: 0
+          title: lastLinkFlapTime
+          type: integer
+        port:
+          pattern: ^((\d{1,3}):(\d{1,3}):?(\d{1,2})?|(\d{1,3}):(s\d)|ge\d{1,3}|wifi\d{1,3}|wifi\d{1,2}\.\d|([1-8]:)?mgmt|([1-8]):(stack[1-2])|eth(\d{0,7})|pse\d{1,3}|agg0|red0|cpp)$
+          title: PortName
+          type: string
+        portAdminState:
+          enum:
+          - ENABLED
+          - DISABLED
+          - DISABLED_BY_LINK_FLAP_DET
+          title: portAdminState
+          type: string
+        thresholdExceeded:
+          format: uint64
+          minimum: 0
+          title: thresholdExceeded
+          type: integer
+        totalLinkFlaps:
+          minimum: 0
+          title: totalLinkFlaps
+          type: integer
+      title: LinkFlapDetectionState_inner
+      type: object
     LldpChassisId:
       maxLength: 255
       minLength: 1
@@ -2954,6 +4361,21 @@ components:
       - timeMark
       title: LldpNeighborKey
       type: object
+    LldpNeighborKeyPerPort:
+      properties:
+        index:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          readOnly: true
+          title: index
+          type: integer
+        timeMark:
+          readOnly: true
+          title: timeMark
+          type: integer
+      title: LldpNeighborKeyPerPort
+      type: object
     LldpNeighborManagementAddress:
       properties:
         address:
@@ -2977,6 +4399,11 @@ components:
       - addressSubtype
       title: LldpNeighborManagementAddress
       type: object
+    LldpNeighborPerPort:
+      allOf:
+      - $ref: '#/components/schemas/LldpNeighborKeyPerPort'
+      - $ref: '#/components/schemas/LldpNeighborBasic'
+      title: LldpNeighborPerPort
     LldpNeighborXMed:
       properties:
         capCurrent:
@@ -3207,6 +4634,19 @@ components:
       allOf:
       - $ref: '#/components/schemas/LldpState_allOf'
       title: LldpState
+    LldpStatePerPort:
+      allOf:
+      - $ref: '#/components/schemas/LldpStatePerPort_allOf'
+      title: LldpStatePerPort
+    LldpStatePerPort_allOf:
+      properties:
+        neighbors:
+          items:
+            $ref: '#/components/schemas/LldpNeighborPerPort'
+          title: neighbors
+          type: array
+      title: LldpStatePerPort_allOf
+      type: object
     LldpState_allOf:
       properties:
         neighbors:
@@ -3319,6 +4759,14 @@ components:
       pattern: ^([0-9A-Fa-f]{2}[:]){5}([0-9A-Fa-f]{2})$
       title: baseMacAddress
       type: string
+    MediaType:
+      default: COPPER
+      enum:
+      - COPPER
+      - FIBER
+      - OTHER
+      title: MediaType
+      type: string
     MgmtInterfaceSettings:
       properties:
         addresses:
@@ -3350,6 +4798,207 @@ components:
       type: object
     MgmtOobName:
       type: string
+    MlagPeerBasic:
+      properties:
+        peerIpAddress:
+          $ref: '#/components/schemas/MlagPeerBasicIpAddress'
+      title: MlagPeerBasic
+      type: object
+    MlagPeerBasicIpAddress:
+      anyOf:
+      - $ref: '#/components/schemas/Ipv4Address'
+      - $ref: '#/components/schemas/Ipv6Address'
+      discriminator:
+        mapping:
+          IPv4: '#/components/schemas/Ipv4Address'
+          IPv6: '#/components/schemas/Ipv6Address'
+        propertyName: ipAddressType
+      properties:
+        ipAddressType:
+          enum:
+          - IPv4
+          - IPv6
+          type: string
+      title: MlagPeerBasicIpAddress
+      type: object
+    MlagPeerChkptState:
+      enum:
+      - UNKNOWN
+      - DOWN
+      - UP
+      title: MlagPeerChkptState
+      type: string
+    MlagPeerCounters:
+      properties:
+        deleteMacAddressRx:
+          title: deleteMacAddressRx
+          type: integer
+        deleteMacAddressTx:
+          title: deleteMacAddressTx
+          type: integer
+        dialectNegotiateRx:
+          title: dialectNegotiateRx
+          type: integer
+        dialectNegotiateTx:
+          title: dialectNegotiateTx
+          type: integer
+        entryUpdateRx:
+          title: entryUpdateRx
+          type: integer
+        entryUpdateTx:
+          title: entryUpdateTx
+          type: integer
+        helloRx:
+          title: helloRx
+          type: integer
+        helloTimeouts:
+          title: helloTimeouts
+          type: integer
+        helloTx:
+          title: helloTx
+          type: integer
+        igmpRx:
+          title: igmpRx
+          type: integer
+        igmpTx:
+          title: igmpTx
+          type: integer
+        learnMacAddressRx:
+          title: learnMacAddressRx
+          type: integer
+        learnMacAddressTx:
+          title: learnMacAddressTx
+          type: integer
+        macAddressAgeoutRx:
+          title: macAddressAgeoutRx
+          type: integer
+        macAddressAgeoutTx:
+          title: macAddressAgeoutTx
+          type: integer
+        macAddressExpiredRx:
+          title: macAddressExpiredRx
+          type: integer
+        macAddressExpiredTx:
+          title: macAddressExpiredTx
+          type: integer
+        mltTableSyncRequestRx:
+          title: mltTableSyncRequestRx
+          type: integer
+        mltTableSyncRequestTx:
+          title: mltTableSyncRequestTx
+          type: integer
+        mltTableSyncRx:
+          title: mltTableSyncRx
+          type: integer
+        mltTableSyncTx:
+          title: mltTableSyncTx
+          type: integer
+        pollCountHighWatermark:
+          title: pollCountHighWatermark
+          type: integer
+        portDownRx:
+          title: portDownRx
+          type: integer
+        portDownTx:
+          title: portDownTx
+          type: integer
+        portUpdateRx:
+          title: portUpdateRx
+          type: integer
+        portUpdateTx:
+          title: portUpdateTx
+          type: integer
+        requestMacTableRx:
+          title: requestMacTableRx
+          type: integer
+        requestMacTableTx:
+          title: requestMacTableTx
+          type: integer
+        sendMacAddressRx:
+          title: sendMacAddressRx
+          type: integer
+        sendMacAddressTx:
+          title: sendMacAddressTx
+          type: integer
+        smltDownRx:
+          title: smltDownRx
+          type: integer
+        smltDownTx:
+          title: smltDownTx
+          type: integer
+        smltUpRx:
+          title: smltUpRx
+          type: integer
+        smltUpTx:
+          title: smltUpTx
+          type: integer
+        transactionQueueHighWatermark:
+          title: transactionQueueHighWatermark
+          type: integer
+        unknownMessageRx:
+          title: unknownMessageRx
+          type: integer
+        updateResponseRx:
+          title: updateResponseRx
+          type: integer
+        updateResponseTx:
+          title: updateResponseTx
+          type: integer
+      title: MlagPeerCounters
+      type: object
+    MlagPeerId:
+      properties:
+        peerId:
+          title: peerId
+          type: string
+      title: MlagPeerId
+      type: object
+    MlagPeerState:
+      allOf:
+      - $ref: '#/components/schemas/MlagPeerId'
+      - $ref: '#/components/schemas/MlagPeerBasic'
+      - $ref: '#/components/schemas/MlagPeerStateObject'
+      title: MlagPeerState
+    MlagPeerStateList:
+      items:
+        $ref: '#/components/schemas/MlagPeerState'
+      type: array
+    MlagPeerStateObject:
+      properties:
+        chkptState:
+          $ref: '#/components/schemas/MlagPeerChkptState'
+        counters:
+          $ref: '#/components/schemas/MlagPeerCounters'
+        localIdentifier:
+          title: localIdentifier
+          type: string
+        localIpAddress:
+          $ref: '#/components/schemas/MlagPeerStateObject_localIpAddress'
+        localVlanId:
+          format: int32
+          title: localVlanId
+          type: integer
+        mltVistState:
+          enum:
+          - NORMAL_MLT
+          - VIRTUAL_IST_MLT
+          title: mltVistState
+          type: string
+        peerIdentifier:
+          title: peerIdentifier
+          type: string
+        smltSplitBeb:
+          enum:
+          - PRIMARY
+          - SECONDARY
+          title: smltSplitBeb
+          type: string
+      title: MlagPeerStateObject
+      type: object
+    MlagPeerStateObject_localIpAddress:
+      allOf:
+      - $ref: '#/components/schemas/GeneralIpAddress'
+      title: MlagPeerStateObject_localIpAddress
     NtpServer:
       properties:
         enabled:
@@ -3394,6 +5043,16 @@ components:
           type: string
       title: NtpSettingsByVr
       type: object
+    OpenApiCapabilities:
+      properties:
+        appMaxRequestCount:
+          title: appMaxRequestCount
+          type: integer
+        perClientMaxRequestCount:
+          title: perClientMaxRequestCount
+          type: integer
+      title: OpenApiCapabilities
+      type: object
     OperationStatus:
       enum:
       - UP
@@ -3437,6 +5096,130 @@ components:
       readOnly: true
       title: OperationStatus
       type: string
+    PingInterfaceSettings:
+      anyOf:
+      - $ref: '#/components/schemas/PingInterfaceSettingsGigabitEthernet'
+      - $ref: '#/components/schemas/PingInterfaceSettingsTunnel'
+      - $ref: '#/components/schemas/PingInterfaceSettingsVlan'
+      discriminator:
+        mapping:
+          GIGABITETHERNET: '#/components/schemas/PingInterfaceSettingsGigabitEthernet'
+          TUNNEL: '#/components/schemas/PingInterfaceSettingsTunnel'
+          VLAN: '#/components/schemas/PingInterfaceSettingsVlan'
+        propertyName: interfaceType
+      properties:
+        interfaceType:
+          $ref: '#/components/schemas/InterfaceType'
+      title: PingInterfaceSettings
+    PingInterfaceSettingsGigabitEthernet:
+      properties:
+        port:
+          pattern: ^((\d{1,3}):(\d{1,3}):?(\d{1,2})?|(\d{1,3}):(s\d)|ge\d{1,3}|wifi\d{1,3}|wifi\d{1,2}\.\d|([1-8]:)?mgmt|([1-8]):(stack[1-2])|eth(\d{0,7})|pse\d{1,3}|agg0|red0|cpp)$
+          title: PortName
+          type: string
+      title: PingInterfaceSettingsGigabitEthernet
+      type: object
+    PingInterfaceSettingsTunnel:
+      properties:
+        tunnelId:
+          maximum: 2000
+          minimum: 1
+          title: tunnelId
+          type: integer
+      title: PingInterfaceSettingsTunnel
+      type: object
+    PingInterfaceSettingsVlan:
+      properties:
+        vlanId:
+          maximum: 4095
+          minimum: 1
+          title: vlanId
+          type: integer
+      title: PingInterfaceSettingsVlan
+      type: object
+    PingResponseCommandExecution:
+      properties:
+        icmpPackets:
+          items:
+            $ref: '#/components/schemas/IcmpPacketResponse'
+          title: icmpPackets
+          type: array
+        isTimeout:
+          title: isTimeout
+          type: boolean
+        packetLoss:
+          title: packetLoss
+          type: string
+        packetsReceived:
+          title: packetsReceived
+          type: integer
+        packetsTransmitted:
+          title: packetsTransmitted
+          type: integer
+        result:
+          enum:
+          - SUCCESS
+          - FAIL
+          title: result
+          type: string
+        time:
+          title: time
+          type: integer
+      title: PingResponseCommandExecution
+      type: object
+    PingSettings:
+      properties:
+        count:
+          default: 1
+          maximum: 65535
+          minimum: 1
+          title: count
+          type: integer
+        datasize:
+          maximum: 65507
+          minimum: 0
+          title: datasize
+          type: integer
+        interface:
+          $ref: '#/components/schemas/PingInterfaceSettings'
+        managementType:
+          enum:
+          - OOB
+          - VLAN
+          - CLIP
+          - AUTO
+          title: managementType
+          type: string
+        scopeId:
+          maximum: 9999
+          minimum: 1
+          title: scopeId
+          type: integer
+        serviceProbeInstance:
+          minimum: 1
+          title: serviceProbeInstance
+          type: integer
+        sourceIpAddress:
+          $ref: '#/components/schemas/GeneralIpAddress'
+        timeoutInterval:
+          default: 5
+          maximum: 120
+          minimum: 1
+          title: timeoutInterval
+          type: integer
+        transmissionInterval:
+          default: 1
+          maximum: 60
+          minimum: 1
+          title: transmissionInterval
+          type: integer
+        vrf:
+          maxLength: 32
+          minLength: 1
+          title: vrf
+          type: string
+      title: PingSettings
+      type: object
     PoeDeviceType:
       enum:
       - NONE
@@ -3445,6 +5228,112 @@ components:
       - UNKNOWN
       title: PoeDeviceType
       type: string
+    PortCapability:
+      properties:
+        capabilities:
+          $ref: '#/components/schemas/PortCapability_capabilities'
+        port:
+          pattern: ^((\d{1,3}):(\d{1,3}):?(\d{1,2})?|(\d{1,3}):(s\d)|ge\d{1,3}|wifi\d{1,3}|wifi\d{1,2}\.\d|([1-8]:)?mgmt|([1-8]):(stack[1-2])|eth(\d{0,7})|pse\d{1,3}|agg0|red0|cpp)$
+          title: PortName
+          type: string
+      title: PortCapability
+      type: object
+    PortCapability_capabilities:
+      properties:
+        autoNegOffSupportedSpeedDuplexList:
+          items:
+            $ref: '#/components/schemas/AutoNegotiationAdvertisements'
+          title: autoNegOffSupportedSpeedDuplexList
+          type: array
+        autoNegOnSupportedAdvList:
+          items:
+            $ref: '#/components/schemas/AutoNegotiationAdvertisements'
+          title: autoNegOnSupportedAdvList
+          type: array
+        autoNegotiation:
+          enum:
+          - CONFIGURABLE
+          - 'ON'
+          - 'OFF'
+          title: autoNegotiation
+          type: string
+        channelizationSupport:
+          default: false
+          title: channelizationSupport
+          type: boolean
+        channelizedSubPorts:
+          items:
+            $ref: '#/components/schemas/PortPartitions'
+          title: channelizedSubPorts
+          type: array
+        configurable:
+          title: configurable
+          type: boolean
+        connectorType:
+          enum:
+          - RJ45
+          - SFP
+          - SFP+
+          - SFP28
+          - SFP-DD
+          - QSFP
+          - QSFP+
+          - QSFP28
+          - QSFP56
+          - QSFP-DD
+          - QSFP-DD8800
+          - RJ45_SFP_COMBO
+          - RJ45_SFP_PLUS_COMBO
+          title: connectorType
+          type: string
+        ddiSupported:
+          title: ddiSupported
+          type: boolean
+        loopbackPort:
+          default: false
+          title: loopbackPort
+          type: boolean
+        macsecSupported:
+          enum:
+          - INTERNAL
+          - EXTERNAL_ADAPTER_REQUIRED
+          - NONE
+          title: macsecSupported
+          type: string
+        managementPort:
+          default: false
+          title: managementPort
+          type: boolean
+        mediaTypes:
+          items:
+            $ref: '#/components/schemas/MediaType'
+          title: MediaTypeList
+          type: array
+        poeMaxClassification:
+          enum:
+          - AF
+          - AF_HIGH
+          - AT
+          - BT_TYPE3
+          - BT_TYPE4
+          - PRE_AT
+          - PRE_BT
+          title: poeMaxClassification
+          type: string
+        poeMaxPower:
+          minimum: 30000
+          title: poeMaxPower
+          type: integer
+        reservedPort:
+          default: false
+          title: reservedPort
+          type: boolean
+        vimPort:
+          default: false
+          title: vimPort
+          type: boolean
+      title: PortCapability_capabilities
+      type: object
     PortLldpLocation:
       properties:
         civicAddress:
@@ -3492,6 +5381,136 @@ components:
       - 4X100G
       title: PortPartitions
       type: string
+    PortType:
+      enum:
+      - ACCESS
+      - TRUNK
+      title: PortType
+      type: string
+    PortVlanLagSettings:
+      properties:
+        allowedVlans:
+          items:
+            format: int32
+            type: integer
+          title: allowedVlans
+          type: array
+        dynamicVlans:
+          items:
+            format: int32
+            type: integer
+          readOnly: true
+          title: dynamicVlans
+          type: array
+        portType:
+          $ref: '#/components/schemas/PortType'
+        portVlan:
+          format: int32
+          title: portVlan
+          type: integer
+        pvlan:
+          enum:
+          - NONE
+          - ISOLATED
+          - PROMISCUOUS
+          - TRUNK
+          title: pvlan
+          type: string
+        untaggedEgress:
+          default: false
+          title: untaggedEgress
+          type: boolean
+      title: PortVlanLagSettings
+      type: object
+    PortVlanLogicalInterfaceSettings:
+      properties:
+        allowedVlans:
+          items:
+            format: int32
+            type: integer
+          title: allowedVlans
+          type: array
+        dynamicVlans:
+          items:
+            format: int32
+            type: integer
+          readOnly: true
+          title: dynamicVlans
+          type: array
+        portType:
+          $ref: '#/components/schemas/PortType'
+      title: PortVlanLogicalInterfaceSettings
+      type: object
+    PortVlanReadInterfaceSettings:
+      properties:
+        interfaceName:
+          title: interfaceName
+          type: string
+        interfaceSettings:
+          $ref: '#/components/schemas/PortVlanSettingsPerInterface'
+        interfaceType:
+          $ref: '#/components/schemas/IfType'
+      title: PortVlanReadInterfaceSettings
+      type: object
+    PortVlanReadSettings:
+      properties:
+        portName:
+          pattern: ^((\d{1,3}):(\d{1,3}):?(\d{1,2})?|(\d{1,3}):(s\d)|ge\d{1,3}|wifi\d{1,3}|wifi\d{1,2}\.\d|([1-8]:)?mgmt|([1-8]):(stack[1-2])|eth(\d{0,7})|pse\d{1,3}|agg0|red0|cpp)$
+          title: PortName
+          type: string
+        portSettings:
+          $ref: '#/components/schemas/PortVlanWriteSettings'
+      title: PortVlanReadSettings
+      type: object
+    PortVlanSettingsPerInterface:
+      anyOf:
+      - $ref: '#/components/schemas/PortVlanWriteSettings'
+      - $ref: '#/components/schemas/PortVlanLagSettings'
+      - $ref: '#/components/schemas/PortVlanLogicalInterfaceSettings'
+      title: PortVlanSettingsPerInterface
+      type: object
+    PortVlanWriteSettings:
+      properties:
+        allowedVlans:
+          items:
+            format: int32
+            type: integer
+          type: array
+        dynamicVlans:
+          items:
+            format: int32
+            type: integer
+          readOnly: true
+          type: array
+        isBrouter:
+          default: false
+          readOnly: true
+          type: boolean
+        portType:
+          $ref: '#/components/schemas/PortType'
+        portVlan:
+          format: int32
+          type: integer
+        pvlan:
+          enum:
+          - NONE
+          - ISOLATED
+          - PROMISCUOUS
+          - TRUNK
+          type: string
+        spbMcastEnabled:
+          default: false
+          type: boolean
+        untaggedEgress:
+          default: false
+          type: boolean
+      title: PortVlanWriteSettings
+      type: object
+    PortsCapability:
+      items:
+        $ref: '#/components/schemas/PortCapability'
+      title: ports
+      type: array
     PowerPriority:
       enum:
       - CRITICAL
@@ -3599,6 +5618,30 @@ components:
           title: notifyViewName
           type: string
       title: SnmpAccess
+      type: object
+    SnmpCommonSettings:
+      properties:
+        contact:
+          maxLength: 255
+          minLength: 0
+          title: contact
+          type: string
+        engineId:
+          pattern: ^([0-9A-Fa-f]{2}:){0,27}[0-9A-Fa-f]{2}$
+          title: engineId
+          type: string
+          x-fe-readOnly: true
+        location:
+          maxLength: 255
+          minLength: 0
+          title: location
+          type: string
+        name:
+          maxLength: 255
+          minLength: 0
+          title: name
+          type: string
+      title: SnmpCommonSettings
       type: object
     SnmpGetGroup:
       allOf:
@@ -4159,6 +6202,93 @@ components:
       - $ref: '#/components/schemas/SystemSettings'
       - $ref: '#/components/schemas/CardList'
       title: SystemState
+    TracerouteResponseCommandExecution:
+      items:
+        $ref: '#/components/schemas/TracerouteResponseHop'
+      type: array
+    TracerouteResponseHop:
+      properties:
+        hopNumber:
+          title: hopNumber
+          type: integer
+        servers:
+          items:
+            $ref: '#/components/schemas/TracerouteResponseHopServer'
+          title: servers
+          type: array
+      title: TracerouteResponseHop
+      type: object
+    TracerouteResponseHopServer:
+      properties:
+        probePackets:
+          items:
+            $ref: '#/components/schemas/TracerouteResponseProbePacket'
+          title: probePackets
+          type: array
+        serverIpAddr:
+          $ref: '#/components/schemas/GeneralPingHostOrIp'
+        serverName:
+          title: serverName
+          type: string
+      title: TracerouteResponseHopServer
+      type: object
+    TracerouteResponseProbePacket:
+      properties:
+        RTT:
+          title: RTT
+          type: string
+        annotation:
+          pattern: ^!.*
+          title: annotation
+          type: string
+      title: TracerouteResponseProbePacket
+      type: object
+    TracerouteSettings:
+      properties:
+        TTL:
+          maximum: 255
+          minimum: 0
+          title: TTL
+          type: integer
+        managementType:
+          enum:
+          - OOB
+          - VLAN
+          - CLIP
+          - AUTO
+          title: managementType
+          type: string
+        probePacketSize:
+          maximum: 1176
+          minimum: 1
+          title: probePacketSize
+          type: integer
+        probesPerTTL:
+          default: 3
+          maximum: 255
+          minimum: 1
+          title: probesPerTTL
+          type: integer
+        sourceIpAddress:
+          $ref: '#/components/schemas/GeneralIpAddress'
+        udpPort:
+          maximum: 65535
+          minimum: 1
+          title: udpPort
+          type: integer
+        vrf:
+          maxLength: 32
+          minLength: 1
+          title: vrf
+          type: string
+        waitTime:
+          default: 5
+          maximum: 255
+          minimum: 1
+          title: waitTime
+          type: integer
+      title: TracerouteSettings
+      type: object
     TransceiverCableLength:
       enum:
       - 100M
@@ -4799,6 +6929,22 @@ components:
       - VRF
       title: VrType
       type: string
+    VrfCreateObject:
+      properties:
+        ipRoutingEnabled:
+          title: ipRoutingEnabled
+          type: boolean
+        name:
+          maxLength: 32
+          minLength: 1
+          title: name
+          type: string
+        vrType:
+          $ref: '#/components/schemas/VrType'
+      required:
+      - name
+      title: VrfCreateObject
+      type: object
     VrfIdentifier:
       properties:
         dynamic:
@@ -4858,3 +7004,13 @@ components:
           type: array
       title: VrfWithVlanSummary_allOf
       type: object
+  securitySchemes:
+    basicAuth:
+      scheme: basic
+      type: http
+      x-basicInfoFunc: openapi_server.controllers.security_controller_.info_from_basicAuth
+    cookieAuth:
+      in: cookie
+      name: x-auth-token
+      type: apiKey
+      x-apikeyInfoFunc: openapi_server.controllers.security_controller_.info_from_cookieAuth

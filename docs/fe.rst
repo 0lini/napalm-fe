@@ -10,10 +10,11 @@ both transports have the data.
 Minimum Version
 ~~~~~~~~~~~~~~~
 
-``fe``: Fabric Engine 9.3.1 with a Premier (or Pilot / Extreme Platform ONE)
-license: the driver uses only the switch's OpenAPI, which older releases
-do not have (9.1 / 9.2: no ``openapi`` command; 9.3.0: refused for the
-license of the image). ``fe_ssh``: SSH access, no license.
+``fe``: Fabric Engine 9.3.1 - the driver uses the switch's OpenAPI, which
+older releases do not have (9.1 / 9.2: no ``openapi`` command; 9.3.0: refused
+for the license of the image). From 9.4.2 the API needs no license; before
+that a Premier (or Pilot / Extreme Platform ONE) license. ``fe_ssh``: SSH
+access, no license.
 
 Tested: Fabric Engine 9.4.0.0 (GNS3 VMs of Extreme, 2026-12-05): NAPALM's
 getter suite against two switches with both drivers, both drivers compared
@@ -33,9 +34,10 @@ take a few minutes until it answers (``show application openapi``:
 ``Server State Local Port : Enabled``).
 
 The driver gets a token (``POST /v0/operation/auth-token/:generate``,
-valid 24 hours) on ``open()`` and renews it once when it expires. It only
-reads JSON from the API's GET endpoints and uses its ping / traceroute
-operations. Configuration management uses an SSH session, opened on first
+valid 24 hours) on ``open()`` and renews it once when it expires. It reads
+JSON from the API's GET endpoints, uses its ping / traceroute operations,
+and sends ``show`` commands through its CLI operation for what the API has
+no endpoint for. Configuration management uses an SSH session, opened on first
 use (`Configuration management`_).
 
 
@@ -92,12 +94,37 @@ Method                           OpenAPI request (GET unless noted, below ``/res
 ``is_alive``                     ``v0/state/capabilities/openapi``
 ================================ ==========================================================
 
-Not implemented, because the API has no such data (Fabric Engine 9.4 schema
-0.2.0, searched completely): interface counters, CPU, memory and
-temperature (only in the telemetry the switch pushes to its own agent,
-``subscription/stats``), BGP, NTP state and NTP peers, transceivers of the
-tested VM, the configuration as text (``get_config``); ``cli()`` would need
-the CLI (``fe_ssh`` has all of them).
+The API has no endpoint for the following (Fabric Engine 9.4 schema 0.2.0,
+searched completely; counters and CPU are only in the telemetry the switch
+pushes to its own agent). The driver gets them from ``show`` commands
+through the API's CLI operation (``POST v0/operation/system/cli``), with the
+parsers of ``fe_ssh`` and the same results; no SSH session is needed:
+
+================================ ==========================================================
+Method                           CLI commands (through the API)
+================================ ==========================================================
+``get_environment``              temperature, CPU, memory: ``show sys-info``,
+                                 ``show khi performance cpu``, ``... memory``
+``get_interfaces_counters``      ``show interfaces gigabitEthernet statistics``,
+                                 ``... statistics verbose``, ``... error``
+``get_bgp_neighbors``,           ``show ip bgp summary``, ``show ip bgp neighbors``,
+``get_bgp_neighbors_detail``     ``... <peer> routes``, ``... <peer> advertised-routes``
+``get_bgp_config``               ``show running-config``
+``get_ntp_stats``                ``show ntp statistics``
+``get_config``                   ``show running-config [verbose]``,
+                                 ``show boot config choice``, ``more <file>``
+``cli``                          the commands it is given
+================================ ==========================================================
+
+``cli()`` returns the output of each command (a CLI error as output). It
+refuses commands that ask for a password (``username ...``, ``cli password
+...``): the operation cannot answer the prompt, and Fabric Engine 9.4
+crashed on one. The operation rejects pipes (``| include``).
+:code:`startup_config_file` is the file ``get_config`` returns as
+``startup`` (default: the boot configuration).
+
+Not implemented: NTP peers (Fabric Engine has NTP servers only), optics (no
+data from the tested VM).
 
 
 Interface names
@@ -144,8 +171,8 @@ case, as the switch stores them, and there is no route distinguisher.
 Other getters
 _____________
 
-* ``get_environment`` has fans and power supplies only; ``temperature`` and
-  ``cpu`` are empty, ``memory`` is -1 (not in the API).
+* ``get_environment``: fans and power supplies from the API, with the PSU's
+  capacity and output; temperature, CPU and memory from the CLI.
 * ``get_snmp_information`` returns the SNMPv1/v2c community strings in plain
   text, once per context (``public``, ``public::1``, ...).
 * ``get_vlans`` also lists the internal VLANs ``show vlan basic`` hides
@@ -234,10 +261,11 @@ Method                           CLI commands
 
 Differences from ``fe``, because the CLI shows other data than the API:
 
-* ``get_environment``: also temperature (sensors without a description are
-  ``Sensor <n>``), CPU (current utilization per slot) and memory (bytes,
-  summed over all slots; ``available_ram`` is the total). Names as the CLI
-  shows them (``Tray 1 Fan 1``, ``Ps#1``); no PSU capacity / output (-1).
+* ``get_environment``: fans and power supplies with the names the CLI shows
+  (``Tray 1 Fan 1``, ``Ps#1``) and without PSU capacity / output (-1).
+  Temperature sensors without a description are ``Sensor <n>``; CPU is the
+  current utilization per slot, memory in bytes, summed over all slots
+  (``available_ram`` is the total) - these are the same in ``fe``.
 * ``get_interfaces``: ``last_flapped`` is the time since the port's last
   state change (``Port State`` of ``show interfaces gigabitEthernet``; at
   boot for a port that never changed since), measured with the switch's clock
@@ -337,8 +365,7 @@ NetBox discovery
 ~~~~~~~~~~~~~~~~
 
 NetBox Labs' discovery agent (orb-agent, ``device_discovery`` backend) finds
-installed NAPALM community drivers; use the driver ``fe`` (or ``fe_ssh``,
-which also gives the configuration for ``capture_running_config``). Besides
+installed NAPALM community drivers; use the driver ``fe`` or ``fe_ssh``. Besides
 NAPALM's getters it calls optional ones when a driver has them, and both
 drivers have these three:
 
@@ -403,9 +430,8 @@ policy::
               password: ${FE_PASSWORD}
 
 Ports are typed by their speed (``get_interfaces``; a port without link by its
-highest supported speed). ``fe`` has no ``get_config``, so
-``capture_running_config`` only logs ``Error getting config: Fabric Engine's
-OpenAPI has no configuration as text``.
+highest supported speed). Both drivers return the configuration for
+``capture_running_config``.
 
 Platform: orb-agent names it ``<DRIVER> <os_version>`` (``FE 9.4.0.0``,
 ``FE_SSH 9.4.0.0``, one platform per release); a driver cannot choose this name. Set

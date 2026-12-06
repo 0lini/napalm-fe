@@ -1,0 +1,33 @@
+
+====================================================================================================
+                           BGP Summary - GlobalRouter
+====================================================================================================
+
+	                             BGP version - 4
+	                                local-as - 65001
+	                              Identifier - 249.144.1.0
+	                          Decision state - Idle
+	           The total number of routes is   7
+
+
+BGP NEIGHBOR INFO :
+
+   NEIGHBOR       RMTAS     STATE    HLDTM  KPALV  HLDCFG KPCFG   WGHT  CONRTY ADVINT UPTime
+-----------------------------------------------------------------------------------------------------------------
+192.0.2.10       65010        Established 180   60    180    60    100   120    5     0 day(s), 00:00:28
+192.0.2.99       65099        Connect     0     0     180    60    100   120    5     0 day(s), 00:00:00
+192.0.2.2        65002        Established 180   60    180    60    100   120    5     0 day(s), 00:00:38
+Total bgp neighbors: 3
+
+BGP CONFEDERATION INFO :
+confederation identifier 0
+confederation peer as 
+
+
+BGP NETWORK INFO :
+
+====================================================================================================
+                          BGP Networks - GlobalRouter
+====================================================================================================
+
+

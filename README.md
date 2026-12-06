@@ -10,13 +10,14 @@ values where both have the data:
 
 | Driver   | Transport | Needs |
 |----------|-----------|-------|
-| `fe`     | the switch's native **OpenAPI** (HTTPS, JSON) | Fabric Engine 9.3.1 or later, a **Premier license**, `openapi local-mgmt enable` |
+| `fe`     | the switch's native **OpenAPI** (HTTPS; JSON, and its CLI operation for what it has no endpoint for) | Fabric Engine 9.3.1 or later, `openapi local-mgmt enable`; before 9.4.2 a **Premier license** |
 | `fe_ssh` | **SSH** (Netmiko, CLI `show` commands) | SSH access; no license |
 
-A switch can be addressed by name or address. `fe_ssh` also has what only the CLI shows: interface counters, CPU / memory /
-temperature, BGP, NTP state, the configuration as text and `cli()`. `fe` has
-what only the API shows: SNMP community strings, the encrypted account
-secrets, PSU capacity and output. Both have **configuration management**
+A switch can be addressed by name or address. Both drivers have every
+getter; `fe` reads counters, CPU / memory / temperature, BGP, NTP state and
+the configuration as text through the API's CLI operation, without an SSH
+session. Only `fe` has what only the API shows: SNMP community strings, the
+encrypted account secrets, PSU capacity and output. Both have **configuration management**
 (merge, replace, rollback, commit confirm) over SSH - `fe` opens an SSH
 session for it. Tested on Fabric Engine 9.4.0.0 (GNS3 VMs), both drivers.
 Details in [docs/fe.rst](docs/fe.rst).
@@ -64,17 +65,14 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 
 ## Support matrix
 
-Both drivers: `get_facts`, `get_environment` (`fe`: fans and power supplies
-only), `get_interfaces` (ports, MLTs and IP interfaces), `get_interfaces_ip`,
+Both drivers: `get_facts`, `get_environment`, `get_interfaces` (ports, MLTs
+and IP interfaces), `get_interfaces_ip`, `get_interfaces_counters`,
 `get_lldp_neighbors`, `get_lldp_neighbors_detail`, `get_arp_table`,
-`get_mac_address_table`, `get_vlans`, `get_ntp_servers`,
+`get_mac_address_table`, `get_vlans`, `get_ntp_servers`, `get_ntp_stats`,
 `get_snmp_information`, `get_network_instances`, `get_users`,
-`get_ipv6_neighbors_table`, `get_route_to`, `is_alive`; `ping` and
-`traceroute`.
-
-Only `fe_ssh`: `get_interfaces_counters`, `get_bgp_neighbors`,
-`get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_ntp_stats`,
-`get_config`, `cli`.
+`get_ipv6_neighbors_table`, `get_route_to`, `get_bgp_neighbors`,
+`get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_config`,
+`cli`, `is_alive`; `ping` and `traceroute`.
 
 Configuration management (both): `load_merge_candidate`,
 `load_replace_candidate`, `compare_config`, `commit_config` (with

@@ -12,12 +12,17 @@ code, the safety rules, and what was found out about the switch.
 them with other NAPALM drivers in code or docs):
 
 - `fe` (`FEDriver`): getters from the switch's native OpenAPI - JSON from GET
-  endpoints and the ping / traceroute operations.
+  endpoints, the ping / traceroute operations and, for what the API has no
+  endpoint for, `show` commands through its CLI operation (the user's
+  decision, 2026-12-06: do not wait for an endpoint).
 - `fe_ssh` (`FESSHDriver`, package `napalm_fe_ssh` so that
   `get_network_driver("fe_ssh")` finds it): SSH (Netmiko `extreme_vsp`) and
   the CLI's `show` commands; the same getters, names and values as `fe`
-  where the CLI has the data, plus counters, CPU / memory / temperature,
-  BGP, NTP stats, `get_config` and `cli()`.
+  where the CLI has the data.
+- `cli_getters.py` (`CliGetters`, mixin of both): the getters that only
+  exist as CLI text - counters, CPU / memory / temperature, BGP, NTP stats,
+  `get_config`, `cli()`. `fe_ssh` runs their commands over SSH, `fe`
+  through the API's CLI operation.
 - Configuration management in both (`config.py`): merge, replace through
   `boot config choice` + reboot, rollback, commit confirm, all over SSH /
   SCP; `fe` opens SSH on first use.
@@ -57,12 +62,13 @@ VLAN keys, timeouts in a merge). Its plan for an API-only layout is
 | `src/napalm_fe/fe.py` | `FEDriver` (`fe`): connection and getters |
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (name lookup, token, GET, POST operations, `Date` header, TLS retry) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
-| `src/napalm_fe/fe_ssh.py` | `FESSHDriver` (`fe_ssh`): connection, getters, `cli()` |
+| `src/napalm_fe/fe_ssh.py` | `FESSHDriver` (`fe_ssh`): connection, getters |
+| `src/napalm_fe/cli_getters.py` | `CliGetters` (mixin): the getters that read CLI text in both drivers, `cli()`, `get_config` |
 | `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output; also the merge diff and log entries |
 | `src/napalm_fe/config.py` | `ConfigManagement` (mixin): CLI primitives (`_send_command`, `_show`, `_confirm`, `_send_config`) and merge / replace / rollback / commit confirm |
 | `src/napalm_fe/file_transfer.py` | `ExtremeVspFileTransfer` (Netmiko SCP class for Fabric Engine) |
 | `src/napalm_fe_ssh/__init__.py` | What `get_network_driver("fe_ssh")` imports |
-| `test/unit/` | `fe`: `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations |
+| `test/unit/` | `fe`: `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has |
 | `test/ssh/` | `fe_ssh`: `mocked_data/<test>/<case>/<command>.txt` (with the banner) + `expected_result.json`; `test_config.py` tests the configuration management of both drivers with a fake CLI session |
 | `docs/fe.rst` | User docs in the format of NAPALM's `docs/support/<driver>.rst`; keep in sync with the code |
 
@@ -80,8 +86,10 @@ Run all of them before every commit and only commit when they pass (use
 
 ## Conventions
 
-- `fe` getters read GET endpoints only. A getter whose data no GET endpoint
-  has stays unimplemented in `fe` (`NotImplementedError`; `fe_ssh` has it).
+- `fe` getters read GET endpoints where the API has the data. What it has
+  no endpoint for goes into `cli_getters.py`: a `show` command and a parser
+  in `cli_parsers.py`, used by both drivers (`fe` sends it through the API's
+  CLI operation). A parser needs the command's real output first.
 - `fe_ssh` getters send `show` commands only (and `ping` / `traceroute`,
   `more` of the startup config). Configuration changes only in `config.py`.
 - Same names and values in both drivers where both have the data;
@@ -169,7 +177,8 @@ Fabric Engine 9.4.0.0 unless a release is named.
   9.1 / 9.2 have no `openapi` command, the 9.3.0.0 GNS3 image refuses it
   (`Software License Violation`). Enabled with `application` / `openapi
   local-mgmt enable`; it then takes up to ~3 minutes until TCP 9443 answers,
-  also after every reboot.
+  also after every reboot. From 9.4.2 the API needs no license (the user's
+  information, 2026-12-06; the lab runs 9.4.0.0).
 - TLS 1.2 and 1.3. A handshake with SNI is ended by the switch (`EOF
   occurred in violation of protocol`; 9.3.2 too, per Extreme's Ansible
   collection), so the driver connects to the name's address. The
@@ -199,7 +208,8 @@ Fabric Engine 9.4.0.0 unless a release is named.
 - No paging needed: `state/route` (3015 routes), `mac-fdb` (712) and
   `ip-arp` (232) came back complete and equal to the CLI without `start` /
   `count` (both parameters work).
-- Not in any GET endpoint (full 9.4 schema searched): interface counters,
+- Not in any GET endpoint (full 9.4 schema searched; `fe` uses the CLI
+  operation for these): interface counters,
   CPU, memory, temperature, BGP, NTP state, the configuration as text, MTU
   of a port (`configuration/forwarding` `l2mtu` is the system MTU), MAC
   addresses of VLAN interfaces. Counters and CPU exist only in the telemetry
@@ -229,10 +239,15 @@ Fabric Engine 9.4.0.0 unless a release is named.
   lab had the storm described below). Traceroute: same path with
   `traceroute`, body `TTL`, `waitTime`; it answers only when it is done,
   `3 * waitTime` seconds per hop without a reply (TTL 30: 180 s).
-- The CLI operation (`POST /v0/operation/system/cli`) is not used by the
-  driver. It returns the CLI's text without the banner, starts in privileged
-  EXEC mode, rejects pipes, answers (y/n) questions itself and counts any
-  output containing "Error" as failed.
+- The CLI operation (`POST /v0/operation/system/cli`, a list of commands):
+  `fe` uses it for `show` commands and `cli()` (`OpenApiSession.cli`,
+  `FEDriver._cli`). It returns the CLI's text without the banner, starts
+  every request in privileged EXEC mode, rejects pipes, answers (y/n)
+  questions itself and counts any output containing "Error" as failed
+  (`statusCode`; the driver checks the text instead). Checked live
+  (2026-12-06): counters, BGP, NTP statistics and both configurations equal
+  `fe_ssh`'s, in 0.1 - 0.4 s each. It is sent once (no retry after a TLS
+  failure), and `_cli` refuses commands that ask for a password.
 - Accounts (`configuration/accounts`): six default accounts plus up to
   seven; secrets are returned encrypted (`********` for accounts created
   later). `POST` ignores `enabled: false` (a `PATCH` with only `enabled`
@@ -399,14 +414,22 @@ there (never in git).
   requests (`config` stops at the first failed line); `capture.py` /
   `capture_ssh.py N <case> [test ...]` write `mocked_data` with the real
   driver - review every value afterwards.
-- Multicast storm (found 2026-12-05): the VMs send a frame to
-  `33:33:00:00:00:16` (an MLD report of srv1) back out of the static MLT it
-  came in on, so one frame circulates between fe1 and fe2 for ever (~3000
-  packets/s, both VMs at 120 % CPU, 110 ms RTT between the switches, half of
-  the packets to srv1 lost, the BGP session to srv1 flapping). srv1 now
-  drops its MLD reports (`tc` filter in `lab.start`). If the lab is slow
-  again: `get_interfaces_counters` twice, look for a multicast rate on 1/1;
-  shutting and enabling ports 1/1-1/2 on one switch removes the frame.
+- IPv6 multicast storm (2026-12-05 / 06): the VMs' data plane floods IPv6
+  multicast frames (destination `33:33:...`: MLD, neighbor discovery, ping
+  to `ff02::1`) without the loop prevention it applies to everything else.
+  With two links between fe1 and fe2 such a frame circulates for ever
+  (~5000 packets/s, both VMs at 120 % CPU, 110 ms RTT, packets to srv1
+  lost, BGP flapping). Experiments: IPv4 broadcast, IPv4 multicast and
+  unknown unicast do not loop; the switches' IPv6 settings (IPv6 on the
+  VLAN, `ipv6 forwarding`) and the fabric link make no difference; one link
+  between the switches: no storm; two plain trunk ports with spanning tree
+  holding one in `Discarding`: storm over both links; static MLT: storm on
+  one member link. Fix: a GNS3 packet filter on both fe1 - fe2 links
+  (`PUT /projects/<p>/links/<id>` `{"filters": {"bpf": ["ether[0:2] ==
+  0x3333"]}}`, stored in the project), so IPv6 multicast never crosses
+  between the switches (the VM has no IPv6 data plane anyway). Diagnosis:
+  `get_interfaces_counters` twice, a multicast rate on 1/1 or 1/2; shutting
+  and enabling ports 1/1-1/2 on one switch removes a circulating frame.
 - vIST test (2026-12-05, configured by hand on fe1 / fe2, not in `labcfg`,
   gone after a restart): VLAN 4000 with I-SID 1004000 and 10.99.0.1 / .2,
   `router isis`: `spbm 1 smlt-peer-system-id <peer's IS-IS system ID>` and

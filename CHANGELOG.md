@@ -7,19 +7,21 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 First release (0.1.0). Requires Python 3.10+ and NAPALM 5; `fe` needs Fabric
-Engine 9.3.1 or later with a Premier license (OpenAPI), `fe_ssh` SSH access.
+Engine 9.3.1 or later (OpenAPI; before 9.4.2 with a Premier license), `fe_ssh`
+SSH access.
 Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
 
 ### Added
 
 - NAPALM driver `fe` for Extreme Networks Fabric Engine (formerly VOSS):
   `get_network_driver("fe")`. The getters use the switch's native OpenAPI
-  (HTTPS, token authentication, JSON).
+  (HTTPS, token authentication, JSON). What the API has no endpoint for -
+  `get_interfaces_counters`, temperature / CPU / memory in
+  `get_environment`, the BGP getters, `get_ntp_stats`, `get_config` and
+  `cli()` - goes through the API's CLI operation, without an SSH session.
 - NAPALM driver `fe_ssh`: the same getters over SSH (Netmiko, CLI `show`
   commands), with the same interface names and values where the CLI has
-  the data, plus `get_interfaces_counters`, temperature / CPU / memory in
-  `get_environment`, `get_bgp_neighbors`, `get_bgp_neighbors_detail`,
-  `get_bgp_config`, `get_ntp_stats`, `get_config` and `cli()`.
+  the data.
 - Configuration management in both drivers (over SSH; `fe` opens the
   session on first use): merge, replace (SCP upload; the candidate becomes
   the primary boot configuration with the configuration before the commit as

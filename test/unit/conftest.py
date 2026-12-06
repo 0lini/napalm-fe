@@ -77,3 +77,12 @@ class FakeOpenApiSession(BaseTestDouble):
         """POST an operation (ping / traceroute): the JSON file of the path."""
         self.requests.append(f"post: {path} {body}")
         return self.read_json_file(self.find_file(self.sanitize_text(path) + ".json"))
+
+    def cli(self, commands, timeout=None):
+        """The CLI operation: the text file of each command (``show sys-info``
+        -> ``show_sys_info.txt``), as the operation returns it (no banner)."""
+        self.requests.append(f"cli: {commands}")
+        return [
+            self.read_txt_file(self.find_file(self.sanitize_text(command) + ".txt"))
+            for command in commands
+        ]

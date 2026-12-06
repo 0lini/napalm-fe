@@ -1,7 +1,8 @@
 """HTTP session for the Fabric Engine OpenAPI.
 
 The switch serves the API at ``https://<switch>:9443/rest/openapi`` once
-``openapi local-mgmt enable`` is configured (Premier license). Requests carry
+``openapi local-mgmt enable`` is configured (before Fabric Engine 9.4.2 that
+needs a Premier license). Requests carry
 a token from ``POST /v0/operation/auth-token/:generate`` in the
 ``X-Auth-Token`` header; it is valid for 24 hours. The schema also has
 ``auth-token/:disable`` and ``:enable``, without a description; they may
@@ -26,7 +27,7 @@ import time
 import warnings
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Optional, Union
+from typing import Any, List, Optional, Union
 
 import requests
 import urllib3
@@ -37,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 BASE_PATH = "/rest/openapi"
 TOKEN_PATH = "/v0/operation/auth-token/:generate"
+CLI_PATH = "/v0/operation/system/cli"
 DEFAULT_PORT = 9443
 
 # Seconds to wait for one of a name's addresses when choosing between them
@@ -147,8 +149,8 @@ class OpenApiSession:
         except _NoReply as exc:
             # not for a refused login (HTTP 401): the API is there
             raise ConnectionException(
-                f"{exc}. The OpenAPI needs Fabric Engine 9.3.1 or later, a Premier (or "
-                "Pilot / Extreme Platform ONE) license and 'openapi local-mgmt enable' "
+                f"{exc}. The OpenAPI needs Fabric Engine 9.3.1 or later (a Premier, Pilot "
+                "or Extreme Platform ONE license before 9.4.2) and 'openapi local-mgmt enable' "
                 "(application mode)"
             ) from exc
 
@@ -180,15 +182,17 @@ class OpenApiSession:
             raise ConnectionException("OpenAPI session is not open, call open() first")
         logger.debug("%s %s%s", method, self.base_url, path)
         kwargs.setdefault("timeout", self.timeout)
+        # a request that may change something is not sent a second time
+        attempts = TLS_ATTEMPTS if kwargs.pop("resend", True) else 1
         # per request: with REQUESTS_CA_BUNDLE / CURL_CA_BUNDLE in the environment
         # requests ignores the session's "verify"
         kwargs.setdefault("verify", self.verify)
-        for attempt in range(1, TLS_ATTEMPTS + 1):
+        for attempt in range(1, attempts + 1):
             try:
                 return self.session.request(method, self.base_url + path, **kwargs)
             except requests.exceptions.SSLError as exc:
                 retry = any(signature in str(exc) for signature in TLS_RETRY_SIGNATURES)
-                if not retry or attempt == TLS_ATTEMPTS:
+                if not retry or attempt == attempts:
                     raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
                 logger.debug("%s %s: TLS error, attempt %d", method, path, attempt)
                 time.sleep(TLS_RETRY_DELAY)
@@ -231,6 +235,36 @@ class OpenApiSession:
             "POST", path, (200, 201, 204), json=body, timeout=timeout or self.timeout
         )
         return response.json() if response.content else None
+
+    def cli(self, commands: List[str], timeout: Optional[int] = None) -> List[str]:
+        """Run CLI commands (``POST /v0/operation/system/cli``) and return
+        the output of each.
+
+        Every request starts in privileged EXEC mode and every command runs
+        (``continue_on_failure``). The output is the CLI's text without the
+        ``Command Execution Time`` banner; pipes (``| include``) are
+        rejected. The reply's ``statusCode`` is not used: the switch counts
+        any output containing "Error" as failed (``show sys-info`` prints
+        ``System Error Info``), so the caller checks the text as it would
+        check CLI output. The request is sent once, also after a TLS
+        failure: a command may change something.
+        """
+        reply = self._call(
+            "POST",
+            CLI_PATH,
+            (200, 207),
+            params={"continue_on_failure": "true"},
+            json=list(commands),
+            timeout=timeout or self.timeout,
+            resend=False,
+        ).json()
+        # errors come with "\r\n" (9.4: "^\r\n% Invalid input ..."), as over SSH: "\n"
+        outputs = [e.get("cliOutput", "").replace("\r\n", "\n") for e in reply.get("data", [])]
+        if len(outputs) != len(commands):
+            raise CommandErrorException(
+                f"OpenAPI CLI returned {len(outputs)} outputs for {len(commands)} commands"
+            )
+        return outputs
 
     @staticmethod
     def _date(response: requests.Response) -> Optional[datetime]:

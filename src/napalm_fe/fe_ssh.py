@@ -11,17 +11,17 @@ OpenAPI driver (``fe``) where the CLI has the same data.
 
 import logging
 import re
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple
 
 from napalm.base import models
 from napalm.base.exceptions import ConnectionClosedException
 from napalm.base.helpers import mac as napalm_mac
-from napalm.base.helpers import sanitize_configs
 from napalm.base.netmiko_helpers import netmiko_args
 from netmiko.exceptions import ReadTimeout
 
 from napalm_fe import cli_parsers as parsers
 from napalm_fe.base import FEDriverBase
+from napalm_fe.cli_getters import CliGetters
 from napalm_fe.config import NETMIKO_DEVICE_TYPE
 
 logger = logging.getLogger(__name__)
@@ -30,29 +30,13 @@ logger = logging.getLogger(__name__)
 # does not have ("Info: No VRF exists with id: 2-511")
 ALL_VRFS = "vrfids 0-512"
 
-# Filters for get_config(sanitized=True). They only match within a line
-# ([ \t] instead of \s) so that they never swallow the following line.
-SANITIZE_FILTERS = {
-    r'^([ \t]*snmp-server community[ \t]+)"?[^"\s]+"?': r"\1<removed>",
-    r'^([ \t]*ntp authentication-key[ \t]+\d+[ \t]+\S+[ \t]+)"?[^"\s]+"?': r"\1<removed>",
-    r'((?<![-\w])key[ \t]+)"?[^"\s]+"?': r"\1<removed>",
-    r'(\bsecret[ \t]+)"?[^"\s]+"?': r"\1<removed>",
-    # "password hash sha2" is a setting, not a secret
-    r'(\bpassword[ \t]+)(?!hash\b)"?[^"\s]+"?': r"\1<removed>",
-    # SNMPv3 user auth / privacy passwords
-    r"^([ \t]*snmp-server user\b.*?\b(?:md5|sha|sha2|sha256|sha384|sha512)[ \t]+)\S+": (
-        r"\1<removed>"
-    ),
-    r"^([ \t]*snmp-server user\b.*?\b(?:aes|aes192|aes256|des|3des)[ \t]+)\S+": r"\1<removed>",
-}
-
 
 def _mac(value: str) -> str:
     """MAC address in NAPALM's format, ``""`` if empty."""
     return napalm_mac(value) if value else ""
 
 
-class FESSHDriver(FEDriverBase):
+class FESSHDriver(CliGetters, FEDriverBase):
     """NAPALM driver for Extreme Networks Fabric Engine (SSH)."""
 
     platform = "fe_ssh"
@@ -79,7 +63,7 @@ class FESSHDriver(FEDriverBase):
           (``napalm_candidate.cfg``), ``rollback_cfg`` (``napalm_rollback.cfg``).
         """
         super().__init__(hostname, username, password, timeout, optional_args)
-        self.startup_config_file: Optional[str] = self.optional_args.get("startup_config_file")
+        self._init_cli_getters()
         self.force_no_enable = bool(self.optional_args.get("force_no_enable", False))
         self.netmiko_optional_args = netmiko_args(self.optional_args)
         self.device: Any = None
@@ -126,19 +110,11 @@ class FESSHDriver(FEDriverBase):
         except Exception:  # noqa: BLE001 - the session may be gone (reboot)
             self.device = None
 
-    def cli(
-        self, commands: List[str], encoding: str = "text"
-    ) -> Dict[str, Union[str, Dict[str, Any]]]:
-        """Run commands and return their output by command.
+    def _cli(self, command: str) -> str:
+        return self._send_command(command)
 
-        CLI errors are returned as output (not raised), so that the caller
-        sees the switch's own message.
-        """
-        if encoding != "text":
-            raise NotImplementedError(f"{encoding} is not a supported encoding")
-        if not isinstance(commands, list):
-            raise TypeError("Please enter a valid list of commands!")
-        return {command: self._send_command(command) for command in commands}
+    def _cli_show(self, command: str) -> str:
+        return self._show(command)
 
     # ------------------------------------------------------------------
     # Getters
@@ -167,14 +143,7 @@ class FESSHDriver(FEDriverBase):
         utilization per slot) and ``... memory`` (bytes, summed over all
         slots; ``available_ram`` is the total).
         """
-        output = self._show("show sys-info")
-        return {
-            "fans": parsers.parse_sys_info_fans(output),
-            "temperature": parsers.parse_sys_info_temperature(output),
-            "power": parsers.parse_sys_info_power(output),
-            "cpu": parsers.parse_khi_cpu(self._show("show khi performance cpu")),
-            "memory": parsers.parse_khi_memory(self._show("show khi performance memory")),
-        }  # type: ignore[return-value]
+        return self._cli_environment()  # type: ignore[return-value]
 
     def _ip_rows(self) -> List[Dict[str, str]]:
         return parsers.parse_ip_interface_rows(self._show(f"show ip interface {ALL_VRFS}"))
@@ -272,19 +241,6 @@ class FESSHDriver(FEDriverBase):
             result.setdefault(intf, {})["ipv6"] = data["ipv6"]
         return result
 
-    def get_interfaces_counters(self) -> Dict[str, models.InterfaceCounterDict]:
-        """Return the port counters.
-
-        ``statistics`` has the octets, ``statistics verbose`` the unicast /
-        multicast / broadcast packets, ``error`` the discards and receive
-        errors; no transmit errors / discards (-1).
-        """
-        output = "\n".join(
-            self._show(f"show interfaces gigabitEthernet {table}")
-            for table in ("statistics", "statistics verbose", "error")
-        )
-        return parsers.parse_interface_counters(output)  # type: ignore[return-value]
-
     def _lldp_neighbors_detail(self) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
         result: Dict[str, List] = {}
         for raw in parsers.parse_lldp_neighbors(self._show("show lldp neighbor")):
@@ -332,10 +288,6 @@ class FESSHDriver(FEDriverBase):
         """Return the NTP servers (``show ntp server``, also the one the cloud
         agent sets)."""
         return {server: {} for server in parsers.parse_ntp_servers(self._show("show ntp server"))}
-
-    def get_ntp_stats(self) -> List[models.NTPStats]:
-        """Return the state of the NTP servers (``show ntp statistics``)."""
-        return parsers.parse_ntp_statistics(self._show("show ntp statistics"))  # type: ignore[return-value]
 
     def get_snmp_information(self) -> models.SNMPDict:
         """Return SNMP contact, location and chassis ID (``show sys-info``).
@@ -399,209 +351,9 @@ class FESSHDriver(FEDriverBase):
     # BGP (GlobalRouter)
     # ------------------------------------------------------------------
 
-    def _bgp_neighbors(self) -> Tuple[Dict[str, str], List[Dict]]:
-        """BGP summary, neighbors and route counts of the GlobalRouter."""
-        summary = parsers.parse_bgp_summary(self._show("show ip bgp summary"))
-        if not summary["local_as"]:
-            return summary, []
-        neighbors = parsers.parse_bgp_neighbors(self._show("show ip bgp neighbors"))
-        for neighbor in neighbors:
-            neighbor["accepted"] = neighbor["advertised"] = -1
-            if neighbor.get("state") == "Established":
-                address = neighbor["address"]
-                neighbor["accepted"] = parsers.parse_bgp_route_count(
-                    self._show(f"show ip bgp neighbors {address} routes")
-                )
-                neighbor["advertised"] = parsers.parse_bgp_route_count(
-                    self._show(f"show ip bgp neighbors {address} advertised-routes")
-                )
-        return summary, neighbors
-
-    def get_bgp_neighbors(self) -> Dict[str, models.BGPStateNeighborsPerVRFDict]:
-        """Return the BGP neighbors of the GlobalRouter (``global``).
-
-        Fabric Engine has no neighbor description. ``received_prefixes`` is
-        not reported (-1); ``accepted_prefixes`` and ``sent_prefixes`` come
-        from ``show ip bgp neighbors <ip> routes|advertised-routes``.
-        """
-        summary, neighbors = self._bgp_neighbors()
-        if not summary["local_as"]:
-            return {}
-        peers = {
-            n["address"]: {
-                "local_as": int(summary["local_as"]),
-                "remote_as": n["remote_as"],
-                "remote_id": n.get("remote_id", ""),
-                "is_up": n.get("state") == "Established",
-                "is_enabled": n["settings"].get("admin-state") == "BGP ON",
-                "description": "",
-                "uptime": n.get("uptime", -1) if n.get("state") == "Established" else -1,
-                "address_family": {
-                    "ipv4": {
-                        "received_prefixes": -1,
-                        "accepted_prefixes": n["accepted"],
-                        "sent_prefixes": n["advertised"],
-                    }
-                },
-            }
-            for n in neighbors
-        }
-        return {"global": {"router_id": summary["router_id"], "peers": peers}}  # type: ignore[dict-item]
-
-    def get_bgp_neighbors_detail(
-        self, neighbor_address: str = ""
-    ) -> Dict[str, Dict[int, List[models.PeerDetailsDict]]]:
-        """Return details of the GlobalRouter's BGP neighbors (``global``).
-
-        Values ``show ip bgp neighbors`` does not show (ports, message
-        counters, flaps, ...) are -1 / ``""``.
-        """
-        summary, neighbors = self._bgp_neighbors()
-        if not summary["local_as"]:
-            return {}
-        result: Dict[int, List] = {}
-        for n in neighbors:
-            if neighbor_address and n["address"] != neighbor_address:
-                continue
-            settings = n["settings"]
-            result.setdefault(n["remote_as"], []).append(
-                {
-                    "up": n.get("state") == "Established",
-                    "local_as": int(summary["local_as"]),
-                    "remote_as": n["remote_as"],
-                    "router_id": summary["router_id"],
-                    "local_address": "",
-                    "routing_table": "global",
-                    "local_address_configured": False,
-                    "local_port": -1,
-                    "remote_address": n["address"],
-                    "remote_port": -1,
-                    "multihop": settings.get("ebgp-multihop") == "enable",
-                    "multipath": False,
-                    "remove_private_as": settings.get("remove-private-as") == "enable",
-                    "import_policy": settings.get("Route Policy In", ""),
-                    "export_policy": settings.get("Route Policy Out", ""),
-                    "input_messages": -1,
-                    "output_messages": -1,
-                    "input_updates": -1,
-                    "output_updates": -1,
-                    "messages_queued_out": -1,
-                    "connection_state": n.get("state", ""),
-                    "previous_connection_state": "",
-                    "last_event": "",
-                    "suppress_4byte_as": False,
-                    "local_as_prepend": False,
-                    "holdtime": parsers._to_int(settings.get("hold-time", "")),
-                    "configured_holdtime": parsers._to_int(
-                        settings.get("hold-time-configured", "")
-                    ),
-                    "keepalive": parsers._to_int(settings.get("keepalive-time", "")),
-                    "configured_keepalive": parsers._to_int(
-                        settings.get("keepalive-time-configured", "")
-                    ),
-                    "active_prefix_count": -1,
-                    "received_prefix_count": -1,
-                    "accepted_prefix_count": n["accepted"],
-                    "suppressed_prefix_count": -1,
-                    "advertised_prefix_count": n["advertised"],
-                    "flap_count": -1,
-                }
-            )
-        return {"global": result}
-
-    def get_bgp_config(self, group: str = "", neighbor: str = "") -> models.BGPConfigGroupDict:
-        """Return the BGP configuration of the GlobalRouter.
-
-        Neighbors without a peer group are in the group ``_``; only the
-        remote AS is read from the configuration, the other attributes have
-        their NAPALM defaults.
-        """
-        config = parsers.parse_bgp_config(self._show("show running-config"))
-        if config["local_as"] < 0:
-            return {}  # type: ignore[typeddict-item]
-        neighbors = {
-            address: {
-                "description": "",
-                "import_policy": "",
-                "export_policy": "",
-                "local_address": "",
-                "authentication_key": "",
-                "nhs": False,
-                "route_reflector_client": False,
-                "local_as": config["local_as"],
-                "remote_as": data["remote_as"],
-                "prefix_limit": {},
-            }
-            for address, data in config["neighbors"].items()
-            if not neighbor or address == neighbor
-        }
-        groups = {
-            "_": {
-                "type": "",
-                "description": "",
-                "apply_groups": [],
-                "multihop_ttl": -1,
-                "multipath": False,
-                "local_address": "",
-                "local_as": config["local_as"],
-                "remote_as": -1,
-                "import_policy": "",
-                "export_policy": "",
-                "remove_private_as": False,
-                "prefix_limit": {},
-                "neighbors": neighbors,
-            }
-        }
-        if group:
-            return {group: groups[group]} if group in groups else {}  # type: ignore[return-value]
-        return groups  # type: ignore[return-value]
-
     # ------------------------------------------------------------------
     # Configuration
     # ------------------------------------------------------------------
-
-    def get_config(
-        self,
-        retrieve: str = "all",
-        full: bool = False,
-        sanitized: bool = False,
-        format: str = "text",
-    ) -> models.ConfigDict:
-        """Return the running and / or startup configuration.
-
-        ``full`` adds the defaults (``show running-config verbose``); there is
-        no candidate configuration (``""``). The banner and timestamps are
-        removed, so the text is stable.
-        """
-        if format != "text":
-            raise NotImplementedError("Only 'text' format is supported")
-        config: models.ConfigDict = {"running": "", "startup": "", "candidate": ""}
-        if retrieve in ("all", "running"):
-            command = "show running-config verbose" if full else "show running-config"
-            config["running"] = parsers.clean_config(self._show(command))
-        if retrieve in ("all", "startup"):
-            config["startup"] = parsers.clean_config(self._startup_config())
-        if sanitized:
-            return sanitize_configs(config, SANITIZE_FILTERS)
-        return config
-
-    def _startup_config(self) -> str:
-        """The configuration the switch boots with: ``startup_config_file``,
-        or the primary ``config-file`` of ``show boot config choice`` and, if
-        that cannot be read, its ``backup-config-file`` (the order the switch
-        tries them at boot). ``""`` if none can be read (e.g. a new switch).
-        """
-        if self.startup_config_file:
-            files = [self.startup_config_file]
-        else:
-            choice = parsers.parse_boot_config_choice(self._show("show boot config choice"))
-            files = list(dict.fromkeys(f for f in choice.values() if f))
-        for name in files:
-            output = self._send_command(f"more {name}")
-            # 9.4: Can't open "/intflash/config.cfg" 0x2 to read
-            if not re.search(r"^\s*Can't open ", output, re.M):
-                return output
-        return ""
 
     # ------------------------------------------------------------------
     # NetBox discovery (orb-agent device-discovery calls these when a driver
