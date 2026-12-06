@@ -13,7 +13,6 @@ import json
 import os
 import re
 
-import jsonschema
 import pytest
 import yaml
 
@@ -71,6 +70,70 @@ def _resolve(schema):
             node = node[part]
         schema = node
     return schema
+
+
+TYPES = {
+    "string": lambda value: isinstance(value, str),
+    "boolean": lambda value: isinstance(value, bool),
+    "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
+    "number": lambda value: isinstance(value, (int, float)) and not isinstance(value, bool),
+    "object": lambda value: isinstance(value, dict),
+    "array": lambda value: isinstance(value, list),
+}
+
+
+def _errors(value, schema, where=""):
+    """Why ``value`` is not valid for ``schema``; an empty list if it is.
+
+    A small validator for the keywords the switch's schema uses: ``type``,
+    ``enum``, ``required``, ``properties``, ``items``, the limits of numbers
+    and strings, ``$ref`` and ``allOf`` / ``anyOf`` / ``oneOf`` (``oneOf`` is
+    checked like ``anyOf``: valid for at least one). ``format`` is not checked.
+    """
+    schema = _resolve(schema)
+    if value is None and schema.get("nullable"):
+        return []
+    errors = []
+    kind = schema.get("type")
+    if kind in TYPES and not TYPES[kind](value):
+        return [f"{where}: {value!r} is not of type {kind}"]
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{where}: {value!r} is not one of {schema['enum']}")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errors.append(f"{where}: {value!r} is less than {schema['minimum']}")
+        if "maximum" in schema and value > schema["maximum"]:
+            errors.append(f"{where}: {value!r} is more than {schema['maximum']}")
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0):
+            errors.append(f"{where}: {value!r} is shorter than {schema['minLength']}")
+        if len(value) > schema.get("maxLength", len(value)):
+            errors.append(f"{where}: {value!r} is longer than {schema['maxLength']}")
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errors.append(f"{where}: {value!r} does not match {schema['pattern']!r}")
+    if isinstance(value, dict):
+        errors += [
+            f"{where}: {name!r} is missing"
+            for name in schema.get("required", [])
+            if name not in value
+        ]
+        for name, part in schema.get("properties", {}).items():
+            if name in value:
+                errors += _errors(value[name], part, f"{where}/{name}")
+    if isinstance(value, list) and "items" in schema:
+        for index, item in enumerate(value):
+            errors += _errors(item, schema["items"], f"{where}/{index}")
+    for part in schema.get("allOf", []):
+        errors += _errors(value, part, where)
+    for keyword in ("anyOf", "oneOf"):
+        if keyword in schema:
+            attempts = [_errors(value, part, where) for part in schema[keyword]]
+            if all(attempts):
+                errors.append(
+                    f"{where}: {value!r} is not valid for any schema of {keyword}"
+                    f" ({'; '.join(attempt[0] for attempt in attempts)})"
+                )
+    return errors
 
 
 def _properties(schema):
@@ -143,11 +206,7 @@ def test_test_data_is_a_valid_response(test, case, name):
     path, schema = RESPONSES[name]
     with open(os.path.join(MOCKED_DATA, test, case, name)) as handle:
         data = json.load(handle)
-    validator = jsonschema.Draft4Validator({**schema, "components": SCHEMA["components"]})
-    errors = sorted(
-        f"{'/'.join(str(p) for p in error.absolute_path)}: {error.message[:200]}"
-        for error in validator.iter_errors(data)
-    )
+    errors = [error[:300] for error in _errors(data, schema)]
     assert not errors, f"{name} is not a valid response of {path}:\n" + "\n".join(errors)
 
 
@@ -180,3 +239,46 @@ def test_spy_reports_unknown_fields():
     assert accounts[0].get("userName") is None
     assert accounts[0].get("secret", {}).get("value", "") == ""
     assert unknown == {"accounts[].userName"}
+
+
+def test_validator_reports_invalid_values():
+    """The validity check works: wrong types, values and missing fields."""
+    schema = {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+            "id": {"type": "integer", "minimum": 1, "maximum": 4094},
+            "name": {"type": "string", "maxLength": 4, "pattern": "^[a-z]+$"},
+            "state": {"enum": ["UP", "DOWN"]},
+            "ports": {"type": "array", "items": {"type": "string"}},
+            "address": {"anyOf": [{"type": "integer"}, {"type": "string", "minLength": 3}]},
+            "note": {"type": "string", "nullable": True},
+        },
+    }
+    valid = {
+        "id": 10,
+        "name": "abc",
+        "state": "UP",
+        "ports": ["1:1"],
+        "address": "abc",
+        "note": None,
+    }
+    assert _errors(valid, schema) == []
+    invalid = {
+        "id": 5000,
+        "name": "ABCDE",
+        "state": "up",
+        "ports": ["1:1", 2],
+        "address": "ab",
+    }
+    assert [error.split(":")[0] for error in _errors(invalid, schema)] == [
+        "/id",
+        "/name",
+        "/name",
+        "/state",
+        "/ports/1",
+        "/address",
+    ]
+    assert _errors({}, schema) == [": 'id' is missing"]
+    assert _errors({"id": True}, schema) == ["/id: True is not of type integer"]
+    assert _errors([], schema) == [": [] is not of type object"]

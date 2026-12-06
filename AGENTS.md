@@ -235,7 +235,9 @@ Run all of them before every commit, and only commit when they pass
   the deviation here and exempt exactly that field in the test, do not edit
   the capture. openapi-python-client was tried (2026-12-06) and not adopted:
   it generates 24,000 lines for our 25 paths, needs `httpx`, and its strict
-  models fail on values a newer release adds.
+  models fail on values a newer release adds. `jsonschema` was
+  replaced by the small validator in `test_schema.py` (`_errors`) to keep the
+  dependencies few; extend it when the schema uses a keyword it does not know.
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
 - `show running-config` (and so most config related commands) needs
