@@ -98,6 +98,9 @@ Tests are organised like NAPALM's IOS driver tests:
   plus `expected_result.json`). `fabric_engine_*` cases are real, anonymised
   output; `synthetic` cases are hand-written. Getters that read the API's JSON have
   the (anonymised) responses in the case as `<path>.json`.
+- `test/unit/test_schema.py` checks the JSON test data, and the fields the
+  getters read, against a copy of the switch's API schema
+  (`test/unit/openapi/schema.yaml`).
 - `test/unit/test_parsers.py` and `test_config.py` are unit tests for parsers
   and configuration management.
 - `test/unit/TestFEDriver.py` runs configuration tests against a live

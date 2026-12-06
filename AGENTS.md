@@ -167,6 +167,8 @@ date and release), `docs/fe.rst`, `README.md` and `CHANGELOG.md`.
 | `test/unit/mocked_data/<test>/<case>/` | Getter test data: raw CLI output per command (`<command>.txt`) and API response per path (`<path>.json`, e.g. `_v0_state_system.json`) + `expected_result.json` |
 | `test/unit/test_getters.py` | NAPALM's getter test suite, run for every case in `mocked_data` |
 | `test/unit/test_*.py` | Unit tests for parsers and config management |
+| `test/unit/test_schema.py` | Checks every JSON file in `mocked_data` against `test/unit/openapi/schema.yaml`, and that the getters read only fields the schema has |
+| `test/unit/openapi/` | Trimmed copy of the switch's schema (the paths the driver uses) and the list of supported operations |
 | `docs/fe.rst` | User docs / caveats in the format of NAPALM's `docs/support/<driver>.rst` (keep in sync with the code) |
 | `test/unit/TestFEDriver.py` | Config tests against a live lab switch (not collected by default), fixtures in `test/unit/fe/` |
 
@@ -226,6 +228,14 @@ Run all of them before every commit, and only commit when they pass
 - Only requests that change nothing are repeated after a transient TLS
   failure (`openapi.TRANSIENT_ERRORS`, the list of Extreme's Ansible
   collection): GET and the token request, never the CLI operation or a save.
+- A getter on a new endpoint needs that path (and the components it uses)
+  copied from the full schema into `test/unit/openapi/schema.yaml`:
+  `test_schema.py` fails without it. If a real capture is not valid against
+  the schema, the switch deviates from its schema: keep the capture, note
+  the deviation here and exempt exactly that field in the test, do not edit
+  the capture. openapi-python-client was tried (2026-12-06) and not adopted:
+  it generates 24,000 lines for our 25 paths, needs `httpx`, and its strict
+  models fail on values a newer release adds.
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
 - `show running-config` (and so most config related commands) needs
