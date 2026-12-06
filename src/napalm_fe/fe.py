@@ -28,9 +28,12 @@ from napalm_fe import openapi_parsers
 from napalm_fe.base import FEDriverBase
 from napalm_fe.cli_getters import CliGetters
 from napalm_fe.config import CLI_ERROR_RE, NETMIKO_DEVICE_TYPE, PASSWORD_LINE_RE
-from napalm_fe.openapi import DEFAULT_PORT, OpenApiSession
+from napalm_fe.openapi import DEFAULT_PORT, OpenApiError, OpenApiSession
 
 logger = logging.getLogger(__name__)
+
+# HTTP statuses with which the switch refuses an operation's request itself
+REFUSED_STATUSES = (400, 404, 422)
 
 # How long the OpenAPI may take to answer after a reboot (it starts a few
 # minutes after SSH, Fabric Engine 9.4)
@@ -143,8 +146,10 @@ class FEDriver(CliGetters, FEDriverBase):
             self.api.get(ALIVE_PATH)
         except ConnectionException:
             return {"is_alive": False}
-        except CommandErrorException:
-            pass  # the API answered, with an error
+        except OpenApiError as exc:
+            # the API answered: only a token it no longer accepts (401 after
+            # a new login was tried) means the session is dead
+            return {"is_alive": exc.status != 401}
         return {"is_alive": True}
 
     def _api(self) -> OpenApiSession:
@@ -178,9 +183,21 @@ class FEDriver(CliGetters, FEDriverBase):
             raise CommandErrorException(f"{command!r} failed: {error.group().strip()}")
         return output
 
-    def _api_get(self, path: str) -> Any:
-        """GET an OpenAPI path (below ``/rest/openapi``)."""
-        return self._api().get(path)
+    def _api_get(self, path: str, missing: Any = None) -> Any:
+        """GET an OpenAPI path (below ``/rest/openapi``).
+
+        With ``missing``, an endpoint this release does not have (HTTP 404)
+        gives that value instead of an error: for data a getter only adds to
+        its result (the API differs between releases; Extreme's Ansible
+        collection reads such endpoints the same way).
+        """
+        try:
+            return self._api().get(path)
+        except OpenApiError as exc:
+            if missing is None or exc.status != 404:
+                raise
+            logger.debug("%s: no %s on this switch", self.hostname, path)
+            return missing
 
     # ------------------------------------------------------------------
     # Getters
@@ -225,7 +242,7 @@ class FEDriver(CliGetters, FEDriverBase):
         direct route of the VLAN. A port without link reports its highest
         supported speed.
         """
-        flaps = self._api_get("/v0/state/link-flap-detect")
+        flaps = self._api_get("/v0/state/link-flap-detect", missing=[])
         now = self._api().last_date  # the switch's clock (Date header)
         return openapi_parsers.interfaces(
             self._api_get("/v1/state/ports"),
@@ -236,8 +253,10 @@ class FEDriver(CliGetters, FEDriverBase):
             int(self._api_get("/v0/configuration/forwarding").get("l2mtu", -1)),
             flaps,
             now,
-            openapi_parsers.nominal_speeds(self._api_get("/v0/state/capabilities/system/ports")),
-            self._api_get("/v0/state/route"),
+            openapi_parsers.nominal_speeds(
+                self._api_get("/v0/state/capabilities/system/ports", missing=[])
+            ),
+            self._api_get("/v0/state/route", missing=[]),
         )
 
     def get_interfaces_ip(self) -> Dict[str, models.InterfacesIPDict]:
@@ -332,7 +351,7 @@ class FEDriver(CliGetters, FEDriverBase):
 
     def _vist(self) -> Optional[Dict[str, Any]]:
         return openapi_parsers.vist(
-            self._api_get("/v0/state/mlag/peers"), self._api_get("/v0/state/system")
+            self._api_get("/v0/state/mlag/peers", missing=[]), self._api_get("/v0/state/system")
         )
 
     def ping(
@@ -360,8 +379,8 @@ class FEDriver(CliGetters, FEDriverBase):
             body["interface"] = self._interface_body(source_interface)
         try:
             reply = self._operation("ping", destination, body, source, vrf, count * timeout)
-        except (CommandErrorException, ConnectionException) as exc:
-            return {"error": str(exc)}
+        except (OpenApiError, ConnectionException) as exc:
+            return {"error": self._operation_error(exc)}
         return openapi_parsers.ping(reply or {}, count)
 
     @staticmethod
@@ -396,9 +415,23 @@ class FEDriver(CliGetters, FEDriverBase):
             reply = self._operation(
                 "traceroute", destination, body, source, vrf, 3 * timeout * max_ttl
             )
-        except (CommandErrorException, ConnectionException) as exc:
-            return {"error": str(exc)}
+        except (OpenApiError, ConnectionException) as exc:
+            return {"error": self._operation_error(exc)}
         return openapi_parsers.traceroute(reply or [])
+
+    @staticmethod
+    def _operation_error(exc: Exception) -> str:
+        """The ``error`` of ping / traceroute, by the reply's status: the
+        switch's own message when it refused the request (400 a malformed
+        request, 404 / 422 e.g. ``VRF does not exist``, ``Failed to resolve
+        host``); the whole error for a timeout. Any other status (the switch
+        stayed busy, a server error) is not a result of the operation and is
+        raised."""
+        if isinstance(exc, OpenApiError):
+            if exc.status not in REFUSED_STATUSES:
+                raise exc
+            return exc.message or str(exc)
+        return str(exc)
 
     def _operation(
         self, kind: str, destination: str, body: Dict[str, Any], source: str, vrf: str, wait: int

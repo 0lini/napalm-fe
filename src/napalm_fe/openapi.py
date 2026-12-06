@@ -21,14 +21,14 @@ certificate is still checked against the name.
 
 import ipaddress
 import logging
+import random
 import re
 import socket
-import threading
 import time
 import warnings
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 
 import requests
 import urllib3
@@ -49,28 +49,24 @@ ADDRESS_PROBE_TIMEOUT = 2.0
 TLS_RETRY_SIGNATURES = ("DECRYPTION_FAILED_OR_BAD_RECORD_MAC", "LENGTH_MISMATCH")
 TLS_ATTEMPTS = 5
 TLS_RETRY_DELAY = 2.0
-# Requests the switch carries out at a time for one client address, whatever
-# the number of sessions and tokens (9.4: "perClientMaxRequestCount" of
-# state/capabilities/openapi; one more is answered 429)
-MAX_PARALLEL_REQUESTS = 3
-# Pauses before a request refused with 429 is sent again (seconds; 9.4 sends
-# no Retry-After header). Only needed when another process talks to the
-# switch from the same address.
-BUSY_DELAYS = (0.5, 1, 2, 4, 8)
-
-# One gate per switch for all sessions of this process: at most
-# MAX_PARALLEL_REQUESTS of their requests are on the way at a time.
-_GATES: Dict[Tuple[str, int], threading.BoundedSemaphore] = {}
-_GATES_LOCK = threading.Lock()
-
-
-def _gate(address: str, port: int) -> threading.BoundedSemaphore:
-    with _GATES_LOCK:
-        return _GATES.setdefault((address, port), threading.BoundedSemaphore(MAX_PARALLEL_REQUESTS))
-
-
-# Fields of an error body that are safe to show ("debugLog" is not)
-ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
+# What the session does with a reply, by its HTTP status:
+#
+#   the request's "ok" statuses   the reply is returned
+#   401  the token expired (24 hours, or the API restarted): a new token, the
+#        request again - once; a login answered 401 is a wrong password
+#   429  too many requests of this client address are on the way (9.4: three
+#        at a time, "perClientMaxRequestCount" of state/capabilities/openapi;
+#        "Client generic API limit reached", no Retry-After header). The
+#        request was not carried out: again after a pause, until the
+#        session's timeout is used up
+#   any other status (400 a malformed request, 404 no such object, 422 a
+#        refused value, 5xx)   OpenApiError with the status, the body's
+#        errorCode and errorMessage; never repeated
+EXPIRED_TOKEN = 401
+BUSY = 429
+# The pause before a 429 request is sent again grows from the first to the
+# second value (seconds)
+BUSY_DELAY = (0.25, 4.0)
 
 
 def _is_address(hostname: str) -> bool:
@@ -108,6 +104,22 @@ def resolve(hostname: str, port: int, timeout: float = ADDRESS_PROBE_TIMEOUT) ->
                 continue
             return address
     return addresses[0]
+
+
+class OpenApiError(CommandErrorException):
+    """A request the switch answered with an error status.
+
+    ``status`` is the HTTP status, ``error_code`` the ``errorCode`` of the
+    reply's body (the status without one) and ``message`` the switch's
+    ``errorMessage``; callers decide by these, not by the text.
+    """
+
+    def __init__(self, method: str, path: str, status: int, error_code: int, message: str):
+        self.status = status
+        self.error_code = error_code
+        self.message = message
+        text = f"OpenAPI {method} {path} failed: HTTP {status}"
+        super().__init__(f"{text} {message}" if message else text)
 
 
 class _NoReply(ConnectionException):
@@ -148,7 +160,6 @@ class OpenApiSession:
         self.verify = verify
         self.timeout = timeout
         self.session: Optional[requests.Session] = None
-        self.gate = _gate(hostname, port)  # of the address, once open() knows it
         self.token: Optional[str] = None
         # the switch's time, from the Date header of the last reply
         self.last_date: Optional[datetime] = None
@@ -163,7 +174,6 @@ class OpenApiSession:
             if self.verify:
                 self.session.mount("https://", _NameCheckAdapter(self.hostname))
         self.session.headers["Accept"] = "application/json"
-        self.gate = _gate(address, self.port)
         if not self.verify:
             self._mute_insecure_warning(address)
         try:
@@ -212,8 +222,7 @@ class OpenApiSession:
         kwargs.setdefault("verify", self.verify)
         for attempt in range(1, attempts + 1):
             try:
-                with self.gate:
-                    return self.session.request(method, self.base_url + path, **kwargs)
+                return self.session.request(method, self.base_url + path, **kwargs)
             except requests.exceptions.SSLError as exc:
                 retry = any(signature in str(exc) for signature in TLS_RETRY_SIGNATURES)
                 if not retry or attempt == attempts:
@@ -227,34 +236,52 @@ class OpenApiSession:
     def _login(self) -> None:
         self.token = None
         self.session.headers.pop("X-Auth-Token", None)  # type: ignore[union-attr]
-        response = self._request(
-            "POST", TOKEN_PATH, json={"username": self.username, "password": self.password}
-        )
-        if response.status_code != 200:
-            raise ConnectionException(f"OpenAPI login failed: {self._error(response)}")
+        try:
+            response = self._send(
+                "POST",
+                TOKEN_PATH,
+                (200,),
+                renew=False,
+                json={"username": self.username, "password": self.password},
+            )
+        except OpenApiError as exc:
+            # 401: wrong user name or password
+            raise ConnectionException(
+                f"OpenAPI login failed: HTTP {exc.status} {exc.message}".rstrip()
+            ) from exc
         token = response.json().get("token")
         if not token:
             raise ConnectionException("OpenAPI login failed: no token in the reply")
         self.token = token
         self.session.headers["X-Auth-Token"] = token  # type: ignore[union-attr]
 
+    def _send(
+        self, method: str, path: str, ok: tuple, renew: bool, **kwargs: Any
+    ) -> requests.Response:
+        """Send a request and act on the reply's status (see the table at the
+        top): renew the token on 401 (once, with ``renew``), wait and repeat
+        on 429, raise ``OpenApiError`` for any other error status."""
+        delay, longest = BUSY_DELAY
+        deadline = time.monotonic() + self.timeout
+        while True:
+            response = self._request(method, path, **kwargs)
+            status = response.status_code
+            if status in ok:
+                return response
+            if status == EXPIRED_TOKEN and renew:
+                renew = False
+                self._login()
+            elif status == BUSY and time.monotonic() + delay < deadline:
+                logger.debug("%s %s: the switch is busy, again in %.2f s", method, path, delay)
+                # not all waiting sessions at the same moment
+                time.sleep(delay * random.uniform(0.5, 1.0))
+                delay = min(delay * 2, longest)
+            else:
+                raise OpenApiError(method, path, status, *self._error(response))
+
     def _call(self, method: str, path: str, ok: tuple, **kwargs: Any) -> requests.Response:
-        """Send a request; an expired token (401) is renewed once, and a
-        request the switch refused for its limit of parallel requests (429
-        "Client generic API limit reached": 3 per client, 7 in total) is
-        sent again after a pause - it was not carried out."""
-        response = self._request(method, path, **kwargs)
-        if response.status_code == 401:
-            self._login()
-            response = self._request(method, path, **kwargs)
-        for delay in BUSY_DELAYS:
-            if response.status_code != 429:
-                break
-            logger.debug("%s %s: API limit reached, again in %s s", method, path, delay)
-            time.sleep(delay)
-            response = self._request(method, path, **kwargs)
-        if response.status_code not in ok:
-            raise CommandErrorException(f"OpenAPI {method} {path} failed: {self._error(response)}")
+        """Send a request with the token; see ``_send``."""
+        response = self._send(method, path, ok, renew=True, **kwargs)
         self.last_date = self._date(response)
         return response
 
@@ -309,12 +336,17 @@ class OpenApiSession:
             return None
 
     @staticmethod
-    def _error(response: requests.Response) -> str:
-        """Status and the safe fields of an error body (never ``debugLog``)."""
-        status = f"HTTP {response.status_code}"
+    def _error(response: requests.Response) -> Tuple[int, str]:
+        """``(errorCode, message)`` of an error reply, from the safe fields of
+        its body (never ``debugLog``, which holds the decoded token)."""
         try:
             body = response.json()
         except ValueError:
-            return status
-        details = {k: body[k] for k in ERROR_FIELDS if k in body} if isinstance(body, dict) else {}
-        return f"{status} {details}" if details else status
+            return response.status_code, ""
+        if isinstance(body, str):  # 429: "Client generic API limit reached"
+            return response.status_code, body
+        if not isinstance(body, dict):
+            return response.status_code, ""
+        code = body.get("errorCode")
+        message = body.get("errorMessage") or body.get("detail") or body.get("title") or ""
+        return (code if isinstance(code, int) else response.status_code), str(message)

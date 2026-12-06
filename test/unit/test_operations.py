@@ -1,9 +1,10 @@
 """Unit tests for ping / traceroute, routes, BGP and NTP beyond NAPALM's suite."""
 
 import pytest
-from napalm.base.exceptions import CommandErrorException, ConnectionException
+from napalm.base.exceptions import ConnectionException
 
 from napalm_fe import openapi_parsers
+from napalm_fe.openapi import OpenApiError
 
 from .conftest import PatchedFEDriver
 
@@ -80,15 +81,30 @@ def test_destination_is_quoted():
 
 
 def test_ping_and_traceroute_errors():
-    """Real error (9.4) for an unknown VRF: returned as NAPALM's "error"."""
+    """What ping / traceroute return depends on the reply's status: the
+    switch's own message when it refused the request (real, 9.4: 422 for an
+    unknown VRF or a name it cannot resolve); any other status is raised."""
     driver = _driver("test_ping")
 
-    def post(path, body, timeout=None):
-        raise CommandErrorException("OpenAPI POST ... failed: HTTP 422 VRF does not exist")
+    def answer(status, message):
+        def post(path, body, timeout=None):
+            raise OpenApiError("POST", path, status, status, message)
 
-    driver.api.post = post
-    assert "VRF does not exist" in driver.ping("192.0.2.2", vrf="nope")["error"]
-    assert "VRF does not exist" in driver.traceroute("192.0.2.2", vrf="nope")["error"]
+        return post
+
+    driver.api.post = answer(422, "VRF does not exist")
+    assert driver.ping("192.0.2.2", vrf="nope") == {"error": "VRF does not exist"}
+    assert driver.traceroute("192.0.2.2", vrf="nope") == {"error": "VRF does not exist"}
+    driver.api.post = answer(422, "Failed to resolve host nowhere.example.com")
+    assert driver.ping("nowhere.example.com") == {
+        "error": "Failed to resolve host nowhere.example.com"
+    }
+    for status, message in ((429, "Client generic API limit reached"), (500, "")):
+        driver.api.post = answer(status, message)
+        with pytest.raises(OpenApiError):
+            driver.ping("192.0.2.2")
+        with pytest.raises(OpenApiError):
+            driver.traceroute("192.0.2.2")
 
 
 def test_ping_and_traceroute_http_timeout():
@@ -231,3 +247,41 @@ def test_vlan_interface_state_from_the_direct_route():
     interfaces = driver.get_interfaces()
     assert interfaces["Vlan4000"]["is_up"] is False
     assert interfaces["Vlan10"]["is_up"] is True
+
+
+def test_endpoints_a_release_does_not_have():
+    """A missing endpoint (HTTP 404) only costs the data it adds: no
+    last_flapped, no speed of ports without link, no vIST. Any other status,
+    and a 404 of a getter's main source, is an error."""
+    driver = _driver("test_get_interfaces")
+    get = driver.api.get
+    optional = (
+        "/v0/state/link-flap-detect",
+        "/v0/state/capabilities/system/ports",
+        "/v0/state/route",
+        "/v0/state/mlag/peers",
+    )
+
+    def answer(status, paths):
+        def fake(path):
+            if path in paths:
+                raise OpenApiError("GET", path, status, status, "Not Found")
+            return get(path)
+
+        return fake
+
+    complete = driver.get_interfaces()
+    driver.api.get = answer(404, optional)
+    reduced = driver.get_interfaces()
+    assert set(reduced) == set(complete)
+    assert reduced["1/1"]["is_up"] == complete["1/1"]["is_up"]
+    assert all(entry["last_flapped"] == -1.0 for entry in reduced.values())
+    driver.api.current_test = "test_get_chassis_members"
+    assert driver.get_chassis_members() is None
+    driver.api.current_test = "test_get_interfaces"
+    driver.api.get = answer(500, optional)
+    with pytest.raises(OpenApiError):
+        driver.get_interfaces()
+    driver.api.get = answer(404, ("/v1/state/ports",))
+    with pytest.raises(OpenApiError):
+        driver.get_interfaces()

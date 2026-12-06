@@ -105,10 +105,12 @@ def test_error_body_without_debug_log(monkeypatch):
         monkeypatch, [FakeResponse(200, {"token": "t1"}), FakeResponse(404, VRF_ERROR)]
     )
     session.open()
-    with pytest.raises(CommandErrorException) as exc:
+    with pytest.raises(openapi.OpenApiError) as exc:
         session.get("/v0/state/forwarding/ip-arp?vr_name=TEST")
+    assert (exc.value.status, exc.value.error_code) == (404, 404)
+    assert exc.value.message == "VRF does not exist"
     message = str(exc.value)
-    assert "VRF does not exist" in message and "404" in message
+    assert message.endswith("failed: HTTP 404 VRF does not exist")
     assert "decoded_payload" not in message and "192.0.2.50" not in message
 
 
@@ -271,13 +273,19 @@ def test_is_alive_asks_the_switch():
     def unreachable(path):
         raise ConnectionException("OpenAPI GET ... failed: Read timed out")
 
-    def refused(path):
-        raise CommandErrorException("OpenAPI GET ... failed: HTTP 503")
+    def answer(status):
+        def get(path):
+            raise openapi.OpenApiError("GET", path, status, status, "")
+
+        return get
 
     driver.api.get = unreachable
     assert driver.is_alive() == {"is_alive": False}
-    driver.api.get = refused  # the API answered
+    driver.api.get = answer(503)  # the API answered
     assert driver.is_alive() == {"is_alive": True}
+    driver.api.get = answer(401)  # the switch no longer accepts a new token either
+    assert driver.is_alive() == {"is_alive": False}
+    driver.api.get = lambda path: {}
     driver.api.token = None
     assert driver.is_alive() == {"is_alive": False}
 
@@ -536,60 +544,108 @@ def test_driver_cli_through_the_operation():
         driver.cli(["show clock"], encoding="json")
 
 
-def test_api_limit_is_waited_out(monkeypatch):
-    """Real reply (9.4) with more than 3 requests of a client at a time: 429
-    "Client generic API limit reached", no Retry-After. The request is sent
-    again after a pause; if the switch stays busy the error is raised."""
+def test_busy_switch_throttles_the_session(monkeypatch):
+    """Real reply (9.4) to a fourth request of a client address at a time:
+    429 "Client generic API limit reached", no Retry-After. The request is
+    sent again with growing pauses until the timeout is used up."""
+    clock = [1000.0]
     pauses = []
-    monkeypatch.setattr(openapi.time, "sleep", pauses.append)
+
+    def sleep(seconds):
+        pauses.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(openapi.time, "sleep", sleep)
+    monkeypatch.setattr(openapi.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(openapi.random, "uniform", lambda low, high: high)
     busy = FakeResponse(429, "Client generic API limit reached")
     session, http = _session(
         monkeypatch,
-        [FakeResponse(200, {"token": "t"}), busy, busy, FakeResponse(200, {"sysName": "fe1"})],
+        [
+            FakeResponse(200, {"token": "t"}),
+            busy,
+            busy,
+            busy,
+            FakeResponse(200, {"sysName": "fe1"}),
+        ],
     )
     session.open()
     assert session.get("/v0/state/system") == {"sysName": "fe1"}
-    assert pauses == [0.5, 1]
-    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t"})] + [busy] * 6)
+    assert pauses == [0.25, 0.5, 1.0]
+    # a switch that stays busy: the error after the timeout (10 s), not before
+    pauses.clear()
+    session, http = _session(
+        monkeypatch, [FakeResponse(200, {"token": "t"})] + [busy] * 20, timeout=10
+    )
     session.open()
     with pytest.raises(CommandErrorException, match="HTTP 429"):
         session.get("/v0/state/system")
-    assert len(http.requests) == 7
+    assert pauses == [0.25, 0.5, 1.0, 2.0, 4.0]  # the next pause would pass the timeout
 
 
-def test_sessions_share_the_switch_limit(monkeypatch):
-    """The switch carries out three requests of a client address at a time
-    (9.4; a fourth is answered 429), whatever the number of sessions: all
-    sessions of the process to one switch share a gate."""
-    import threading
-    import time
+# Real error bodies (Fabric Engine 9.4)
+GENERIC_404 = {
+    "detail": "The requested URL was not found on the server. If you entered the URL manually "
+    "please check your spelling and try again.",
+    "status": 404,
+    "title": "Not Found",
+    "type": "about:blank",
+}
+REFUSED_422 = {
+    "errorCode": 422,
+    "errorMessage": "Port 1:1 is not a transceiver port",
+    "resource": "/rest/openapi/v0/state/transceiver/1:1",
+}
 
-    running, peak, lock = [0], [0], threading.Lock()
 
-    class SlowHttp(FakeHttp):
-        def request(self, method, url, **kwargs):
-            with lock:
-                running[0] += 1
-                peak[0] = max(peak[0], running[0])
-            time.sleep(0.02)
-            with lock:
-                running[0] -= 1
-            return FakeResponse(200, {"token": "t"})
+@pytest.mark.parametrize(
+    "status, body, error_code, message",
+    [
+        (404, VRF_ERROR, 404, "VRF does not exist"),
+        (404, GENERIC_404, 404, GENERIC_404["detail"]),
+        (422, REFUSED_422, 422, "Port 1:1 is not a transceiver port"),
+        (500, None, 500, ""),
+        (503, ["not an object"], 503, ""),
+    ],
+)
+def test_error_statuses_are_raised_with_their_codes(monkeypatch, status, body, error_code, message):
+    """Every status but 401 and 429 is raised once, with the status, the
+    body's errorCode and the switch's message - never repeated."""
+    session, http = _session(
+        monkeypatch, [FakeResponse(200, {"token": "t"}), FakeResponse(status, body)]
+    )
+    session.open()
+    with pytest.raises(openapi.OpenApiError) as exc:
+        session.get("/v0/state/system")
+    assert (exc.value.status, exc.value.error_code, exc.value.message) == (
+        status,
+        error_code,
+        message,
+    )
+    assert isinstance(exc.value, CommandErrorException)
+    assert len(http.requests) == 2
 
-    monkeypatch.setattr(openapi.requests, "Session", lambda: SlowHttp([]))
-    sessions = [OpenApiSession("192.0.2.10", "rwa", "secret") for _ in range(8)]
-    other = OpenApiSession("192.0.2.11", "rwa", "secret")
 
-    def work(session):
+def test_statuses_of_the_login(monkeypatch):
+    """A login answered 401 is a wrong password (9.4: "Invalid username or
+    password") and is not tried again; a busy switch (429) is waited out."""
+    monkeypatch.setattr(openapi.time, "sleep", lambda seconds: None)
+    wrong = FakeResponse(401, {"errorCode": 401, "errorMessage": "Invalid username or password"})
+    session, http = _session(monkeypatch, [wrong])
+    with pytest.raises(ConnectionException, match="HTTP 401 Invalid username or password$"):
         session.open()
-        for _ in range(3):
-            session.get("/v0/state/system")
-
-    threads = [threading.Thread(target=work, args=(session,)) for session in sessions]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert 1 < peak[0] <= openapi.MAX_PARALLEL_REQUESTS
-    assert sessions[0].gate is sessions[7].gate
-    assert other.gate is not sessions[0].gate
+    assert len(http.requests) == 1
+    busy = FakeResponse(429, "Client generic API limit reached")
+    session, http = _session(monkeypatch, [busy, busy, FakeResponse(200, {"token": "t"})])
+    session.open()
+    assert session.token == "t" and len(http.requests) == 3
+    # a token the switch stops accepting: one new login, then the error
+    session, http = _session(
+        monkeypatch,
+        [FakeResponse(200, {"token": "t"}), FakeResponse(401), FakeResponse(200, {"token": "u"})]
+        + [FakeResponse(401)],
+    )
+    session.open()
+    with pytest.raises(openapi.OpenApiError) as exc:
+        session.get("/v0/state/system")
+    assert exc.value.status == 401 and len(http.requests) == 4

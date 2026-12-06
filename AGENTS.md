@@ -195,16 +195,35 @@ Fabric Engine 9.4.0.0 unless a release is named.
 - Token: `POST /v0/operation/auth-token/:generate` with username and
   password -> `{"token", "ttl": 86400}`, sent as `X-Auth-Token`. Basic auth
   is in the schema but refused. A wrong password is 401 `Invalid username or
-  password`. At most 3 requests at a time per client, 7 in total: one more
-  is answered 429 `"Client generic API limit reached"` without a
-  `Retry-After` header and was not carried out. The client is the source
-  address: 4 requests at once are refused with one token as with four
-  (`perClientMaxRequestCount` of `state/capabilities/openapi`). So all
-  sessions of a process to one switch share a gate of 3 requests
-  (`openapi._gate`): 12 parallel sessions of 15 getters each got no 429
-  (2026-12-06). For other processes on the same address a 429 is waited out
-  and the request sent again (0.5 s, doubling, five times): three processes
-  of five sessions each finished without an error.
+  password`.
+- What `fe` does depends on the reply's HTTP status (`OpenApiSession._send`;
+  every path checked live, 2026-12-06):
+  - 401: the token expired - a new token, the request again, once. A login
+    answered 401 is a wrong password (`ConnectionException`).
+  - 429 `"Client generic API limit reached"` (no `Retry-After`): more than 3
+    requests of this client address are on the way (`perClientMaxRequestCount`
+    of `state/capabilities/openapi`; the client is the source address, not
+    the token). The request was not carried out: it is sent again with
+    growing pauses (0.25 s doubling to 4 s) until the session's timeout is
+    used up. 20 parallel sessions and three parallel processes finished
+    without an error. A fixed gate of three requests per process was tried
+    and dropped: not faster (73 s against 72 s for 12 sessions) and blind to
+    other processes.
+  - anything else (400 malformed request, 404 no such object or no such
+    endpoint, 422 refused value, 5xx): `OpenApiError` with `status`,
+    `error_code` (the body's `errorCode`) and `message` (`errorMessage`);
+    never repeated. Callers decide by the status: ping / traceroute return
+    the switch's message as `error` for 400 / 404 / 422 and raise for the
+    rest; `is_alive` is false only for a 401 that a new login did not cure;
+    `_api_get(path, missing=...)` turns the 404 of an endpoint a release
+    does not have into a default, for data a getter only adds
+    (`link-flap-detect`, `capabilities/system/ports`, `state/route` in
+    `get_interfaces`, `mlag/peers`).
+  - Extreme's Ansible collection does the same in substance: every status
+    of 400 or more is raised with the status as the error's code, 401 leads
+    to a new login, 404 of an optional endpoint is "no data", only the two
+    TLS record errors are retried, and a write whose answer is unknown is
+    not sent again. It has no handling of 429.
 - The `Date` header of a reply is the switch's clock (used for
   `last_flapped`; the VM's clock differs from the host's).
 - Names: ports `1:1` (CLI `1/1`); speeds are strings (`"1000M"`);

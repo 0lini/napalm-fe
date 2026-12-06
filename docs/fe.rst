@@ -116,11 +116,16 @@ Method                           CLI commands (through the API)
 ``cli``                          the commands it is given
 ================================ ==========================================================
 
-The switch carries out three requests of a client address at a time. All
-``fe`` sessions of a process to one switch share that limit, so parallel
-sessions (threads) queue instead of being refused; a request the switch
-still refuses (HTTP 429, another process on the same address) is repeated
-after a pause.
+What the driver does with an error depends on the HTTP status of the reply:
+
+* 401 - the token expired: the driver gets a new one and sends the request
+  again (once).
+* 429 - the switch carries out three requests of a client address at a time
+  and refuses one more. The driver sends it again with growing pauses until
+  ``timeout`` is used up, so parallel sessions (threads or processes) are
+  slowed down, not failed.
+* any other status - ``OpenApiError`` (a ``CommandErrorException``) with
+  ``status``, ``error_code`` and ``message`` of the switch's reply.
 
 ``cli()`` returns the output of each command (a CLI error as output; without
 the ``Command Execution Time`` banner an SSH session prints). It
@@ -199,8 +204,9 @@ _____________
   (``Vlan10``); ``ttl`` is not supported by the API's operation
   (``NotImplementedError`` unless left at its default). ``size`` must be
   28 - 9216. VRF names are sent in lower case. ``ping`` and ``traceroute``
-  return a refused or timed-out operation as ``error`` (also a name the
-  switch cannot resolve: ``Failed to resolve host``). A ping without any
+  return the switch's message as ``error`` when it refuses the request (HTTP
+  400 / 404 / 422: ``VRF does not exist``, ``Failed to resolve host ...``) and
+  for a timeout; any other error status is raised. A ping without any
   answer has the round trip times -1.
 * ``traceroute``: the switch answers when it is done. Without a reply from
   the destination that is ``3 * timeout`` seconds per hop up to ``ttl`` -
