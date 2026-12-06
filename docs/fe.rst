@@ -78,7 +78,7 @@ Method                                 Source
 stores, so treat its result as a secret.
 
 The API has no CPU, memory, temperature or counter data, so those getters use
-the CLI operation. Its output is the CLI's, without the ``Command Execution
+the CLI operation; a getter sends all its commands in one request. Its output is the CLI's, without the ``Command Execution
 Time`` banner; pipes (``| include``) are rejected.
 
 ``get_snmp_information`` returns the SNMPv1/v2c community strings in plain
@@ -126,6 +126,9 @@ _____________
   sends the SNI extension, which every client does that connects by name. The
   driver therefore looks the name up and connects to the address; with
   ``ssl_verify`` the certificate is still checked against the name.
+* A read (GET, login) that fails with one of the switch's transient TLS
+  errors is repeated up to four times, two seconds apart; requests that may
+  change something are sent once.
 * VRF names are stored in lower case (``ip vrf TEST`` becomes ``test``).
 * Every API request starts in privileged EXEC mode. Configuration lines are
   sent as one request (``configure terminal`` ... ``end``) and the switch

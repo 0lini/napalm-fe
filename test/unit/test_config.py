@@ -148,9 +148,12 @@ def test_get_config_without_saved_config(driver):
     original = driver.api.cli
 
     def cli(commands, **kwargs):
-        if commands[0].startswith("more "):
-            return ['Can\'t open "/intflash/config.cfg" 0x2 to read']
-        return original(commands, **kwargs)
+        return [
+            'Can\'t open "/intflash/config.cfg" 0x2 to read'
+            if command.startswith("more ")
+            else original([command], **kwargs)[0]
+            for command in commands
+        ]
 
     driver.api.cli = cli
     config = driver.get_config()
@@ -323,3 +326,47 @@ def test_get_vlans_keys_are_strings(driver):
     driver.api.current_test = "test_get_vlans"
     vlans = driver.get_vlans()
     assert vlans and all(isinstance(vlan_id, str) for vlan_id in vlans)
+
+
+# --- one request per getter ----------------------------------------------------
+
+
+def test_cli_commands_of_a_getter_go_in_one_request(driver):
+    """The CLI operation takes a list: a getter sends its commands together."""
+    calls = []
+    original = driver.api.cli
+
+    def cli(commands, **kwargs):
+        calls.append(list(commands))
+        return original(commands, **kwargs)
+
+    driver.api.cli = cli
+    driver.api.current_test = "test_get_environment"
+    driver.get_environment()
+    driver.api.current_test = "test_get_interfaces_counters"
+    driver.get_interfaces_counters()
+    driver.api.current_test = "test_get_config"
+    driver.get_config()
+    driver.get_config(retrieve="startup")
+    assert driver.get_config(retrieve="candidate") == {
+        "running": "",
+        "startup": "",
+        "candidate": "",
+    }
+    assert calls == [
+        ["show sys-info", "show khi performance cpu", "show khi performance memory"],
+        [
+            "show interfaces gigabitEthernet statistics",
+            "show interfaces gigabitEthernet statistics verbose",
+            "show interfaces gigabitEthernet error",
+        ],
+        ["show running-config", "more /intflash/config.cfg"],
+        ["more /intflash/config.cfg"],
+    ]
+
+
+def test_cli_runs_its_commands_in_one_request(driver):
+    calls = []
+    driver.api.cli = lambda commands, **kw: calls.append(list(commands)) or ["a", "b"]
+    assert driver.cli(["show clock", "show sys-info"]) == {"show clock": "a", "show sys-info": "b"}
+    assert calls == [["show clock", "show sys-info"]]

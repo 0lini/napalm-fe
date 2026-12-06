@@ -55,6 +55,8 @@ to every step (read-only unless the user allows writing on a lab switch).
   5. `get_users` (real capture of 2026-11-21), and three getters written
      from the schema with `synthetic` cases only: `get_network_instances`,
      `get_ipv6_neighbors_table`, `get_route_to`
+  6. the CLI commands of a getter (and of `cli()`) in one request, and the
+     retry of transient TLS failures for GET and the token request
 - Not merged: the `feature/*` branches (still Netmiko, see "Branches").
   `docs/DESIGN.md` is a plan (module layout, Diode getters), not the state.
 
@@ -194,6 +196,13 @@ Run all of them before every commit, and only commit when they pass
   `enable` is a real line in the `mgmt` contexts. Loading the running config
   of a capture as a candidate must give an empty diff
   (`test_running_config_as_candidate`).
+- A getter sends its CLI commands in one request (`_send_commands`); a new
+  CLI getter does the same. The converters in `openapi_parsers.py` return
+  NAPALM's types (`models.FactsDict`, ...), so mypy checks the keys: no
+  `type: ignore` for a getter's result.
+- Only requests that change nothing are repeated after a transient TLS
+  failure (`openapi.TRANSIENT_ERRORS`, the list of Extreme's Ansible
+  collection): GET and the token request, never the CLI operation or a save.
 - Do not name hardware models in code or docs; the driver targets the OS.
 - Python 3.10+ (CI tests 3.10 - 3.15).
 - `show running-config` (and so most config related commands) needs

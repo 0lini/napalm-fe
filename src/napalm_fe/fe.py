@@ -147,9 +147,14 @@ class FEDriver(NetworkDriver):
     def _send_command(self, command: str) -> str:
         """Run a CLI command through ``POST /v0/operation/system/cli`` and
         return its post-processed output."""
-        self._refuse_password_prompt([command], CommandErrorException)
-        logger.debug("%s: sending %r", self.hostname, command)
-        return self._send_command_postprocess(self._api().cli([command])[0])
+        return self._send_commands([command])[0]
+
+    def _send_commands(self, commands: List[str]) -> List[str]:
+        """Run CLI commands in one request (every command runs, also after a
+        failed one) and return their post-processed outputs in order."""
+        self._refuse_password_prompt(commands, CommandErrorException)
+        logger.debug("%s: sending %r", self.hostname, commands)
+        return [self._send_command_postprocess(output) for output in self._api().cli(commands)]
 
     @staticmethod
     def _refuse_password_prompt(commands: List[str], exc_class: type) -> None:
@@ -228,10 +233,7 @@ class FEDriver(NetworkDriver):
             raise NotImplementedError(f"{encoding} is not a supported encoding")
         if not isinstance(commands, list):
             raise TypeError("Please enter a valid list of commands!")
-        result: Dict[str, Union[str, Dict[str, Any]]] = {}
-        for command in commands:
-            result[command] = self._send_command(command)
-        return result
+        return dict(zip(commands, self._send_commands(commands), strict=True))
 
     # ------------------------------------------------------------------
     # Getters
@@ -239,7 +241,7 @@ class FEDriver(NetworkDriver):
 
     def get_facts(self) -> models.FactsDict:
         """Return a set of facts about the device."""
-        return openapi_parsers.facts(  # type: ignore[return-value]
+        return openapi_parsers.facts(
             self._api_get("/v0/state/system"),
             self._api_get("/v0/configuration/dns"),
             self._api_get("/v1/state/ports"),
@@ -251,9 +253,9 @@ class FEDriver(NetworkDriver):
         CPU is reported per slot (current utilization), memory in bytes summed
         over all slots (``available_ram`` is the total, used + free).
         """
-        output = self._send_command("show sys-info")
-        cpu_output = self._send_command("show khi performance cpu")
-        memory_output = self._send_command("show khi performance memory")
+        output, cpu_output, memory_output = self._send_commands(
+            ["show sys-info", "show khi performance cpu", "show khi performance memory"]
+        )
         return {
             "fans": parsers.parse_sys_info_fans(output),
             "temperature": parsers.parse_sys_info_temperature(output),
@@ -291,10 +293,10 @@ class FEDriver(NetworkDriver):
 
     def get_interfaces_ip(self) -> Dict[str, models.InterfacesIPDict]:
         """Return the IPv4 and IPv6 addresses configured on the interfaces."""
-        result: Dict[str, Dict] = parsers.parse_ip_interfaces(
-            self._send_command("show ip interface vrfids 0-512")
+        ipv4_output, ipv6_output = self._send_commands(
+            ["show ip interface vrfids 0-512", "show ipv6 address interface"]
         )
-        ipv6_output = self._send_command("show ipv6 address interface")
+        result: Dict[str, Dict] = parsers.parse_ip_interfaces(ipv4_output)
         for intf, data in parsers.parse_ipv6_interfaces(ipv6_output).items():
             result.setdefault(intf, {})["ipv6"] = data["ipv6"]
         return result
@@ -306,8 +308,12 @@ class FEDriver(NetworkDriver):
         multicast / broadcast packets, ``error`` the discards and errors.
         """
         output = "\n".join(
-            self._send_command(f"show interfaces gigabitEthernet {table}")
-            for table in ("statistics", "statistics verbose", "error")
+            self._send_commands(
+                [
+                    f"show interfaces gigabitEthernet {table}"
+                    for table in ("statistics", "statistics verbose", "error")
+                ]
+            )
         )
         return parsers.parse_interface_counters(output)
 
@@ -329,7 +335,7 @@ class FEDriver(NetworkDriver):
         detail = openapi_parsers.lldp_neighbors_detail(self._api_get("/v0/state/lldp"))
         if interface:
             detail = {port: n for port, n in detail.items() if port == interface}
-        return detail  # type: ignore[return-value]
+        return detail
 
     def get_arp_table(self, vrf: str = "") -> List[models.ARPTableDict]:
         """Return the ARP table, optionally for a given VRF."""
@@ -339,17 +345,15 @@ class FEDriver(NetworkDriver):
             configured = self._api_get("/v0/configuration/vrf")
             if vrf.lower() not in {v.get("name", "").lower() for v in configured}:
                 raise CommandErrorException(f"VRF {vrf!r} does not exist")
-        return openapi_parsers.arp_table(arp, vrf)  # type: ignore[return-value]
+        return openapi_parsers.arp_table(arp, vrf)
 
     def get_mac_address_table(self) -> List[models.MACAdressTable]:
         """Return the MAC address table."""
-        return openapi_parsers.mac_address_table(  # type: ignore[return-value]
-            self._api_get("/v0/state/forwarding/mac-fdb")
-        )
+        return openapi_parsers.mac_address_table(self._api_get("/v0/state/forwarding/mac-fdb"))
 
     def get_vlans(self) -> Dict[str, models.VlanDict]:
         """Return the configured VLANs and their member ports."""
-        return openapi_parsers.vlans(  # type: ignore[return-value]
+        return openapi_parsers.vlans(
             self._api_get("/v0/configuration/vlan"), self._api_get("/v1/state/vlan")
         )
 
@@ -359,12 +363,12 @@ class FEDriver(NetworkDriver):
         The API also lists servers that are not in the running configuration,
         such as the one the cloud agent sets.
         """
-        return openapi_parsers.ntp_servers(self._api_get("/v0/configuration/ntp"))  # type: ignore[return-value]
+        return openapi_parsers.ntp_servers(self._api_get("/v0/configuration/ntp"))
 
     def get_snmp_information(self) -> models.SNMPDict:
         """Return SNMP information, including the SNMPv1/v2c community strings
         (the CLI never displays them, the API does)."""
-        return openapi_parsers.snmp_information(  # type: ignore[return-value]
+        return openapi_parsers.snmp_information(
             self._api_get("/v0/configuration/snmp"), self._api_get("/v0/state/system")
         )
 
@@ -375,20 +379,16 @@ class FEDriver(NetworkDriver):
         ``rw`` 14, ``l3`` 4, ``l2`` 3, ``l1`` 2, ``ro`` 1). ``password`` is
         the encrypted secret the switch stores; SSH keys are not reported.
         """
-        return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))  # type: ignore[return-value]
+        return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))
 
     def get_network_instances(self, name: str = "") -> Dict[str, models.NetworkInstanceDict]:
         """Return the routers of the switch: ``GlobalRouter`` (the default
         instance) and the VRFs, with their VLAN interfaces and routed ports."""
-        return openapi_parsers.network_instances(  # type: ignore[return-value]
-            self._api_get("/v0/configuration/vrf"), name
-        )
+        return openapi_parsers.network_instances(self._api_get("/v0/configuration/vrf"), name)
 
     def get_ipv6_neighbors_table(self) -> List[models.IPV6NeighborDict]:
         """Return the IPv6 neighbors of the ``GlobalRouter``."""
-        return openapi_parsers.ipv6_neighbors_table(  # type: ignore[return-value]
-            self._api_get("/v0/state/forwarding/ipv6-nd")
-        )
+        return openapi_parsers.ipv6_neighbors_table(self._api_get("/v0/state/forwarding/ipv6-nd"))
 
     def get_route_to(
         self, destination: str = "", protocol: str = "", longer: bool = False
@@ -396,7 +396,7 @@ class FEDriver(NetworkDriver):
         """Return the routes of the ``GlobalRouter`` to ``destination``
         (with ``longer`` also more specific ones), optionally of one protocol."""
         try:
-            return openapi_parsers.route_to(  # type: ignore[return-value]
+            return openapi_parsers.route_to(
                 self._api_get("/v0/state/route"), destination, protocol, longer
             )
         except ValueError as exc:
@@ -417,16 +417,23 @@ class FEDriver(NetworkDriver):
         if format != "text":
             raise NotImplementedError("Only 'text' format is supported")
         config: models.ConfigDict = {"running": "", "startup": "", "candidate": ""}
+        commands = {}
         if retrieve in ("all", "running"):
-            command = "show running-config verbose" if full else "show running-config"
-            config["running"] = self._clean_config(self._send_command(command))
+            commands["running"] = "show running-config verbose" if full else "show running-config"
         if retrieve in ("all", "startup"):
-            startup = self._send_command(f"more {self.startup_config_file}")
+            commands["startup"] = f"more {self.startup_config_file}"
+        if not commands:
+            return config
+        outputs = dict(zip(commands, self._send_commands(list(commands.values())), strict=True))
+        if "running" in outputs:
+            config["running"] = self._clean_config(outputs["running"])
+        if "startup" in outputs:
             # no saved configuration (e.g. a new switch), Fabric Engine 9.4:
             # Can't open "/intflash/config.cfg" 0x2 to read
-            if re.match(r"\s*Can't open ", startup):
-                startup = ""
-            config["startup"] = self._clean_config(startup)
+            startup = outputs["startup"]
+            config["startup"] = self._clean_config(
+                "" if re.match(r"\s*Can't open ", startup) else startup
+            )
         if sanitized:
             return sanitize_configs(config, SANITIZE_FILTERS)
         return config

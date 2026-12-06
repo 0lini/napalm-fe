@@ -22,6 +22,7 @@ certificate is still checked against the name.
 import ipaddress
 import logging
 import socket
+import time
 from typing import Any, Dict, List, Optional, Union
 
 import requests
@@ -36,6 +37,13 @@ TOKEN_PATH = "/v0/operation/auth-token/:generate"
 CLI_PATH = "/v0/operation/system/cli"
 SAVE_CONFIG_PATH = "/v0/operation/system/config/:save"
 DEFAULT_PORT = 9443
+
+# TLS failures of the switch that a second attempt gets past (the list of
+# Extreme's Ansible collection, which retries them the same way). Only
+# requests that change nothing are repeated: GET and the token request.
+TRANSIENT_ERRORS = ("DECRYPTION_FAILED_OR_BAD_RECORD_MAC", "LENGTH_MISMATCH")
+ATTEMPTS = 5
+RETRY_DELAY = 2  # seconds
 
 # statusCode of a command the CLI operation skipped after a failed one
 SKIPPED = 409
@@ -134,7 +142,10 @@ class OpenApiSession:
         self.session = None
         self.token = None
 
-    def _request(self, method: str, path: str, **kwargs: Any) -> requests.Response:
+    def _request(
+        self, method: str, path: str, retry: bool = False, **kwargs: Any
+    ) -> requests.Response:
+        """Send a request. With ``retry`` a transient TLS failure is retried."""
         if self.session is None:
             raise ConnectionException("OpenAPI session is not open, call open() first")
         logger.debug("%s %s%s", method, self.base_url, path)
@@ -142,16 +153,25 @@ class OpenApiSession:
         # per request: with REQUESTS_CA_BUNDLE / CURL_CA_BUNDLE in the environment
         # requests ignores the session's "verify"
         kwargs.setdefault("verify", self.verify)
-        try:
-            return self.session.request(method, self.base_url + path, **kwargs)
-        except requests.RequestException as exc:
-            raise ConnectionException(f"OpenAPI {method} {path} failed: {exc}") from exc
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                return self.session.request(method, self.base_url + path, **kwargs)
+            except requests.RequestException as exc:
+                transient = any(error in str(exc) for error in TRANSIENT_ERRORS)
+                if not (retry and transient and attempt < ATTEMPTS):
+                    raise ConnectionException(f"OpenAPI {method} {path} failed: {exc}") from exc
+                logger.debug("%s %s: attempt %d failed, trying again", method, path, attempt)
+                time.sleep(RETRY_DELAY)
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def _login(self) -> None:
         self.token = None
         self.session.headers.pop("X-Auth-Token", None)  # type: ignore[union-attr]
         response = self._request(
-            "POST", TOKEN_PATH, json={"username": self.username, "password": self.password}
+            "POST",
+            TOKEN_PATH,
+            retry=True,
+            json={"username": self.username, "password": self.password},
         )
         if response.status_code != 200:
             raise ConnectionException(f"OpenAPI login failed: {self._error(response)}")
@@ -163,6 +183,7 @@ class OpenApiSession:
 
     def _call(self, method: str, path: str, ok: tuple, **kwargs: Any) -> requests.Response:
         """Send a request; an expired token (401) is renewed once."""
+        kwargs["retry"] = method == "GET"
         response = self._request(method, path, **kwargs)
         if response.status_code == 401:
             self._login()

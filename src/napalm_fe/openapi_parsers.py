@@ -6,7 +6,9 @@ responses of Fabric Engine 9.4 (OpenAPI server 0.1.13.12, schema 0.2.0).
 """
 
 import ipaddress
-from typing import Any, Dict, List
+from typing import Dict, List
+
+from napalm.base import models
 
 from napalm_fe.parsers import normalize_mac, parse_os_version
 
@@ -52,7 +54,7 @@ def port_name(name: str) -> str:
     return name.replace(":", "/")
 
 
-def facts(system: Dict, dns: Dict, ports: List[Dict]) -> Dict[str, Any]:
+def facts(system: Dict, dns: Dict, ports: List[Dict]) -> models.FactsDict:
     """``state/system``, ``configuration/dns`` and ``v1/state/ports``."""
     hostname = system.get("sysName", "")
     card = (system.get("cards") or [{}])[0]
@@ -78,9 +80,9 @@ def _capabilities(values: List[str]) -> List[str]:
     return sorted({LLDP_CAPABILITIES[v] for v in values if v in LLDP_CAPABILITIES})
 
 
-def lldp_neighbors_detail(lldp: Dict) -> Dict[str, List[Dict]]:
+def lldp_neighbors_detail(lldp: Dict) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
     """``state/lldp`` -> ``{local port: [NAPALM detail dict]}``."""
-    result: Dict[str, List[Dict]] = {}
+    result: Dict[str, List[models.LLDPNeighborDetailDict]] = {}
     for neighbor in lldp.get("neighbors", []):
         result.setdefault(port_name(neighbor.get("portName", "")), []).append(
             {
@@ -97,7 +99,7 @@ def lldp_neighbors_detail(lldp: Dict) -> Dict[str, List[Dict]]:
     return result
 
 
-def arp_table(arp: List[Dict], vrf: str = "") -> List[Dict]:
+def arp_table(arp: List[Dict], vrf: str = "") -> List[models.ARPTableDict]:
     """``state/forwarding/ip-arp`` (all VRFs) -> the entries of one VRF.
 
     ``vrf`` is compared case-insensitively: the switch stores VRF names in
@@ -106,7 +108,7 @@ def arp_table(arp: List[Dict], vrf: str = "") -> List[Dict]:
     age, so ``age`` is -1 (as on the CLI path).
     """
     wanted = (vrf or DEFAULT_VRF).lower()
-    entries: List[Dict] = []
+    entries: List[models.ARPTableDict] = []
     for table in arp:
         if table.get("vrName", "").lower() != wanted:
             continue
@@ -130,7 +132,7 @@ def arp_table(arp: List[Dict], vrf: str = "") -> List[Dict]:
     return entries
 
 
-def mac_address_table(fdb: List[Dict]) -> List[Dict]:
+def mac_address_table(fdb: List[Dict]) -> List[models.MACAdressTable]:
     """``state/forwarding/mac-fdb`` -> NAPALM MAC table (``LEARNED`` = dynamic)."""
     return [
         {
@@ -146,7 +148,7 @@ def mac_address_table(fdb: List[Dict]) -> List[Dict]:
     ]
 
 
-def vlans(config: List[Dict], state: List[Dict]) -> Dict[str, Dict]:
+def vlans(config: List[Dict], state: List[Dict]) -> Dict[str, models.VlanDict]:
     """``configuration/vlan`` (names) and ``v1/state/vlan`` (member ports).
 
     Lists every VLAN the API reports, also the internal ones ``show vlan
@@ -167,7 +169,7 @@ def vlans(config: List[Dict], state: List[Dict]) -> Dict[str, Dict]:
     }
 
 
-def ntp_servers(ntp: Dict) -> Dict[str, Dict]:
+def ntp_servers(ntp: Dict) -> Dict[str, models.NTPServerDict]:
     """``configuration/ntp``: the servers of all VRFs (also those the cloud agent set)."""
     return {
         server["ipAddress"]["address"]: {}
@@ -177,7 +179,7 @@ def ntp_servers(ntp: Dict) -> Dict[str, Dict]:
     }
 
 
-def snmp_information(snmp: Dict, system: Dict) -> Dict[str, Any]:
+def snmp_information(snmp: Dict, system: Dict) -> models.SNMPDict:
     """``configuration/snmp`` and ``state/system``.
 
     Unlike the CLI, the API returns the SNMPv1/v2c community strings. An
@@ -199,7 +201,7 @@ def snmp_information(snmp: Dict, system: Dict) -> Dict[str, Any]:
     }
 
 
-def users(accounts: List[Dict]) -> Dict[str, Dict]:
+def users(accounts: List[Dict]) -> Dict[str, models.UsersDict]:
     """``configuration/accounts`` -> NAPALM users.
 
     ``password`` is the encrypted secret as the switch stores it (like IOS
@@ -216,7 +218,7 @@ def users(accounts: List[Dict]) -> Dict[str, Dict]:
     }
 
 
-def network_instances(vrfs: List[Dict], name: str = "") -> Dict[str, Dict]:
+def network_instances(vrfs: List[Dict], name: str = "") -> Dict[str, models.NetworkInstanceDict]:
     """``configuration/vrf`` -> NAPALM network instances.
 
     The router with ID 0 (``GlobalRouter``) is the ``DEFAULT_INSTANCE``, all
@@ -225,7 +227,7 @@ def network_instances(vrfs: List[Dict], name: str = "") -> Dict[str, Dict]:
     has no route distinguisher here. ``name`` is compared case-insensitively
     (the switch stores VRF names in lower case).
     """
-    result: Dict[str, Dict] = {}
+    result: Dict[str, models.NetworkInstanceDict] = {}
     for vrf in vrfs:
         vrf_name = vrf.get("name", "")
         if not vrf_name or (name and vrf_name.lower() != name.lower()):
@@ -241,7 +243,7 @@ def network_instances(vrfs: List[Dict], name: str = "") -> Dict[str, Dict]:
     return result
 
 
-def ipv6_neighbors_table(neighbors: List[Dict]) -> List[Dict]:
+def ipv6_neighbors_table(neighbors: List[Dict]) -> List[models.IPV6NeighborDict]:
     """``state/forwarding/ipv6-nd`` -> the neighbors of the ``GlobalRouter``.
 
     Like the ARP table: a neighbor is reported on its port, the switch's own
@@ -249,7 +251,7 @@ def ipv6_neighbors_table(neighbors: List[Dict]) -> List[Dict]:
     ``nbrDetectionState`` (``REACHABLE``, ``STALE``, ...). The unit of
     ``lastUpdatedTime`` is not documented, so ``age`` is -1.
     """
-    entries: List[Dict] = []
+    entries: List[models.IPV6NeighborDict] = []
     for table in neighbors:
         if table.get("vrName", "").lower() != DEFAULT_VRF.lower():
             continue
@@ -302,7 +304,7 @@ def _route_interface(route: Dict) -> str:
 
 def route_to(
     routes: List[Dict], destination: str = "", protocol: str = "", longer: bool = False
-) -> Dict[str, List[Dict]]:
+) -> Dict[str, List[models.RouteDict]]:
     """``state/route`` -> NAPALM routes of the ``GlobalRouter``.
 
     ``destination`` selects the routes to exactly that prefix, with ``longer``
@@ -310,7 +312,7 @@ def route_to(
     ``age`` is the API's value as reported (-1 without one).
     """
     wanted = ipaddress.ip_network(destination, strict=False) if destination else None
-    result: Dict[str, List[Dict]] = {}
+    result: Dict[str, List[models.RouteDict]] = {}
     for route in routes:
         if route.get("vrName", DEFAULT_VRF).lower() != DEFAULT_VRF.lower():
             continue

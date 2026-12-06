@@ -552,3 +552,49 @@ def test_converters_tolerate_missing_fields():
         "routing_table": "GlobalRouter",
         "protocol_attributes": {},
     }
+
+
+# --- transient TLS failures (the list of Extreme's own client) ---------------
+
+
+def test_transient_tls_failure_is_retried_for_reads(monkeypatch):
+    delays = []
+    monkeypatch.setattr(openapi.time, "sleep", delays.append)
+    broken = requests.exceptions.SSLError("[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] bad mac")
+    session, http = _session(
+        monkeypatch,
+        [broken, FakeResponse(200, {"token": "t"}), broken, broken, FakeResponse(200, {"a": 1})],
+    )
+    session.open()
+    assert session.get("/v0/state/system") == {"a": 1}
+    assert delays == [openapi.RETRY_DELAY] * 3
+
+
+def test_transient_tls_failure_gives_up(monkeypatch):
+    monkeypatch.setattr(openapi.time, "sleep", lambda seconds: None)
+    broken = requests.exceptions.SSLError("LENGTH_MISMATCH")
+    session, http = _session(
+        monkeypatch, [FakeResponse(200, {"token": "t"}), *[broken] * openapi.ATTEMPTS]
+    )
+    session.open()
+    with pytest.raises(ConnectionException, match="LENGTH_MISMATCH"):
+        session.get("/v0/state/system")
+    assert len(http.requests) == 1 + openapi.ATTEMPTS
+
+
+def test_writes_and_other_failures_are_not_retried(monkeypatch):
+    """A CLI or save request may have been applied: it is sent once."""
+    monkeypatch.setattr(openapi.time, "sleep", lambda seconds: pytest.fail("retried"))
+    broken = requests.exceptions.SSLError("DECRYPTION_FAILED_OR_BAD_RECORD_MAC")
+    refused = requests.exceptions.ConnectionError("Connection refused")
+    session, http = _session(
+        monkeypatch, [FakeResponse(200, {"token": "t"}), broken, broken, refused]
+    )
+    session.open()
+    with pytest.raises(ConnectionException):
+        session.cli(["show clock"])
+    with pytest.raises(ConnectionException):
+        session.save_config()
+    with pytest.raises(ConnectionException, match="refused"):
+        session.get("/v0/state/system")
+    assert len(http.requests) == 4
