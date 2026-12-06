@@ -112,7 +112,7 @@ def test_iter_tables_dash_before_header_and_subtables():
     )
     titles = [t[0] for t in parsers.iter_tables(output)]
     assert titles.count("Port Config") == 2  # table + untitled sub-table
-    autosense = parsers.tables_by_title(output, "Port Auto-sense")[0]
+    autosense = next(t for t in parsers.iter_tables(output) if t[0] == "Port Auto-sense")
     assert autosense[2][0].split()[:3] == ["1/1", "Enable", "VOICE"]
 
 

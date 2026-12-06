@@ -2,7 +2,7 @@
 
 All functions in this module are pure: they take raw CLI output and return
 Python data structures. Keeping them separate from the driver makes them easy
-to unit test without a device or a mocked SSH session.
+to unit test without a device or a mocked API session.
 """
 
 import ipaddress
@@ -14,20 +14,6 @@ from napalm.base.helpers import mac as napalm_mac
 
 IPV4_RE = r"\d{1,3}(?:\.\d{1,3}){3}"
 MAC_RE = r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}"
-
-# Fabric Engine LLDP capability letters -> NAPALM capability names. From the
-# legend of "show lldp neighbor": B= Bridge, D= DOCSIS, O= Other,
-# R= Repeater, S= Station, T= Telephone, W= WLAN, r= Router
-LLDP_CAPABILITIES = {
-    "O": "other",
-    "R": "repeater",
-    "B": "bridge",
-    "W": "wlan-access-point",
-    "r": "router",
-    "T": "telephone",
-    "D": "docsis-cable-device",
-    "S": "station",
-}
 
 # Columns of the "show interfaces gigabitEthernet statistics [verbose]" and
 # "... error" tables, mapped to NAPALM counter keys. Fabric Engine reports no
@@ -176,11 +162,6 @@ def header_columns(header: List[str], tolerance: int = 3) -> List[str]:
                 columns.append((pos, [match.group()]))
     columns.sort(key=lambda c: c[0])
     return ["_".join(words).upper() for _, words in columns]
-
-
-def tables_by_title(output: str, title: str) -> List[Tuple[str, List[str], List[str]]]:
-    """Return the tables whose title matches ``title`` (case insensitive)."""
-    return [t for t in iter_tables(output) if t[0].lower() == title.lower()]
 
 
 def _switch_time(output: str, prefix: str) -> Optional[datetime]:

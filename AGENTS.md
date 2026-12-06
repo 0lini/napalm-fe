@@ -177,8 +177,8 @@ Run all of them before every commit, and only commit when they pass
   merge diff is our own (`parsers.merge_diff`) because netutils'
   `diff_network_config` has no Fabric Engine / VOSS parser.
 - Parsers live in `parsers.py`, take raw output and return plain data. Prefer
-  parsing by table title / header (`iter_tables`, `header_columns`,
-  `tables_by_title`) over fixed column positions: layouts differ between
+  parsing by table title / header (`iter_tables`, `header_columns`) over
+  fixed column positions: layouts differ between
   releases and `show` commands often print several tables.
 - Every parser change needs real device output in `mocked_data/` (or inline in
   a unit test) that covers it. `synthetic` cases are hand-written; all other
@@ -201,16 +201,17 @@ Run all of them before every commit, and only commit when they pass
 
 ## Working with a test switch
 
-1. **Capture** (read-only): for each getter, run the commands listed in the
-   README table and save the raw output into
-   `test/unit/mocked_data/test_<getter>/<case>/<file>.txt`. `<file>` is the
-   command with every character that is not a letter or digit replaced by `_`
-   (NAPALM's `sanitize_text`): `show sys-info` -> `show_sys_info.txt`,
-   `show running-config | include domain-name` ->
-   `show_running_config___include_domain_name.txt`. Look at the existing
-   `fabric_engine_9.4` cases for the exact set of files per test (the
-   `test_get_config*` tests share the same files). Name the case after the
-   software, not the hardware, e.g. `fabric_engine_9.3` or `fabric_engine_9.5_chassis`.
+1. **Capture** (read-only): for each getter, fetch what `docs/fe.rst` lists
+   for it ("Data per getter") and save it into
+   `test/unit/mocked_data/test_<getter>/<case>/`: an API response as
+   `<path>.json`, the output of a CLI command (through `cli()`) as
+   `<command>.txt`. The file name is the path or command with every character
+   that is not a letter or digit replaced by `_` (NAPALM's `sanitize_text`):
+   `/v0/state/system` -> `_v0_state_system.json`, `show sys-info` ->
+   `show_sys_info.txt`. Look at the existing `fabric_engine_9.4` cases for
+   the exact set of files per test (the `test_get_config*` tests share the
+   same files). Name the case after the software, not the hardware, e.g.
+   `fabric_engine_9.4.2` or `fabric_engine_9.5_chassis`.
 
 2. **Anonymise and review** before anything else: replace hostnames (own and
    LLDP/FDB tunnel neighbours), domain names, IP addresses (use 192.0.2.0/24,
@@ -266,30 +267,18 @@ Run all of them before every commit, and only commit when they pass
 
 ## Open items (verify on a real switch)
 
-Confirmed on Fabric Engine 9.4: all getters except the ones below,
-`dir /intflash -l` (size, full path, `<DIR>`; free space in its last line),
-`file-checksum md5`,
-`save config file`, `show running-config | include`, SCP,
-`terminal more disable` (sent by Netmiko at login; accepted without output).
+The numbered items mix findings for the core and for features that are not
+in the core (file method, replace / rollback, commit confirm; code in
+`archive/full`). Lab runs before 2026-11-25 used SSH or the old
+`transport="https"`.
 
-VOSS / Fabric Engine 8.x is end of life (8.10 is the last 8.x release) and is
-not supported; do not add test cases for it. VOSS 8.10.1.0 (GNS3) passes the
-getter suite and `TestFEDriver.py` over SSH, but only with paramiko
-3.x: it only offers the host keys `ssh-rsa` / `ssh-dss`.
+VOSS / Fabric Engine 8.x is end of life and not supported; do not add test
+cases for it. Releases and the OpenAPI (GNS3 VMs, 2026-11-20): 9.1 / 9.2 have
+no `openapi local-mgmt` command (`% Invalid input`), 9.3.0.0 refuses it
+(license of the image), 9.3.1.0 and 9.4.0.0 passed the getter suite and the
+config tests over the API; from 9.4.2 on it needs no license.
 
-Version matrix (GNS3 VMs, 2026-11-20; lab nodes fe810 / fe91 / fe92 / fe931,
-see `~/vms/gns3/versions_boot.sh` and `versions_data.sh`): 9.1.0.0, 9.2.0.0,
-9.3.0.0, 9.3.1.0 and 9.4.0.0 pass NAPALM's getter suite (53) and
-`TestFEDriver.py` (6) over SSH. OpenAPI: 9.1 / 9.2 have no
-`openapi local-mgmt` command (`% Invalid input`), 9.3.0.0 refuses it (license
-of the image), 9.3.1.0 and 9.4.0.0 pass the getter suite and the config tests
-over `https`.
-
-Confirmed on the Fabric Engine 9.3 VM (GNS3 image of Extreme, reports as
-`5520-24T-FabricEngine`): NAPALM's getter suite (all 39 with the test data of
-the `fabric_engine_9.3` cases; on a fresh VM ARP, VRF `TEST` and NTP are
-empty) and `TestFEDriver.py` (all 6).
-Findings there:
+Findings on the Fabric Engine 9.3 VM (GNS3 image of Extreme, over SSH):
 
 - `save config file <file>` to an existing file asks
   `File [<file>] already existing, overwrite (y/n) ?`; anything but `y` prints
@@ -320,17 +309,16 @@ Findings there:
    titled `VRF test`); `show ip arp vrf TEST` still works. Still to check:
    brouter ports and tunnels (`B-` / `T-` in `VID/BID/TID`, IPv4 name of a
    brouter port), hardware.
-3. **Other 9.x releases and VSP hardware**: check that `show sys-info`,
-   `show interfaces gigabitEthernet` (the driver reads its Port Name and Port
-   State tables, seen on 9.3 / 9.4), `statistics verbose`, `show vlan basic` and
-   `show khi performance cpu/memory` still parse; multi-slot chassis output
+3. **Other 9.x releases and hardware**: check that `show sys-info`,
+   `show interfaces gigabitEthernet` (the driver reads its Port Interface,
+   Port Name and Port State tables, seen on 9.3 / 9.4), `statistics verbose`
+   and `show khi performance cpu/memory` still parse; multi-slot chassis output
    for `get_environment` (CPU per slot, memory summed).
 4. **SNMP communities**: settled - Fabric Engine never displays community
    strings (not in the running config, masked in `show snmp-server community`,
-   per the VOSS 9.2 user guide stored encrypted in `snmp_comm_moc.txt`), so
-   `community` is always empty and `get_snmp_information` does not read the
-   running config. The OpenAPI (`configuration/snmp`) does return them in
-   plain text (9.4), see "OpenAPI transport".
+   per the VOSS 9.2 user guide stored encrypted in `snmp_comm_moc.txt`), but
+   the OpenAPI (`configuration/snmp`) returns them in plain text (9.4), and
+   so does `get_snmp_information`.
 5. **Replace / rollback** (reboot): prompts confirmed on 9.4 (`copy` to an
    existing file asks `File [...] already existing, overwrite (y/n) ?`; the
    driver uses `reset -y`). Confirmed on the 9.4 VM (https): `rollback()`
@@ -354,25 +342,9 @@ Findings there:
    empty log), so nothing is reported pending. Still to check: that an unsaved
    change is really gone after the revert reboot, and the log on hardware
    (does it keep entries across a reboot?).
-7. **Log messages in the session**: settled - `logging screen` is a setting
-   of the CLI login session, like Cisco's `terminal monitor`, although it is
-   entered in config mode. Verified on 9.1.0.0, 9.2.0.0, 9.3.0.0, 9.3.1.0 and
-   9.4.0.0 (GNS3 VMs, three of them factory default; 2026-11-22), with the
-   log entries of a second SSH login / logout as test messages
-   (`show logging config` shows the session's own value):
-   - serial console: `screen : on` by default, gets every message (also at
-     the `Login:` prompt); after `no logging screen` none
-   - SSH: every new session starts with `screen : off` and gets none; after
-     `logging screen` in that session it gets them (whole lines between
-     commands), other sessions still show `off`
-   - not stored: `show running-config` / `verbose` do not change, so `save
-     config` cannot keep it; after logout and login the console is back to
-     `on`
-   The driver never sends `logging screen`, so it never sees log messages;
-   the former filter (`LOG_MESSAGE_RE`, with an exception for `show logging`)
-   was removed. Earlier notes that messages appear in SSH sessions came from
-   the serial console or a session that had enabled it. Still to check:
-   hardware, Telnet sessions.
+7. **Log messages**: settled - `logging screen` is a setting of a CLI login
+   session (on for the serial console, off for SSH; 9.1 - 9.4, 2026-11-22);
+   the API's CLI operation never returned log messages, so there is no filter.
 8. **Enhanced secure mode** (`boot config flags enhancedsecure-mode true`):
    prompt / login behaviour has not been tested.
 9. **`get_interfaces` reads all 13 tables** of `show interfaces
@@ -433,16 +405,8 @@ create-user <role> <name>`. Not tested yet (lab node `fe94esm`).
 Not implemented yet (NotImplementedError, skipped in tests): BGP, optics,
 NTP stats/peers, ping/traceroute. Implement them with real captures only.
 
-Getters written from the schema without a capture (2026-12-05, on the user's
-request; `synthetic` cases only, never run against a switch):
-`get_network_instances` (`configuration/vrf`), `get_ipv6_neighbors_table`
-(`state/forwarding/ipv6-nd`), `get_route_to` (`state/route`). To verify with
-a capture each, then replace the `synthetic` case: the value of
-`interfaceName` for a VLAN interface (assumed: the VLAN ID) and the unit of
-`lastUpdatedTime` (ipv6-nd), the unit of `age` and the value of
-`localInterfaceName` (route), whether `state/route` and `ipv6-nd` return all
-VRFs and all entries without `vr_name` / `start` / `count` (the ARP endpoint
-does). `get_users` (`configuration/accounts`) has a real 9.4 capture.
+Getters written from the schema without a capture (`synthetic` cases only):
+see step 2 of the handover. `get_users` has a real 9.4 capture.
 
 Extreme's own Ansible collection (`extremenetworks/ansible_collections.extreme.fe`,
 1.3.0, tested on 9.3.2.0) is a reference for the API: which paths exist, the
@@ -560,32 +524,25 @@ Design and state (verified on the 9.4 VM, 2026-11-20):
   the whole switch, so they are never called. Tokens and the `debugLog` of
   error bodies never reach logs or exceptions. `ssl_verify=False` disables
   urllib3's InsecureRequestWarning (like NAPALM's NX-API client)
-- getters whose data the API has completely read its JSON (`get_facts`,
-  `get_lldp_neighbors[_detail]`, `get_arp_table`, `get_mac_address_table`,
-  `get_vlans`, `get_ntp_servers`, `get_snmp_information`); all other getters
+- getters whose data the API has completely read its JSON; all other getters
   and `cli()` run their CLI commands through the CLI operation
-  (`_send_command`, same output as SSH without the `Command Execution Time`
-  banner; `get_interfaces` then reads `show clock`). A getter's result always
-  comes from one source. `get_interfaces_ip` uses the CLI: `configuration/vlan`
-  lists other addresses (link-local of the onboarding VLAN, VLAN 4092 instead
-  of `mgmt-oob`). Live on 9.4 all getters equal SSH except live values and
-  the documented differences (VLANs 4092 / 4094, the cloud agent's NTP
-  server, SNMP communities); no SSH connection is opened
-- configuration over the API (all live-tested on 9.4): merge lines
-  (`_send_config_api`, `continue_on_failure=false`), `save config` /
-  `rollback_cfg` (`:save`), `source` (`config_method="file"`), `copy`,
-  `delete`, `reset -in` / `-cancel` / `-y` (`_send_command_timing`),
-  `dir` and the log. `rollback()` over https rebooted into `rollback_cfg`
-- SSH (port 22, like NX-OS `ensure_netmiko_conn`): only SCP uploads. In the
-  GNS3 lab SSH is forwarded to another port, so uploads cannot be tested
-  with `https` there (set `driver.netmiko_optional_args["port"]` by hand in
-  a lab script)
-- tests: mocked JSON responses per getter in `mocked_data/<test>/<case>_openapi/`
-  (real responses only, anonymised), `FakeOpenApiSession` in `conftest.py`,
-  the getter suite runs for both transports
+  (`_send_command`; the output has no `Command Execution Time` banner, so
+  `get_interfaces` reads `show clock`). A getter's result always comes from
+  one source. `get_interfaces_ip` uses the CLI: `configuration/vlan` lists
+  other addresses (link-local of the onboarding VLAN, VLAN 4092 instead of
+  `mgmt-oob`). Differences to the CLI seen live on 9.4: `get_vlans` also
+  lists VLANs 4092 / 4094, `get_ntp_servers` the cloud agent's server,
+  `get_snmp_information` the communities
+- configuration over the API (live-tested on 9.4 with the code that is now in
+  `archive/full`): merge lines (`_send_config`, `continue_on_failure=false`),
+  `save config` (`:save`), and for the features outside the core `source`,
+  `copy`, `delete`, `reset -in` / `-cancel` / `-y`, `dir` and the log
+- no file upload in the API: a feature that needs a file on the switch has
+  to use SCP (port 22; in the GNS3 lab SSH is forwarded to another port)
+- tests: JSON responses and CLI outputs per getter in
+  `mocked_data/<test>/<case>/`, `FakeOpenApiSession` in `conftest.py`
 
-Coverage map (step 2; from the schema and real responses of the 9.4 VM -
-LLDP and ARP were empty there, their field names are from the schema only):
+Coverage map (from the schema and real responses of the 9.4 VM):
 
 | NAPALM method | OpenAPI (GET unless noted) | Not in the API (CLI) |
 |---------------|----------------------------|----------------------|
@@ -603,7 +560,9 @@ LLDP and ARP were empty there, their field names are from the schema only):
 | `get_config` | - (`/v0/configuration` is JSON, not the CLI text NAPALM returns) | running / startup config |
 | `cli` | POST `operation/system/cli` | - |
 | config management | POST `operation/system/cli` (merge lines, `source`, `copy`, `delete`, `reset`), `operation/system/config/:save`; `configuration/*` PATCH / PUT exist, but no candidate / diff / commit and no file transfer | file upload (SCP) |
-| new getters (not implemented today) | `state/forwarding/ipv6-nd` (`get_ipv6_neighbors_table`), `state/transceiver/{port}` (`get_optics`), `configuration/accounts` (`get_users`), `state/route` (`get_route_to`) | - |
+| `get_users` | `configuration/accounts` | - |
+| `get_network_instances`, `get_ipv6_neighbors_table`, `get_route_to` (schema only, see the handover) | `configuration/vrf`, `state/forwarding/ipv6-nd`, `state/route` | - |
+| not implemented | `state/transceiver/{port}` (`get_optics`), `operation/system/ping` / `traceroute` | BGP, NTP statistics |
 
 Safety: against the switch only `GET` requests, the token request
 (`auth-token/:generate`; never `:disable` / `:enable`, see the design) and -

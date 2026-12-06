@@ -1,7 +1,8 @@
 """HTTP session for the Fabric Engine OpenAPI.
 
 The switch serves the API at ``https://<switch>:9443/rest/openapi`` once
-``openapi local-mgmt enable`` is configured (Premier license). Requests carry
+``openapi local-mgmt enable`` is configured (before Fabric Engine 9.4.2 this
+needs a Premier license). Requests carry
 a token from ``POST /v0/operation/auth-token/:generate`` in the
 ``X-Auth-Token`` header; it is valid for 24 hours. The schema also has
 ``auth-token/:disable`` and ``:enable``, without a description; they may
@@ -199,7 +200,7 @@ class OpenApiSession:
             json=list(commands),
             timeout=timeout or self.timeout,
         ).json()
-        # error messages come with "\r\n" (9.4: "^\r\n% Invalid input ..."), as over SSH: "\n"
+        # error messages come with "\r\n" (9.4: "^\r\n% Invalid input ..."), as on the CLI: "\n"
         outputs = [
             entry.get("cliOutput", "").replace("\r\n", "\n")
             for entry in reply.get("data", [])

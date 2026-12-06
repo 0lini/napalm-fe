@@ -184,12 +184,12 @@ class FEDriver(NetworkDriver):
             raise ConfigRejected(f"The switch skipped the commands after: {last}\n{transcript}")
         return transcript
 
-    def _copy_run_start(self, exc_class: type = CommandErrorException) -> None:
+    def _copy_run_start(self) -> None:
         """Save the running configuration (``save config``)."""
         try:
             self._api().save_config()
         except CommandErrorException as exc:
-            raise exc_class(f"Saving the configuration failed: {exc}") from exc
+            raise CommandErrorException(f"Saving the configuration failed: {exc}") from exc
 
     @staticmethod
     def _send_command_postprocess(output: str) -> str:
@@ -197,11 +197,6 @@ class FEDriver(NetworkDriver):
 
         Removes the "Please widen the terminal" hint. The "Command Execution
         Time" banner is kept: it is used to compute ``last_flapped``.
-
-        Log messages need no handling: ``logging screen`` is a setting of the
-        CLI session (on for the serial console, off for every new SSH
-        session, not stored in the configuration), and the driver never
-        enables it.
         """
         output = re.sub(r"^Please widen the terminal.*$", "", output, flags=re.M)
         return output.strip()
@@ -500,7 +495,7 @@ class FEDriver(NetworkDriver):
         self._commit_from_cli()
 
         if self.save_on_commit:
-            self._copy_run_start(CommandErrorException)
+            self._copy_run_start()
         self.candidate_config = None
 
     def _merge_failed(self, output: str) -> MergeConfigException:
