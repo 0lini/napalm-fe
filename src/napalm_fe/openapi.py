@@ -48,6 +48,9 @@ ADDRESS_PROBE_TIMEOUT = 2.0
 TLS_RETRY_SIGNATURES = ("DECRYPTION_FAILED_OR_BAD_RECORD_MAC", "LENGTH_MISMATCH")
 TLS_ATTEMPTS = 5
 TLS_RETRY_DELAY = 2.0
+# Pauses before a request refused with 429 is sent again (seconds; 9.4 sends
+# no Retry-After header)
+BUSY_DELAYS = (0.5, 1, 2, 4, 8)
 
 # Fields of an error body that are safe to show ("debugLog" is not)
 ERROR_FIELDS = ("errorCode", "errorMessage", "resource", "status", "title", "detail")
@@ -181,6 +184,7 @@ class OpenApiSession:
         if self.session is None:
             raise ConnectionException("OpenAPI session is not open, call open() first")
         logger.debug("%s %s%s", method, self.base_url, path)
+        kwargs = dict(kwargs)
         kwargs.setdefault("timeout", self.timeout)
         # a request that may change something is not sent a second time
         attempts = TLS_ATTEMPTS if kwargs.pop("resend", True) else 1
@@ -215,10 +219,19 @@ class OpenApiSession:
         self.session.headers["X-Auth-Token"] = token  # type: ignore[union-attr]
 
     def _call(self, method: str, path: str, ok: tuple, **kwargs: Any) -> requests.Response:
-        """Send a request; an expired token (401) is renewed once."""
+        """Send a request; an expired token (401) is renewed once, and a
+        request the switch refused for its limit of parallel requests (429
+        "Client generic API limit reached": 3 per client, 7 in total) is
+        sent again after a pause - it was not carried out."""
         response = self._request(method, path, **kwargs)
         if response.status_code == 401:
             self._login()
+            response = self._request(method, path, **kwargs)
+        for delay in BUSY_DELAYS:
+            if response.status_code != 429:
+                break
+            logger.debug("%s %s: API limit reached, again in %s s", method, path, delay)
+            time.sleep(delay)
             response = self._request(method, path, **kwargs)
         if response.status_code not in ok:
             raise CommandErrorException(f"OpenAPI {method} {path} failed: {self._error(response)}")

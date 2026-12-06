@@ -195,7 +195,11 @@ Fabric Engine 9.4.0.0 unless a release is named.
 - Token: `POST /v0/operation/auth-token/:generate` with username and
   password -> `{"token", "ttl": 86400}`, sent as `X-Auth-Token`. Basic auth
   is in the schema but refused. A wrong password is 401 `Invalid username or
-  password`. At most 3 requests at a time per client, 7 in total.
+  password`. At most 3 requests at a time per client, 7 in total: one more
+  is answered 429 `"Client generic API limit reached"` without a
+  `Retry-After` header and was not carried out; the driver sends it again
+  after a pause (0.5 s, doubling, five times). 12 parallel sessions of 15
+  getters each then finished without an error (2026-12-06).
 - The `Date` header of a reply is the switch's clock (used for
   `last_flapped`; the VM's clock differs from the host's).
 - Names: ports `1:1` (CLI `1/1`); speeds are strings (`"1000M"`);
@@ -247,7 +251,12 @@ Fabric Engine 9.4.0.0 unless a release is named.
   (`statusCode`; the driver checks the text instead). Checked live
   (2026-12-06): counters, BGP, NTP statistics and both configurations equal
   `fe_ssh`'s, in 0.1 - 0.4 s each. It is sent once (no retry after a TLS
-  failure), and `_cli` refuses commands that ask for a password.
+  failure), and `_cli` refuses commands that ask for a password. Also
+  checked that day: both switches and a factory-default one (no BGP, no
+  VLANs: every getter of both drivers works and agrees), `more` of a saved
+  startup configuration and `startup_config_file` (also a missing file),
+  NAPALM's live suite (`fe`: 38 passed), a discovery run with `fe` and the
+  configuration capture.
 - Accounts (`configuration/accounts`): six default accounts plus up to
   seven; secrets are returned encrypted (`********` for accounts created
   later). `POST` ignores `enabled: false` (a `PATCH` with only `enabled`

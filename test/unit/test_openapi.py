@@ -534,3 +534,24 @@ def test_driver_cli_through_the_operation():
         driver.cli("show clock")
     with pytest.raises(NotImplementedError):
         driver.cli(["show clock"], encoding="json")
+
+
+def test_api_limit_is_waited_out(monkeypatch):
+    """Real reply (9.4) with more than 3 requests of a client at a time: 429
+    "Client generic API limit reached", no Retry-After. The request is sent
+    again after a pause; if the switch stays busy the error is raised."""
+    pauses = []
+    monkeypatch.setattr(openapi.time, "sleep", pauses.append)
+    busy = FakeResponse(429, "Client generic API limit reached")
+    session, http = _session(
+        monkeypatch,
+        [FakeResponse(200, {"token": "t"}), busy, busy, FakeResponse(200, {"sysName": "fe1"})],
+    )
+    session.open()
+    assert session.get("/v0/state/system") == {"sysName": "fe1"}
+    assert pauses == [0.5, 1]
+    session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t"})] + [busy] * 6)
+    session.open()
+    with pytest.raises(CommandErrorException, match="HTTP 429"):
+        session.get("/v0/state/system")
+    assert len(http.requests) == 7

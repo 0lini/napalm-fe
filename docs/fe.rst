@@ -116,7 +116,11 @@ Method                           CLI commands (through the API)
 ``cli``                          the commands it is given
 ================================ ==========================================================
 
-``cli()`` returns the output of each command (a CLI error as output). It
+The switch allows three requests of a client at a time; the driver waits
+and repeats a request the switch refused for that (HTTP 429).
+
+``cli()`` returns the output of each command (a CLI error as output; without
+the ``Command Execution Time`` banner an SSH session prints). It
 refuses commands that ask for a password (``username ...``, ``cli password
 ...``): the operation cannot answer the prompt, and Fabric Engine 9.4
 crashed on one. The operation rejects pipes (``| include``).
