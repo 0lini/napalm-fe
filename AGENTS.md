@@ -110,12 +110,23 @@ to every step (read-only unless the user allows writing on a lab switch).
 8. **`get_optics`** (`/v0/state/transceiver/{port}`): needs a switch with
    optics; units of the `ddi` values, and how a port without a transceiver
    answers (`populated`).
-9. **9.4.2**: check the claim that the API needs no license, and diff
+9. **9.4.2** (needs no license for the API: confirmed by the user, not a
+   point to check): run the baseline on it and diff
    `GET /v0/state/capabilities/urls` against
-   `test/unit/openapi/supported_operations.txt`.
+   `test/unit/openapi/supported_operations.txt` for new endpoints.
 10. Then the plan in `docs/DESIGN.md` (short token TTL, version check in
     `open()`, LAG / switchport / module getters) and porting the
     `feature/*` branches to the API primitives.
+
+Rule for everything the API has no endpoint for (decided by the user,
+2026-12-06): do not wait for one, send the CLI command through the API's CLI
+operation (`_send_command`) and parse its text in `parsers.py`, as
+`get_environment`, the counters and `get_config` do. That applies to steps 4,
+7 and 8 when the JSON is missing or incomplete (`ping <host>`, the
+`show pluggable-optical-modules` commands, `show khi performance`), and to
+BGP and NTP statistics. A parser still needs the command's real output first
+(capture it through `cli()`); the cloud session had none, so none of these is
+written yet. Commands that ask for a password stay forbidden.
 
 After each step: update this file (move the item to the findings, with the
 date and release), `docs/fe.rst`, `README.md` and `CHANGELOG.md`.
@@ -459,8 +470,8 @@ bodies of operations, the SNI finding below. Checked 2026-12-05:
 
 The driver talks to the switch's OpenAPI only; SSH / Netmiko were removed on
 2026-11-25 because Fabric Engine 9.4.2 needs no license for the OpenAPI any
-more (the user's information; not verified on a 9.4.2 switch yet, the findings
-below are from 9.4.0.0 with a Premier license). History (never released):
+more (confirmed by the user, 2026-12-06; the findings below are from 9.4.0.0
+with a Premier license, the driver itself has not run on 9.4.2 yet). History (never released):
 `transport="openapi"`, then a `transport` option (`ssh` default, `https`); the
 SSH code is in the git history before this change. Without OpenAPI the login
 error says what is needed. The sections above that mention SSH (lab results,

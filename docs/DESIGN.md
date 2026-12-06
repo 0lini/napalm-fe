@@ -201,8 +201,8 @@ identified, manufacturer, sub_bays))`.
 
 ## Open items
 
-- All API shapes come from 9.4.0.0 captures and the schema; 9.4.2 is
-  unverified, including the claim that the API needs no license there.
+- All API shapes come from 9.4.0.0 captures and the schema; the driver has
+  not run on 9.4.2 yet (which needs no license for the API).
 - Return formats of `get_interfaces_lag` and `get_interfaces_vlan_id` are
   assumed from the agent's code; confirm in its `lag.py` and `runner.py`
   before implementing.
