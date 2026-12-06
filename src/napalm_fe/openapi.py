@@ -122,7 +122,7 @@ class OpenApiError(CommandErrorException):
         super().__init__(f"{text} {message}" if message else text)
 
 
-class _NoReply(ConnectionException):
+class OpenApiUnreachable(ConnectionException):
     """A request the switch did not answer (refused, timed out, TLS)."""
 
 
@@ -178,7 +178,7 @@ class OpenApiSession:
             self._mute_insecure_warning(address)
         try:
             self._login()
-        except _NoReply as exc:
+        except OpenApiUnreachable as exc:
             # not for a refused login (HTTP 401): the API is there
             raise ConnectionException(
                 f"{exc}. The OpenAPI needs Fabric Engine 9.3.1 or later (a Premier, Pilot "
@@ -226,11 +226,11 @@ class OpenApiSession:
             except requests.exceptions.SSLError as exc:
                 retry = any(signature in str(exc) for signature in TLS_RETRY_SIGNATURES)
                 if not retry or attempt == attempts:
-                    raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
+                    raise OpenApiUnreachable(f"OpenAPI {method} {path} failed: {exc}") from exc
                 logger.debug("%s %s: TLS error, attempt %d", method, path, attempt)
                 time.sleep(TLS_RETRY_DELAY)
             except requests.RequestException as exc:
-                raise _NoReply(f"OpenAPI {method} {path} failed: {exc}") from exc
+                raise OpenApiUnreachable(f"OpenAPI {method} {path} failed: {exc}") from exc
         raise AssertionError("unreachable")  # pragma: no cover
 
     def _login(self) -> None:

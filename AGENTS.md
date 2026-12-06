@@ -104,7 +104,8 @@ Run all of them before every commit and only commit when they pass (use
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
 - Do not refer to other NAPALM drivers and do not name hardware models in
   code, tests or docs; the driver targets the OS.
-- Python 3.10+ (CI tests 3.10 - 3.15).
+- Python 3.10+ (CI tests 3.10 - 3.15; checked locally in `python:<v>-slim`
+  containers, 2026-12-06: tests and mypy pass on 3.10 - 3.15).
 
 ## Working with a test switch
 
@@ -181,10 +182,27 @@ Fabric Engine 9.4.0.0 unless a release is named.
   information, 2026-12-06; the lab runs 9.4.0.0).
 - TLS 1.2 and 1.3. A handshake with SNI is ended by the switch (`EOF
   occurred in violation of protocol`; 9.3.2 too, per Extreme's Ansible
-  collection), so the driver connects to the name's address. The
-  certificate the switch generates has the subject `CommonNameOrHostname`
-  and no subject alternative name: it cannot pass a name check, whatever
-  `ssl_verify` is. Extreme's collection also retries the TLS record errors
+  collection), so the driver connects to the name's address. The API
+  server has its own certificate, `/intflash/openapi/cert.pem` + `key.pem`,
+  generated when the API is first enabled (subject `CommonNameOrHostname`,
+  no subject alternative name): it cannot pass a name check, whatever
+  `ssl_verify` is. It is not the switch's default TLS certificate (`show
+  certificate cert-type default-tls-certificate`: `CN=*.extremenetworks.com`),
+  the PKI commands (`certificate subject` / `generate-csr` / `install-file`)
+  do not touch it, and `configuration/certificates/switch-cert/applications`
+  answers 404 "The requested URL is not available in this OS version". Lab
+  test of `ssl_verify` (2026-12-06, fe1, restored afterwards): the two files
+  replaced by a certificate of a test CA (SAN `fe1.example.com`,
+  `localhost`, `127.0.0.1`), API switched off and on - names and the address
+  in the certificate verify (the connection still goes to the address,
+  without SNI), another name and an unknown CA are refused. Python 3.13+
+  verifies strictly: a certificate without an authority key identifier is
+  refused ("Missing Authority Key Identifier").
+- `no openapi local-mgmt enable` / `openapi local-mgmt enable` under a
+  running session: `is_alive` is false and getters raise
+  `OpenApiUnreachable` (a `ConnectionException`) while it is off; about 20 s
+  after it is on again the same session works without `open()`.
+- Extreme's collection retries the TLS record errors
   `DECRYPTION_FAILED_OR_BAD_RECORD_MAC` and `LENGTH_MISMATCH`; the driver
   does the same (not seen in the lab).
 - `ssl_verify=False`: urllib3's `InsecureRequestWarning` is muted with a
@@ -413,11 +431,10 @@ Fabric Engine 9.4.0.0 unless a release is named.
    in its `VID/BID/TID` column).
 4. Enhanced secure mode (`boot config flags enhancedsecure-mode`): other
    accounts and roles, login behaviour untested.
-5. `ssl_verify` with a certificate issued for the switch's name (the lab
-   only has the default certificate, which cannot pass).
-6. A release that has `state/system/reboot` (9.4.0.0 is the newest and
-   has not): it could replace the log reading of `has_pending_commit()`.
-   The cloud sessions' claim that 9.4.2 needs no license has no source.
+5. A supported way to give the OpenAPI a certificate with the switch's name
+   (none on 9.4.0.0; see "OpenAPI").
+6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
+   replace the log reading of `has_pending_commit()`.
 7. Not implemented in either driver: NTP peers (Fabric Engine has servers
    only), optics, probes, firewall policies; `set_users` and templates
    (branches above).

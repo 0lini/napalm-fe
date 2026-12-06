@@ -169,10 +169,7 @@ class FEDriver(CliGetters, FEDriverBase):
             raise CommandErrorException(
                 f"{command!r} asks for a password, which the API's CLI operation cannot answer"
             )
-        try:
-            output = self._api().cli([command])[0]
-        except ConnectionException as exc:
-            raise ConnectionClosedException(str(exc)) from exc
+        output = self._api().cli([command])[0]
         return re.sub(r"^Please widen the terminal.*$", "", output, flags=re.M).strip()
 
     def _cli_show(self, command: str) -> str:

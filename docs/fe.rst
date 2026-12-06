@@ -45,7 +45,7 @@ Optional arguments
 __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
-* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``: the switch's certificate is self-signed). The certificate a switch generates itself has no name of the switch in it (subject ``CommonNameOrHostname``, no subject alternative name), so it never passes the check, not even with the certificate itself as the CA bundle; ``ssl_verify`` needs a certificate issued for the name (or address) the driver connects to.
+* :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``). The OpenAPI server has a certificate of its own, generated when the API is first enabled: self-signed, without the switch's name in it (subject ``CommonNameOrHostname``, no subject alternative name). It never passes the check, and Fabric Engine 9.4.0 has no supported way to give the API another one (the switch's certificate store is not used for it). With a certificate that names the switch (or its address) and is issued by the CA in ``ssl_verify``, the check works; Python 3.13 and later also require the certificate to carry an authority key identifier.
 * :code:`ssh_port` (default ``22``) and Netmiko's arguments (``secret``, ``key_file``, ...) - the SSH session of the configuration management.
 * the options of the configuration management, see `Configuration management`_.
 
