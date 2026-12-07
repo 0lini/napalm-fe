@@ -82,10 +82,10 @@ def test_chassis_members_without_vist():
     assert driver.get_chassis_members() is None
 
 
-# state/transceiver/{port} of a switch with transceivers (the lab VM has
+# state/transceiver/{port} of a 9.4.2 switch with transceivers (the lab VM has
 # none): an optical module with diagnostics (its port 1:55), a direct attach
 # cable without (1:56), an empty port. Serial numbers replaced. The same
-# responses with that switch's ports are the case fabric_engine_transceivers
+# responses with that switch's ports are the case fabric_engine_9.4.2
 # of test_get_optics; here they answer for the lab's two transceiver ports,
 # next to its power supplies.
 TRANSCEIVER_OPTICAL = {

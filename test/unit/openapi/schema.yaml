@@ -3392,8 +3392,8 @@ components:
           enum:
           - HALF
           - FULL
-          # not in the schema 9.4.0.0 serves: a switch with transceivers
-          # (release unknown, 2026-12-07) returns it for ports without link
+          # not in the schema 9.4.0.0 serves: 9.4.2 returns it for ports
+          # without link
           - NONE
           title: operDuplex
           type: string

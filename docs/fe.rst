@@ -192,7 +192,7 @@ _____________
   listed. The API has the current values only: ``avg``, ``min`` and ``max``
   are -1.0. The per-lane values of a multi-lane transceiver are not read
   (no data from such a transceiver yet). Written from the responses of a
-  switch with transceivers; the tested VM has none.
+  9.4.2 switch with transceivers, not run live; the tested VM has none.
 * ``get_snmp_information`` returns the SNMPv1/v2c community strings in plain
   text, once per context (``public``, ``public::1``, ...).
 * ``get_vlans`` also lists the internal VLANs ``show vlan basic`` hides
