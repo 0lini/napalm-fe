@@ -45,7 +45,7 @@ Changelog = "https://github.com/0lini/napalm-fe/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["napalm_fe", "napalm_fe.*", "napalm_fe_ssh"]
+include = ["napalm_fe", "napalm_fe.*"]
 
 [tool.setuptools.package-data]
 napalm_fe = ["py.typed"]

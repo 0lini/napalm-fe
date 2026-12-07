@@ -1,11 +1,10 @@
-"""Getters that read CLI text (mixin of both Fabric Engine drivers).
+"""Getters that read CLI text (mixin of the Fabric Engine driver).
 
 Fabric Engine's OpenAPI has no endpoint for interface counters, BGP, the NTP
-state or the configuration as text, so both drivers get them from ``show``
-commands: ``fe_ssh`` over its SSH session, ``fe`` through the API's CLI
-operation (``POST /v0/operation/system/cli``), which returns the same text
-without the ``Command Execution Time`` banner. The drivers provide the two
-primitives:
+state or the configuration as text, so the driver gets them from ``show``
+commands through the API's CLI operation (``POST /v0/operation/system/cli``),
+which returns the CLI's text without the ``Command Execution Time`` banner.
+The driver provides the two primitives:
 
 * ``_cli(command)`` - the output, a CLI error included
 * ``_cli_show(command)`` - the output; a CLI error is raised

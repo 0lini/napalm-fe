@@ -1,11 +1,9 @@
-"""Shared base of the Fabric Engine drivers (``fe``: OpenAPI, ``fe_ssh``: SSH).
+"""Base of the Fabric Engine driver: what a getter makes of the data.
 
-The transports differ in where the data comes from; what a getter makes of it
-(names, filters, the selection of routes) is the same and lives here. Each
-driver implements the hooks (``_facts``, ``_lldp_neighbors_detail``,
-``_network_instances``, ``_routes``) and its transport primitives.
-Configuration management (``config.ConfigManagement``) works over SSH for
-both.
+Names, filters and the selection of routes live here; the driver implements
+the hooks that fetch the data (``_facts``, ``_lldp_neighbors_detail``,
+``_network_instances``, ``_routes``, ``_vist``). Configuration management
+(``config.ConfigManagement``) works over SSH.
 """
 
 import ipaddress
@@ -17,7 +15,7 @@ from napalm_fe.config import ConfigManagement
 
 
 class FEDriverBase(ConfigManagement, NetworkDriver):
-    """Getters and configuration management both Fabric Engine drivers share."""
+    """Getters and configuration management of the Fabric Engine driver."""
 
     platform = "fe"
 

@@ -1,8 +1,8 @@
-"""Configuration management of the Fabric Engine drivers (``fe`` and ``fe_ssh``).
+"""Configuration management of the Fabric Engine driver.
 
-Both drivers change the configuration over SSH (Netmiko, ``extreme_vsp``):
-the candidate is uploaded with SCP, configuration lines are sent in
-configuration mode. ``fe`` opens the SSH session when it first needs it.
+The configuration is changed over SSH (Netmiko, ``extreme_vsp``): the
+candidate is uploaded with SCP, configuration lines are sent in
+configuration mode. The driver opens the SSH session when it first needs it.
 
 Fabric Engine cannot replace the running configuration. A replace makes
 the uploaded candidate the boot configuration and reboots the switch:
