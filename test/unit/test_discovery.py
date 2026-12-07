@@ -7,9 +7,11 @@ import pytest
 from napalm import get_network_driver
 
 from napalm_fe import FEDriver
+from napalm_fe.openapi import OpenApiError
 
 from .conftest import PatchedFEDriver
 from .test_getters import DISCOVERY_GETTERS
+from .test_schema import _errors, _response
 
 MOCKED_DATA = os.path.join(os.path.dirname(__file__), "mocked_data")
 
@@ -78,3 +80,179 @@ def test_chassis_members_without_vist():
     driver = PatchedFEDriver("h", "u", "p")
     driver._vist = lambda: None
     assert driver.get_chassis_members() is None
+
+
+# state/transceiver/{port} of a switch with transceivers (the lab VM has
+# none): an optical module with diagnostics, a direct attach cable without,
+# an empty port. Serial numbers replaced.
+TRANSCEIVER_OPTICAL = {
+    "ddi": {
+        "bias": {
+            "highAlarmThreshold": 50.0,
+            "highWarningThreshold": 40.0,
+            "lowAlarmThreshold": 1.0,
+            "lowWarningThreshold": 2.0,
+            "status": "NORMAL",
+            "value": 6.594,
+        },
+        "rxPower": {
+            "highAlarmThreshold": 1.0,
+            "highWarningThreshold": 0.0,
+            "lowAlarmThreshold": -13.1,
+            "lowWarningThreshold": -12.1,
+            "status": "LOW_ALARM",
+            "value": -38.2,
+        },
+        "temperature": {
+            "highAlarmThreshold": 90.0,
+            "highWarningThreshold": 85.0,
+            "lowAlarmThreshold": -10.0,
+            "lowWarningThreshold": -5.0,
+            "status": "NORMAL",
+            "value": 31.414,
+        },
+        "txPower": {
+            "highAlarmThreshold": 1.0,
+            "highWarningThreshold": 0.0,
+            "lowAlarmThreshold": -9.3,
+            "lowWarningThreshold": -8.3,
+            "status": "NORMAL",
+            "value": -3.6,
+        },
+        "voltage": {
+            "highAlarmThreshold": 3.6,
+            "highWarningThreshold": 3.5,
+            "lowAlarmThreshold": 3.0,
+            "lowWarningThreshold": 3.05,
+            "status": "NORMAL",
+            "value": 3.263,
+        },
+    },
+    "partNumber": "P.8596.02",
+    "populated": True,
+    "transceiverCableLength": "NOT_APPLICABLE",
+    "transceiverSpeed": "10G",
+    "transceiverType": "SR",
+    "vendorDate": "08/18/23",
+    "vendorName": "FLEXOPTIX",
+    "vendorRev": "A",
+    "vendorSn": "SN0000001",
+    "wavelength": 850.0,
+}
+TRANSCEIVER_CABLE = {
+    "partNumber": "EXTREME SFP+ 1M",
+    "populated": True,
+    "transceiverCableLength": "NOT_AVAILABLE",
+    "transceiverSpeed": "10G",
+    "transceiverType": "DAC",
+    "vendorDate": "05/09/25",
+    "vendorName": "Extreme",
+    "vendorRev": "1.0",
+    "vendorSn": "SN0000002-B",
+    "wavelength": 0.0,
+}
+TRANSCEIVER_EMPTY = {"populated": False}
+TRANSCEIVERS = {
+    "/v0/state/transceiver/1:25": TRANSCEIVER_OPTICAL,
+    "/v0/state/transceiver/1:26": TRANSCEIVER_CABLE,
+}
+
+
+def _transceiver_driver(replies):
+    """The lab's ports (1:25 and 1:26 take a transceiver) with other
+    answers of ``state/transceiver/{port}``."""
+    driver = PatchedFEDriver("h", "u", "p")
+    driver.api.current_test = "test_get_modules"
+    driver.api.current_test_case = "fabric_engine_9.4_lab"
+    files = driver.api.get
+
+    def get(path):
+        if path not in replies:
+            return files(path)
+        if isinstance(replies[path], Exception):
+            raise replies[path]
+        return replies[path]
+
+    driver.api.get = get
+    return driver
+
+
+@pytest.mark.parametrize("name", ["TRANSCEIVER_OPTICAL", "TRANSCEIVER_CABLE", "TRANSCEIVER_EMPTY"])
+def test_transceiver_responses_are_valid(name):
+    """The responses above against the switch's schema, like the JSON files."""
+    assert _errors(globals()[name], _response("/v0/state/transceiver/1:25")[1]) == []
+
+
+def test_optics():
+    """Only the module with diagnostics; the API has no avg / min / max."""
+
+    def state(value):
+        return {"instant": value, "avg": -1.0, "min": -1.0, "max": -1.0}
+
+    assert _transceiver_driver(TRANSCEIVERS).get_optics() == {
+        "1/25": {
+            "physical_channels": {
+                "channel": [
+                    {
+                        "index": 0,
+                        "state": {
+                            "input_power": state(-38.2),
+                            "output_power": state(-3.6),
+                            "laser_bias_current": state(6.594),
+                        },
+                    }
+                ]
+            }
+        }
+    }
+
+
+def test_modules_with_transceivers():
+    bays = _transceiver_driver(TRANSCEIVERS).get_modules()["members"][None]["bays"]
+    assert [bay["name"] for bay in bays] == ["Ps#1", "Ps#2", "1/25", "1/26"]
+    assert bays[2:] == [
+        {
+            "name": "1/25",
+            "position": "1/25",
+            "module": {
+                "model": "P.8596.02",
+                "serial": "SN0000001",
+                "type": "transceiver",
+                "description": "FLEXOPTIX 10G SR",
+                "sub_bays": [],
+            },
+        },
+        {
+            "name": "1/26",
+            "position": "1/26",
+            "module": {
+                "model": "EXTREME SFP+ 1M",
+                "serial": "SN0000002-B",
+                "type": "transceiver",
+                "description": "Extreme 10G DAC",
+                "sub_bays": [],
+            },
+        },
+    ]
+
+
+def test_ports_without_a_transceiver_are_left_out():
+    """An empty port, a port the switch refuses (422) and an endpoint the
+    release does not have (404) are no transceivers; other errors are raised."""
+
+    def error(status, message):
+        return OpenApiError("GET", "/v0/state/transceiver/1:26", status, status, message)
+
+    for reply in (
+        TRANSCEIVER_EMPTY,
+        error(422, "Port 1:26 is not a transceiver port"),
+        error(404, ""),
+    ):
+        driver = _transceiver_driver(
+            {"/v0/state/transceiver/1:25": TRANSCEIVER_OPTICAL, "/v0/state/transceiver/1:26": reply}
+        )
+        assert list(driver.get_optics()) == ["1/25"]
+        assert len(driver.get_modules()["members"][None]["bays"]) == 3
+    driver = _transceiver_driver({"/v0/state/transceiver/1:25": error(500, "")})
+    with pytest.raises(OpenApiError):
+        driver.get_optics()

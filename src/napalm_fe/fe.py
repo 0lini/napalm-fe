@@ -341,10 +341,38 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/configuration/vlan/ports"),
         )
 
+    def _transceivers(self) -> Dict[str, Dict]:
+        """``state/transceiver/{port}`` of every port with a transceiver in
+        it, by port name: one request per port that takes one
+        (``connectorType`` of ``v1/state/ports``). The switch refuses the
+        request for other ports (422 "not a transceiver port")."""
+        transceivers = {}
+        for port in openapi_parsers.transceiver_ports(self._api_get("/v1/state/ports")):
+            try:
+                state = self._api_get(f"/v0/state/transceiver/{port}", missing={})
+            except OpenApiError as exc:
+                if exc.status != 422:
+                    raise
+                continue
+            if state.get("populated"):
+                transceivers[openapi_parsers.port_name(port)] = state
+        return transceivers
+
+    def get_optics(self) -> Dict[str, models.OpticsDict]:
+        """Return the optical power (dBm) and laser bias current (mA) of the
+        transceivers with diagnostics (``state/transceiver/{port}``).
+
+        One channel (index 0) per port. The API has the current values
+        only: ``avg``, ``min`` and ``max`` are -1.0.
+        """
+        return openapi_parsers.optics(self._transceivers())
+
     def get_modules(self) -> Dict[str, Dict]:
-        """Return the installed power supplies as module bays (the agent's
-        ``{"members": {None: {"bays": [...]}}}``)."""
-        return openapi_parsers.modules(self._api_get("/v0/state/system/power-supplies"))
+        """Return the installed power supplies and transceivers as module
+        bays (the agent's ``{"members": {None: {"bays": [...]}}}``)."""
+        return openapi_parsers.modules(
+            self._api_get("/v0/state/system/power-supplies"), self._transceivers()
+        )
 
     def _vist(self) -> Optional[Dict[str, Any]]:
         return openapi_parsers.vist(

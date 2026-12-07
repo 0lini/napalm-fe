@@ -387,7 +387,10 @@ Fabric Engine 9.4.0.0 unless a release is named.
   real data: uplink modules (`state/system` `cards[].vims[]`: `type`,
   `partNumber`, `serialNumber`), transceivers (`state/transceiver/{port}`:
   `vendorName`, `partNumber`, `vendorSn`; the VM answers `populated: false`
-  on 1:25 / 1:26), line cards of a multi-slot chassis.
+  on 1:25 / 1:26), line cards of a multi-slot chassis. Transceivers
+  (2026-12-07, `fe` only): one bay per populated port, named like the port,
+  model `partNumber`, serial `vendorSn`, type `transceiver`,
+  `interfaces_by_bay` still empty. Not run through the agent.
 - `get_chassis_members` (2026-12-05, the user wants the vIST pair in
   discovery): the agent's own contract is a stack - two or more members
   behind one address; it renames the device to `<hostname>-<id>`, creates
@@ -423,8 +426,17 @@ Fabric Engine 9.4.0.0 unless a release is named.
    sys-info`, `show interfaces gigabitEthernet`, `show khi performance`,
    multi-slot output of `get_environment`. (The first SSH driver passed the
    getter suite on 9.1.0.0 - 9.4.0.0 VMs in 2026-11.)
-2. What the 9.4 VM cannot provide: transceivers (`get_optics`,
-   `state/transceiver/{port}`: 422 "not a transceiver port"), an IPv6 data
+2. Transceivers: `fe` has `get_optics` and transceiver bays in
+   `get_modules` (2026-12-07), written from three `state/transceiver/{port}`
+   responses the user pasted from a switch with transceivers (optical module
+   with `ddi`, direct attach cable without, `{"populated": false}`; port and
+   release unknown, inline in `test/unit/test_discovery.py`). The ports
+   asked are those with `connectorType: TRANSCEIVER` in `v1/state/ports`;
+   others answer 422 "not a transceiver port". Open: a live run on such a
+   switch, its `v1/state/ports`, a multi-lane transceiver (`ddi.qsfpRx1-4` /
+   `qsfpTx1-4`, not read), the CLI's output for `fe_ssh`, the agent with
+   transceiver modules.
+   What the 9.4 VM cannot provide besides: an IPv6 data
    plane (only the switch's own neighbor entries), LACP partners, NTP
    synchronisation. Implement and capture these only with real data.
 3. Brouter ports and tunnels in `show ipv6 address interface` (`B-` / `T-`
@@ -436,7 +448,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
 6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
    replace the log reading of `has_pending_commit()`.
 7. Not implemented in either driver: NTP peers (Fabric Engine has servers
-   only), optics, probes, firewall policies; `set_users` and templates
+   only), probes, firewall policies; `set_users` and templates
    (branches above).
 
 ## Local lab (this machine)

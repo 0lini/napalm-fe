@@ -634,11 +634,59 @@ def traceroute(hops: List[Dict]) -> models.TracerouteResultDict:
     return {"success": result}  # type: ignore[typeddict-item]
 
 
-def modules(power_supplies: List[Dict]) -> Dict[str, Dict]:
-    """``state/system/power-supplies`` -> module bays (NetBox discovery).
+def transceiver_ports(ports: List[Dict]) -> List[str]:
+    """``v1/state/ports`` -> the API names of the ports that take a transceiver."""
+    return [
+        port["name"]
+        for port in ports
+        if port.get("settings", {}).get("connectorType") == "TRANSCEIVER" and port.get("name")
+    ]
+
+
+def optics(transceivers: Dict[str, Dict]) -> Dict[str, models.OpticsDict]:
+    """``state/transceiver/{port}`` per port name -> ``get_optics``.
+
+    Only transceivers that report the receive or transmit power of the
+    module (``ddi.rxPower`` / ``txPower``, dBm; ``bias`` in mA): a cable
+    without diagnostics has no ``ddi``. One channel, index 0. The API has
+    the current value only; ``avg`` / ``min`` / ``max`` are -1.0.
+    """
+
+    def state(ddi: Dict, field: str) -> models.OpticsStateDict:
+        value = ddi.get(field, {}).get("value")
+        return {
+            "instant": float(value) if value is not None else -1.0,
+            "avg": -1.0,
+            "min": -1.0,
+            "max": -1.0,
+        }
+
+    result: Dict[str, models.OpticsDict] = {}
+    for name, transceiver in transceivers.items():
+        ddi = transceiver.get("ddi") or {}
+        if "rxPower" not in ddi and "txPower" not in ddi:
+            continue
+        channel: models.OpticsPerChannelDict = {
+            "index": 0,
+            "state": {
+                "input_power": state(ddi, "rxPower"),
+                "output_power": state(ddi, "txPower"),
+                "laser_bias_current": state(ddi, "bias"),
+            },
+        }
+        result[name] = {"physical_channels": {"channel": [channel]}}
+    return result
+
+
+def modules(
+    power_supplies: List[Dict], transceivers: Optional[Dict[str, Dict]] = None
+) -> Dict[str, Dict]:
+    """``state/system/power-supplies`` and ``state/transceiver/{port}`` per
+    port name -> module bays (NetBox discovery).
 
     One bay ``Ps#<unit>`` per power supply that reports a model; the serial
-    number is what the switch reports (``""`` on the VM).
+    number is what the switch reports (``""`` on the VM). One bay named like
+    its port per transceiver that reports a part number.
     """
     bays = [
         {
@@ -654,6 +702,29 @@ def modules(power_supplies: List[Dict]) -> Dict[str, Dict]:
         }
         for psu in power_supplies
         if psu.get("modelName") and "unit" in psu
+    ]
+    bays += [
+        {
+            "name": name,
+            "position": name,
+            "module": {
+                "model": transceiver["partNumber"].strip(),
+                "serial": transceiver.get("vendorSn", "").strip(),
+                "type": "transceiver",
+                "description": " ".join(
+                    part
+                    for part in (
+                        transceiver.get("vendorName", "").strip(),
+                        transceiver.get("transceiverSpeed", ""),
+                        transceiver.get("transceiverType", ""),
+                    )
+                    if part
+                ),
+                "sub_bays": [],
+            },
+        }
+        for name, transceiver in (transceivers or {}).items()
+        if transceiver.get("partNumber", "").strip()
     ]
     return {"members": {None: {"bays": bays, "interfaces_by_bay": {}}}}
 

@@ -89,6 +89,8 @@ Method                           OpenAPI request (GET unless noted, below ``/res
 ``get_users``                    ``v0/configuration/accounts``
 ``get_ipv6_neighbors_table``     ``v0/state/forwarding/ipv6-nd``
 ``get_route_to``                 ``v0/state/route``
+``get_optics``                   ``v1/state/ports``, ``v0/state/transceiver/<port>`` for each
+                                 port that takes a transceiver
 ``ping``                         POST ``v0/operation/system/ping/<type>/host/<host>/:transmit``
 ``traceroute``                   POST ``v0/operation/system/traceroute/<type>/host/<host>/:transmit``
 ``is_alive``                     ``v0/state/capabilities/openapi``
@@ -135,8 +137,7 @@ crashed on one. The operation rejects pipes (``| include``).
 :code:`startup_config_file` is the file ``get_config`` returns as
 ``startup`` (default: the boot configuration).
 
-Not implemented: NTP peers (Fabric Engine has NTP servers only), optics (no
-data from the tested VM).
+Not implemented: NTP peers (Fabric Engine has NTP servers only).
 
 
 Interface names
@@ -185,6 +186,13 @@ _____________
 
 * ``get_environment``: fans and power supplies from the API, with the PSU's
   capacity and output; temperature, CPU and memory from the CLI.
+* ``get_optics``: receive and transmit power (dBm) and laser bias current
+  (mA) of every transceiver that reports diagnostics, as one channel (index
+  0); a direct attach cable without diagnostics and an empty port are not
+  listed. The API has the current values only: ``avg``, ``min`` and ``max``
+  are -1.0. The per-lane values of a multi-lane transceiver are not read
+  (no data from such a transceiver yet). Written from the responses of a
+  switch with transceivers; the tested VM has none.
 * ``get_snmp_information`` returns the SNMPv1/v2c community strings in plain
   text, once per context (``public``, ``public::1``, ...).
 * ``get_vlans`` also lists the internal VLANs ``show vlan basic`` hides
@@ -312,6 +320,8 @@ Differences from ``fe``, because the CLI shows other data than the API:
   asked for; a traceroute that still does not end is stopped (Ctrl-C) and
   returned as ``error``.
 * ``get_interfaces_vlans``: ``show mlt`` has no untagged VLAN for an MLT.
+* ``get_optics`` is not implemented and ``get_modules`` has no transceivers
+  (no CLI output of a switch with transceivers yet).
 
 
 Configuration management
@@ -392,9 +402,13 @@ drivers have these three:
   Members of an MLT are not listed.
 * ``get_modules()`` - the installed power supplies as module bays ``Ps#1``,
   ``Ps#2`` with their model and serial number (``v0/state/system/power-supplies``;
-  ``fe_ssh``: ``show sys-info``); set ``discover_modules`` in the policy. Fans
-  are not listed (the switch reports no model for them); uplink modules and
-  transceivers are not implemented (no data from the tested VM).
+  ``fe_ssh``: ``show sys-info``); set ``discover_modules`` in the policy.
+  ``fe`` adds one bay per transceiver, named like its port (``1/25``), with
+  the part number as model, the vendor's serial number, type ``transceiver``
+  and vendor, speed and type as description (``v0/state/transceiver/<port>``;
+  not yet run through the agent). Fans are not listed (the switch reports no
+  model for them); uplink modules are not implemented (no data from the
+  tested VM).
 
 * ``get_chassis_members()`` - the switch's own entry in its vIST pair, or
   ``None`` without a vIST peer: ``{"name": "vist-0c55.3799.0084-0c88.f990.0084",

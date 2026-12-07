@@ -50,4 +50,8 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   `get_chassis_members` (the switch's entry in its vIST pair), in both
   drivers. Tested end to end with
   NetBox 4.7, Diode and orb-agent.
+- `fe`: `get_optics` (receive / transmit power and laser bias current of
+  transceivers with diagnostics) and transceivers as module bays in
+  `get_modules`, from the API's transceiver state. Not yet run against a
+  switch with transceivers.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.
