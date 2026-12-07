@@ -99,14 +99,14 @@
         }
     },
     {
-        "name": "1:54",
+        "name": "1:52",
         "settings": {
-            "ifIndex": 245,
+            "ifIndex": 243,
             "operSpeed": "0M",
             "operDuplex": "NONE",
             "operAutoNegotiation": false,
-            "localName": "1/54",
-            "silkscreenName": "54",
+            "localName": "1/52",
+            "silkscreenName": "52",
             "utilization": {
                 "rx": {
                     "min": 0,
@@ -120,7 +120,7 @@
                 }
             },
             "type": "ETHERNET",
-            "macAddress": "00:00:5e:00:53:35",
+            "macAddress": "00:00:5e:00:53:33",
             "operState": "DOWN",
             "disabledReason": "NONE",
             "rateLimitDropCounter": 0,

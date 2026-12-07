@@ -435,8 +435,9 @@ Fabric Engine 9.4.0.0 unless a release is named.
    `get_modules` (2026-12-07), written from three `state/transceiver/{port}`
    responses the user pasted from a 9.4.2 switch with transceivers (optical module
    with `ddi` on 1:55, direct attach cable without on 1:56, `{"populated":
-   false}`) and its `v1/state/ports` (trimmed, MAC addresses replaced; which
-   port the empty answer came from is not known, the case uses 1:54):
+   false}` on 1:52) and its `v1/state/ports` (trimmed, MAC addresses
+   replaced; ports 1:49 - 1:51 are not in it: reserved for SPBM and not
+   usable, the user's information):
    `test_get_optics/fabric_engine_9.4.2` and inline in
    `test/unit/test_discovery.py`. On 9.4.2 ports have
    `operDuplex: NONE` without link, `disabledReason` and
