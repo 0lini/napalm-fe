@@ -1,4 +1,4 @@
-"""Configuration management (both drivers, over SSH) with a fake CLI session.
+"""Configuration management (over SSH) with a fake CLI session.
 
 The CLI outputs are real (Fabric Engine 9.4 lab, fe2, 2026-12-03); the fake
 keeps the boot config choice and the log as state.
@@ -20,7 +20,6 @@ from netmiko.exceptions import ConfigInvalidException, ReadTimeout
 from napalm_fe import cli_parsers as parsers
 from napalm_fe import config as config_module
 from napalm_fe.fe import FEDriver
-from napalm_fe.fe_ssh import FESSHDriver
 
 LOG = {
     "boot": "1 2026-12-03T12:05:43.255Z 5520-24T-FabricEngine CP1 - 0x00034594 - 00000000 "
@@ -149,10 +148,10 @@ def _sent(fake):
 
 
 def _driver(fake, **options):
-    driver = FESSHDriver("192.0.2.10", "rwa", "secret", optional_args=options)
-    driver.device = fake
-    driver._ssh_open = lambda: setattr(driver, "device", fake)
-    driver._ssh_close = lambda: setattr(driver, "device", None)
+    driver = FEDriver("192.0.2.10", "rwa", "secret", optional_args=options)
+    driver.ssh_device = fake
+    driver._ssh_open = lambda: setattr(driver, "ssh_device", fake)
+    driver._ssh_close = lambda: setattr(driver, "ssh_device", None)
     uploads = []
     driver._upload = lambda content, path: (uploads.append((path, content)), fake.files.add(path))
     driver.uploads = uploads
@@ -471,8 +470,8 @@ def test_upload(monkeypatch, space, verified, error, message):
     monkeypatch.setattr(FakeTransfer, "verified", verified)
     monkeypatch.setattr(FakeTransfer, "error", error)
     FakeTransfer.done.clear()
-    driver = FESSHDriver("192.0.2.10", "rwa", "secret")
-    driver.device = FakeCli()
+    driver = FEDriver("192.0.2.10", "rwa", "secret")
+    driver.ssh_device = FakeCli()
     if message:
         with pytest.raises(ReplaceConfigException, match=message):
             driver.load_replace_candidate(config="x")
