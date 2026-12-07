@@ -1,0 +1,54 @@
+{
+    "ddi": {
+        "bias": {
+            "highAlarmThreshold": 50.0,
+            "highWarningThreshold": 40.0,
+            "lowAlarmThreshold": 1.0,
+            "lowWarningThreshold": 2.0,
+            "status": "NORMAL",
+            "value": 6.594
+        },
+        "rxPower": {
+            "highAlarmThreshold": 1.0,
+            "highWarningThreshold": 0.0,
+            "lowAlarmThreshold": -13.1,
+            "lowWarningThreshold": -12.1,
+            "status": "LOW_ALARM",
+            "value": -38.2
+        },
+        "temperature": {
+            "highAlarmThreshold": 90.0,
+            "highWarningThreshold": 85.0,
+            "lowAlarmThreshold": -10.0,
+            "lowWarningThreshold": -5.0,
+            "status": "NORMAL",
+            "value": 31.414
+        },
+        "txPower": {
+            "highAlarmThreshold": 1.0,
+            "highWarningThreshold": 0.0,
+            "lowAlarmThreshold": -9.3,
+            "lowWarningThreshold": -8.3,
+            "status": "NORMAL",
+            "value": -3.6
+        },
+        "voltage": {
+            "highAlarmThreshold": 3.6,
+            "highWarningThreshold": 3.5,
+            "lowAlarmThreshold": 3.0,
+            "lowWarningThreshold": 3.05,
+            "status": "NORMAL",
+            "value": 3.263
+        }
+    },
+    "partNumber": "P.8596.02",
+    "populated": true,
+    "transceiverCableLength": "NOT_APPLICABLE",
+    "transceiverSpeed": "10G",
+    "transceiverType": "SR",
+    "vendorDate": "08/18/23",
+    "vendorName": "FLEXOPTIX",
+    "vendorRev": "A",
+    "vendorSn": "SN0000001",
+    "wavelength": 850.0
+}

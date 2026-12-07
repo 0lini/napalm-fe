@@ -1,0 +1,31 @@
+{
+    "1/55": {
+        "physical_channels": {
+            "channel": [
+                {
+                    "index": 0,
+                    "state": {
+                        "input_power": {
+                            "instant": -38.2,
+                            "avg": -1.0,
+                            "min": -1.0,
+                            "max": -1.0
+                        },
+                        "output_power": {
+                            "instant": -3.6,
+                            "avg": -1.0,
+                            "min": -1.0,
+                            "max": -1.0
+                        },
+                        "laser_bias_current": {
+                            "instant": 6.594,
+                            "avg": -1.0,
+                            "min": -1.0,
+                            "max": -1.0
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

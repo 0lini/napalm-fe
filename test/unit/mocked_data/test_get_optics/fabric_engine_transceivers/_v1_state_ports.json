@@ -1,0 +1,200 @@
+[
+    {
+        "name": "1:1",
+        "settings": {
+            "ifIndex": 192,
+            "operSpeed": "0M",
+            "operDuplex": "NONE",
+            "operAutoNegotiation": true,
+            "localName": "1/1",
+            "silkscreenName": "1",
+            "utilization": {
+                "rx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                },
+                "tx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                }
+            },
+            "type": "ETHERNET",
+            "macAddress": "00:00:5e:00:53:00",
+            "operState": "DOWN",
+            "disabledReason": "NONE",
+            "rateLimitDropCounter": 0,
+            "transceiverType": "NONE",
+            "transceiverSpeed": "UNKNOWN",
+            "transceiverCableLength": "NOT_APPLICABLE",
+            "connectorType": "RJ45",
+            "congPkts": 0
+        }
+    },
+    {
+        "name": "1:2",
+        "settings": {
+            "ifIndex": 193,
+            "operSpeed": "0M",
+            "operDuplex": "NONE",
+            "operAutoNegotiation": true,
+            "localName": "1/2",
+            "silkscreenName": "2",
+            "utilization": {
+                "rx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                },
+                "tx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                }
+            },
+            "type": "ETHERNET",
+            "macAddress": "00:00:5e:00:53:01",
+            "operState": "DOWN",
+            "disabledReason": "NONE",
+            "rateLimitDropCounter": 0,
+            "transceiverType": "NONE",
+            "transceiverSpeed": "UNKNOWN",
+            "transceiverCableLength": "NOT_APPLICABLE",
+            "connectorType": "RJ45",
+            "congPkts": 0
+        }
+    },
+    {
+        "name": "1:48",
+        "settings": {
+            "ifIndex": 239,
+            "operSpeed": "0M",
+            "operDuplex": "NONE",
+            "operAutoNegotiation": true,
+            "localName": "1/48",
+            "silkscreenName": "48",
+            "utilization": {
+                "rx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                },
+                "tx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                }
+            },
+            "type": "ETHERNET",
+            "macAddress": "00:00:5e:00:53:2f",
+            "operState": "DOWN",
+            "disabledReason": "NONE",
+            "rateLimitDropCounter": 0,
+            "transceiverType": "NONE",
+            "transceiverSpeed": "UNKNOWN",
+            "transceiverCableLength": "NOT_APPLICABLE",
+            "connectorType": "RJ45",
+            "congPkts": 0
+        }
+    },
+    {
+        "name": "1:54",
+        "settings": {
+            "ifIndex": 245,
+            "operSpeed": "0M",
+            "operDuplex": "NONE",
+            "operAutoNegotiation": false,
+            "localName": "1/54",
+            "silkscreenName": "54",
+            "utilization": {
+                "rx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                },
+                "tx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                }
+            },
+            "type": "ETHERNET",
+            "macAddress": "00:00:5e:00:53:35",
+            "operState": "DOWN",
+            "disabledReason": "NONE",
+            "rateLimitDropCounter": 0,
+            "transceiverType": "NONE",
+            "transceiverSpeed": "10G",
+            "transceiverCableLength": "NOT_APPLICABLE",
+            "connectorType": "TRANSCEIVER",
+            "congPkts": 0
+        }
+    },
+    {
+        "name": "1:55",
+        "settings": {
+            "ifIndex": 246,
+            "operSpeed": "0M",
+            "operDuplex": "NONE",
+            "operAutoNegotiation": false,
+            "localName": "1/55",
+            "silkscreenName": "55",
+            "utilization": {
+                "rx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                },
+                "tx": {
+                    "min": 0,
+                    "max": 0,
+                    "avg": 0
+                }
+            },
+            "type": "ETHERNET",
+            "macAddress": "00:00:5e:00:53:36",
+            "operState": "DOWN",
+            "disabledReason": "NONE",
+            "rateLimitDropCounter": 0,
+            "transceiverType": "SR",
+            "transceiverSpeed": "10G",
+            "transceiverCableLength": "NOT_APPLICABLE",
+            "connectorType": "TRANSCEIVER",
+            "congPkts": 0
+        }
+    },
+    {
+        "name": "1:56",
+        "settings": {
+            "ifIndex": 247,
+            "operSpeed": "10G",
+            "operDuplex": "FULL",
+            "operAutoNegotiation": false,
+            "localName": "1/56",
+            "silkscreenName": "56",
+            "utilization": {
+                "rx": {
+                    "min": 2.7053061224489796e-05,
+                    "max": 0.0001863843137254902,
+                    "avg": 6.867649548236592e-05
+                },
+                "tx": {
+                    "min": 7.466666666666667e-06,
+                    "max": 8.103326810176126e-05,
+                    "avg": 3.7348900359538724e-05
+                }
+            },
+            "type": "ETHERNET",
+            "macAddress": "00:00:5e:00:53:37",
+            "operState": "UP",
+            "disabledReason": "NONE",
+            "rateLimitDropCounter": 0,
+            "transceiverType": "DAC",
+            "transceiverSpeed": "10G",
+            "transceiverCableLength": "NOT_AVAILABLE",
+            "connectorType": "TRANSCEIVER",
+            "congPkts": 0
+        }
+    }
+]

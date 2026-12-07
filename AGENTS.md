@@ -429,11 +429,19 @@ Fabric Engine 9.4.0.0 unless a release is named.
 2. Transceivers: `fe` has `get_optics` and transceiver bays in
    `get_modules` (2026-12-07), written from three `state/transceiver/{port}`
    responses the user pasted from a switch with transceivers (optical module
-   with `ddi`, direct attach cable without, `{"populated": false}`; port and
-   release unknown, inline in `test/unit/test_discovery.py`). The ports
+   with `ddi` on 1:55, direct attach cable without on 1:56, `{"populated":
+   false}`) and its `v1/state/ports` (trimmed, MAC addresses replaced; which
+   port the empty answer came from is not known, the case uses 1:54):
+   `test_get_optics/fabric_engine_transceivers` and inline in
+   `test/unit/test_discovery.py`. Release unknown; its ports have
+   `operDuplex: NONE` without link, `disabledReason` and
+   `rateLimitDropCounter`, which 9.4.0.0's schema lacks (`NONE` was added
+   to the trimmed schema with a comment). A port with a transceiver but
+   without link has `transceiverType` set in `v1/state/ports` (`SR`), an
+   empty one `NONE`. The ports
    asked are those with `connectorType: TRANSCEIVER` in `v1/state/ports`;
    others answer 422 "not a transceiver port". Open: a live run on such a
-   switch, its `v1/state/ports`, a multi-lane transceiver (`ddi.qsfpRx1-4` /
+   switch, its release and power supplies, a multi-lane transceiver (`ddi.qsfpRx1-4` /
    `qsfpTx1-4`, not read), the CLI's output for `fe_ssh`, the agent with
    transceiver modules.
    What the 9.4 VM cannot provide besides: an IPv6 data
