@@ -678,30 +678,37 @@ def optics(transceivers: Dict[str, Dict]) -> Dict[str, models.OpticsDict]:
     return result
 
 
+def _reported(value: Any) -> str:
+    """A text field of the API; ``--`` (the switch has no value) is ``""``."""
+    text = str(value or "").strip()
+    return "" if text == "--" else text
+
+
 def modules(
     power_supplies: List[Dict], transceivers: Optional[Dict[str, Dict]] = None
 ) -> Dict[str, Dict]:
     """``state/system/power-supplies`` and ``state/transceiver/{port}`` per
     port name -> module bays (NetBox discovery).
 
-    One bay ``Ps#<unit>`` per power supply that reports a model; the serial
-    number is what the switch reports (``""`` on the VM). One bay named like
-    its port per transceiver that reports a part number.
+    One bay ``Ps#<unit>`` per power supply that reports a model (a built-in
+    one has ``--`` as model and serial number: no bay); the serial number is
+    what the switch reports (``""`` on the VM). One bay named like its port
+    per transceiver that reports a part number.
     """
     bays = [
         {
             "name": f"Ps#{psu['unit']}",
             "position": str(psu["unit"]),
             "module": {
-                "model": psu["modelName"],
-                "serial": psu.get("serialNumber", ""),
+                "model": _reported(psu["modelName"]),
+                "serial": _reported(psu.get("serialNumber")),
                 "type": "psu",
                 "description": "",
                 "sub_bays": [],
             },
         }
         for psu in power_supplies
-        if psu.get("modelName") and "unit" in psu
+        if _reported(psu.get("modelName")) and "unit" in psu
     ]
     bays += [
         {

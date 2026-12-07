@@ -390,7 +390,12 @@ Fabric Engine 9.4.0.0 unless a release is named.
   on 1:25 / 1:26), line cards of a multi-slot chassis. Transceivers
   (2026-12-07, `fe` only): one bay per populated port, named like the port,
   model `partNumber`, serial `vendorSn`, type `transceiver`,
-  `interfaces_by_bay` still empty. Not run through the agent.
+  `interfaces_by_bay` still empty. Not run through the agent. A built-in
+  power supply (9.4.2 hardware, `unitType: FIXED`) has `--` as `modelName`,
+  `serialNumber` and `revision`, a `partNumber` and no input / output
+  fields (`powerMeasurementCapability: false`): `--` counts as not
+  reported, so it gets no bay (`test_get_modules/fabric_engine_9.4.2`).
+  What `show sys-info` prints for it is not known.
 - `get_chassis_members` (2026-12-05, the user wants the vIST pair in
   discovery): the agent's own contract is a stack - two or more members
   behind one address; it renames the device to `<hostname>-<id>`, creates
@@ -441,7 +446,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
    empty one `NONE`. The ports
    asked are those with `connectorType: TRANSCEIVER` in `v1/state/ports`;
    others answer 422 "not a transceiver port". Open: a live run on such a
-   switch, its power supplies, a multi-lane transceiver (`ddi.qsfpRx1-4` /
+   switch, a multi-lane transceiver (`ddi.qsfpRx1-4` /
    `qsfpTx1-4`, not read), the CLI's output for `fe_ssh`, the agent with
    transceiver modules.
    What the 9.4 VM cannot provide besides: an IPv6 data

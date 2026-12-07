@@ -1,0 +1,31 @@
+{
+    "members": {
+        "null": {
+            "bays": [
+                {
+                    "name": "1/55",
+                    "position": "1/55",
+                    "module": {
+                        "model": "P.8596.02",
+                        "serial": "SN0000001",
+                        "type": "transceiver",
+                        "description": "FLEXOPTIX 10G SR",
+                        "sub_bays": []
+                    }
+                },
+                {
+                    "name": "1/56",
+                    "position": "1/56",
+                    "module": {
+                        "model": "EXTREME SFP+ 1M",
+                        "serial": "SN0000002-B",
+                        "type": "transceiver",
+                        "description": "Extreme 10G DAC",
+                        "sub_bays": []
+                    }
+                }
+            ],
+            "interfaces_by_bay": {}
+        }
+    }
+}

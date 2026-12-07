@@ -1,0 +1,15 @@
+[
+    {
+        "airFlowDirection": "LEFT_TO_RIGHT",
+        "capacity": 950.0,
+        "modelName": "--",
+        "operStatus": "OK",
+        "partNumber": "NW-950A01-CBAA",
+        "powerMeasurementCapability": false,
+        "revision": "--",
+        "serialNumber": "--",
+        "slot": 1,
+        "unit": 1,
+        "unitType": "FIXED"
+    }
+]

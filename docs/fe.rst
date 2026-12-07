@@ -406,7 +406,8 @@ drivers have these three:
   ``fe`` adds one bay per transceiver, named like its port (``1/25``), with
   the part number as model, the vendor's serial number, type ``transceiver``
   and vendor, speed and type as description (``v0/state/transceiver/<port>``;
-  not yet run through the agent). Fans are not listed (the switch reports no
+  not yet run through the agent). A built-in power supply reports no model
+  and is not listed. Fans are not listed (the switch reports no
   model for them); uplink modules are not implemented (no data from the
   tested VM).
 
