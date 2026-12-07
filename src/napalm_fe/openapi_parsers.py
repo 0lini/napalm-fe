@@ -684,8 +684,41 @@ def _reported(value: Any) -> str:
     return "" if text == "--" else text
 
 
+#: ``airFlowDirection`` of the API -> NetBox's airflow values
+AIRFLOW = {
+    "FRONT_TO_BACK": "front-to-rear",
+    "FRONTTOBACK": "front-to-rear",
+    "BACK_TO_FRONT": "rear-to-front",
+    "BACKTOFRONT": "rear-to-front",
+    "LEFT_TO_RIGHT": "left-to-right",
+    "LEFTTORIGHT": "left-to-right",
+    "RIGHT_TO_LEFT": "right-to-left",
+    "RIGHTTOLEFT": "right-to-left",
+}
+
+
+def airflow(direction: Optional[str]) -> str:
+    """``airFlowDirection`` -> ``front-to-rear`` / ``rear-to-front`` /
+    ``left-to-right`` / ``right-to-left``, ``""`` if not reported."""
+    return AIRFLOW.get((direction or "").upper(), "")
+
+
+def device_airflow(fan_trays: List[Dict]) -> str:
+    """The switch's airflow: the direction of its fan trays
+    (``state/system/fans``), ``mixed`` if they differ, ``""`` if none
+    reports one."""
+    directions = {
+        airflow(tray.get("airFlowDirection")) for tray in fan_trays if tray.get("presence", True)
+    } - {""}
+    if len(directions) > 1:
+        return "mixed"
+    return next(iter(directions), "")
+
+
 def modules(
-    power_supplies: List[Dict], transceivers: Optional[Dict[str, Dict]] = None
+    power_supplies: List[Dict],
+    transceivers: Optional[Dict[str, Dict]] = None,
+    fan_trays: Optional[List[Dict]] = None,
 ) -> Dict[str, Dict]:
     """``state/system/power-supplies`` and ``state/transceiver/{port}`` per
     port name -> module bays (NetBox discovery).
@@ -695,6 +728,9 @@ def modules(
     what the switch reports (``""`` on the VM). One bay named like its port
     per transceiver that reports a part number, with the port as the bay's
     interface (``interfaces_by_bay``).
+
+    ``airflow`` (NetBox's values, ``""`` if not reported): of the switch
+    from its fan trays (``state/system/fans``), of a power supply its own.
     """
     bays = [
         {
@@ -705,6 +741,7 @@ def modules(
                 "serial": _reported(psu.get("serialNumber")),
                 "type": "psu",
                 "description": "",
+                "airflow": airflow(psu.get("airFlowDirection")),
                 "sub_bays": [],
             },
         }
@@ -728,6 +765,7 @@ def modules(
                     )
                     if part
                 ),
+                "airflow": "",
                 "sub_bays": [],
             },
         }
@@ -737,7 +775,13 @@ def modules(
     # the port is the interface of its transceiver: the agent then links the two
     interfaces_by_bay = {bay["name"]: [bay["name"]] for bay in transceiver_bays}
     return {
-        "members": {None: {"bays": bays + transceiver_bays, "interfaces_by_bay": interfaces_by_bay}}
+        "members": {
+            None: {
+                "airflow": device_airflow(fan_trays or []),
+                "bays": bays + transceiver_bays,
+                "interfaces_by_bay": interfaces_by_bay,
+            }
+        }
     }
 
 

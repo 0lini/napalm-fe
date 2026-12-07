@@ -2,9 +2,9 @@
 
 The getters use the switch's OpenAPI (HTTPS, Fabric Engine 9.3.1 or later
 with a Premier license, ``openapi local-mgmt enable``): JSON from its GET
-endpoints and its ping / traceroute operations. Getters whose data the API
-does not have (counters, BGP, NTP state, the configuration as text) are not
-implemented here - the SSH driver (``fe_ssh``) has them. Configuration
+endpoints and its ping / traceroute operations. What the API has no endpoint
+for (counters, BGP, NTP state, the configuration as text) comes from ``show``
+commands through its CLI operation (``napalm_fe.cli_getters``). Configuration
 management (``napalm_fe.config``) uses SSH and SCP: the API has no file
 transfer and no immediate reboot; the SSH session is opened on first use.
 """
@@ -369,9 +369,12 @@ class FEDriver(CliGetters, FEDriverBase):
 
     def get_modules(self) -> Dict[str, Dict]:
         """Return the installed power supplies and transceivers as module
-        bays (the agent's ``{"members": {None: {"bays": [...]}}}``)."""
+        bays (the agent's ``{"members": {None: {"bays": [...]}}}``), with
+        the airflow of the switch (its fan trays) and of each power supply."""
         return openapi_parsers.modules(
-            self._api_get("/v0/state/system/power-supplies"), self._transceivers()
+            self._api_get("/v0/state/system/power-supplies"),
+            self._transceivers(),
+            self._api_get("/v0/state/system/fans", missing=[]),
         )
 
     def _vist(self) -> Optional[Dict[str, Any]]:

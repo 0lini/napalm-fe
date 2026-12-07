@@ -1,6 +1,7 @@
 {
     "members": {
         "null": {
+            "airflow": "",
             "bays": [
                 {
                     "name": "1/55",
@@ -10,6 +11,7 @@
                         "serial": "SN0000001",
                         "type": "transceiver",
                         "description": "FLEXOPTIX 10G SR",
+                        "airflow": "",
                         "sub_bays": []
                     }
                 },
@@ -21,6 +23,7 @@
                         "serial": "SN0000002-B",
                         "type": "transceiver",
                         "description": "Extreme 10G DAC",
+                        "airflow": "",
                         "sub_bays": []
                     }
                 }

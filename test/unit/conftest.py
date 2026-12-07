@@ -7,6 +7,7 @@ from napalm.base.test import conftest as parent_conftest
 from napalm.base.test.double import BaseTestDouble
 
 from napalm_fe import fe
+from napalm_fe.openapi import OpenApiError
 
 
 @pytest.fixture(scope="class")
@@ -52,7 +53,8 @@ class FakeOpenApiSession(BaseTestDouble):
     ``/v0/state/forwarding/mac-fdb`` -> ``_v0_state_forwarding_mac_fdb.json``.
     An optional
     ``<name>.date`` file holds the reply's ``Date`` header (the switch's
-    time), which becomes ``last_date``.
+    time), which becomes ``last_date``. A request without a file is answered
+    like an endpoint the release does not have (404).
     """
 
     token = "fake-token"
@@ -71,7 +73,11 @@ class FakeOpenApiSession(BaseTestDouble):
             )
         except OSError:
             self.last_date = None
-        return self.read_json_file(self.find_file(name + ".json"))
+        try:
+            return self.read_json_file(self.find_file(name + ".json"))
+        except OSError:
+            # not captured for this case: as an endpoint the switch does not have
+            raise OpenApiError("GET", path, 404, 404, "no file for this request") from None
 
     def post(self, path, body, timeout=None):
         """POST an operation (ping / traceroute): the JSON file of the path."""

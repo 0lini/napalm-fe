@@ -1,6 +1,7 @@
 {
     "members": {
         "null": {
+            "airflow": "rear-to-front",
             "bays": [
                 {
                     "name": "Ps#1",
@@ -10,6 +11,7 @@
                         "serial": "",
                         "type": "psu",
                         "description": "",
+                        "airflow": "front-to-rear",
                         "sub_bays": []
                     }
                 },
@@ -21,6 +23,7 @@
                         "serial": "",
                         "type": "psu",
                         "description": "",
+                        "airflow": "front-to-rear",
                         "sub_bays": []
                     }
                 }
