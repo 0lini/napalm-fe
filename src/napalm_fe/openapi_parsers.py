@@ -693,7 +693,8 @@ def modules(
     One bay ``Ps#<unit>`` per power supply that reports a model (a built-in
     one has ``--`` as model and serial number: no bay); the serial number is
     what the switch reports (``""`` on the VM). One bay named like its port
-    per transceiver that reports a part number.
+    per transceiver that reports a part number, with the port as the bay's
+    interface (``interfaces_by_bay``).
     """
     bays = [
         {
@@ -710,7 +711,7 @@ def modules(
         for psu in power_supplies
         if _reported(psu.get("modelName")) and "unit" in psu
     ]
-    bays += [
+    transceiver_bays = [
         {
             "name": name,
             "position": name,
@@ -733,7 +734,11 @@ def modules(
         for name, transceiver in (transceivers or {}).items()
         if transceiver.get("partNumber", "").strip()
     ]
-    return {"members": {None: {"bays": bays, "interfaces_by_bay": {}}}}
+    # the port is the interface of its transceiver: the agent then links the two
+    interfaces_by_bay = {bay["name"]: [bay["name"]] for bay in transceiver_bays}
+    return {
+        "members": {None: {"bays": bays + transceiver_bays, "interfaces_by_bay": interfaces_by_bay}}
+    }
 
 
 def vist(peers: List[Dict], system: Dict) -> Optional[Dict[str, Any]]:

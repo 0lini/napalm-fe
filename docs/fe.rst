@@ -405,8 +405,10 @@ drivers have these three:
   ``fe_ssh``: ``show sys-info``); set ``discover_modules`` in the policy.
   ``fe`` adds one bay per transceiver, named like its port (``1/25``), with
   the part number as model, the vendor's serial number, type ``transceiver``
-  and vendor, speed and type as description (``v0/state/transceiver/<port>``;
-  not yet run through the agent). A built-in power supply reports no model
+  and vendor, speed and type as description (``v0/state/transceiver/<port>``),
+  and names the port as the bay's interface, so that NetBox links the
+  interface to its transceiver. The agent only takes transceivers with
+  ``discover_modules: full`` (``linecards`` leaves them out). A built-in power supply reports no model
   and is not listed. Fans are not listed (the switch reports no
   model for them); uplink modules are not implemented (no data from the
   tested VM).

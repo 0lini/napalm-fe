@@ -390,7 +390,10 @@ Fabric Engine 9.4.0.0 unless a release is named.
   on 1:25 / 1:26), line cards of a multi-slot chassis. Transceivers
   (2026-12-07, `fe` only): one bay per populated port, named like the port,
   model `partNumber`, serial `vendorSn`, type `transceiver`,
-  `interfaces_by_bay` still empty. Not run through the agent. A built-in
+  `interfaces_by_bay` `{bay: [port]}`. Run through the agent's translator
+  with the 9.4.2 test data (2026-12-07): `discover_modules: linecards`
+  drops transceivers, `full` gives the two modules and links interfaces
+  1/55 and 1/56 to them. A built-in
   power supply (9.4.2 hardware, `unitType: FIXED`) has `--` as `modelName`,
   `serialNumber` and `revision`, a `partNumber` and no input / output
   fields (`powerMeasurementCapability: false`): `--` counts as not
@@ -448,8 +451,8 @@ Fabric Engine 9.4.0.0 unless a release is named.
    asked are those with `connectorType: TRANSCEIVER` in `v1/state/ports`;
    others answer 422 "not a transceiver port". Open: a live run on such a
    switch, a multi-lane transceiver (`ddi.qsfpRx1-4` /
-   `qsfpTx1-4`, not read), the CLI's output for `fe_ssh`, the agent with
-   transceiver modules.
+   `qsfpTx1-4`, not read), the CLI's output for `fe_ssh`, a run into
+   NetBox with transceiver modules.
    What the 9.4 VM cannot provide besides: an IPv6 data
    plane (only the switch's own neighbor entries), LACP partners, NTP
    synchronisation. Implement and capture these only with real data.
