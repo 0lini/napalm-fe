@@ -5,25 +5,19 @@
 Software). It works with any switch running Fabric Engine; there is no
 model-specific code.
 
-Two drivers, one per transport, with the same getters, interface names and
-values where both have the data:
+The driver `fe` uses the switch's native **OpenAPI** (HTTPS): JSON from its
+endpoints, and its CLI operation for what it has no endpoint for (counters,
+CPU / memory / temperature, BGP, NTP state, the configuration as text). It
+needs Fabric Engine 9.3.1 or later with `openapi local-mgmt enable`; before
+9.4.2 a **Premier license**.
 
-| Driver   | Transport | Needs |
-|----------|-----------|-------|
-| `fe`     | the switch's native **OpenAPI** (HTTPS; JSON, and its CLI operation for what it has no endpoint for) | Fabric Engine 9.3.1 or later, `openapi local-mgmt enable`; before 9.4.2 a **Premier license** |
-| `fe_ssh` | **SSH** (Netmiko, CLI `show` commands) | SSH access; no license |
-
-A switch can be addressed by name or address. Both drivers have every
-getter; `fe` reads counters, CPU / memory / temperature, BGP, NTP state and
-the configuration as text through the API's CLI operation, without an SSH
-session. Only `fe` has what only the API shows: SNMP community strings, the
-encrypted account secrets, PSU capacity and output. Both have **configuration management**
-(merge, replace, rollback, commit confirm) over SSH - `fe` opens an SSH
-session for it. Tested on Fabric Engine 9.4.0.0 (GNS3 VMs), both drivers.
-Details in [docs/fe.rst](docs/fe.rst).
+A switch can be addressed by name or address. **Configuration management**
+(merge, replace, rollback, commit confirm) works over SSH - the driver opens
+an SSH session for it. Tested on Fabric Engine 9.4.0.0 (GNS3 VMs). Details in
+[docs/fe.rst](docs/fe.rst).
 
 > **Status: beta.** The getters are tested against real API responses and CLI
-> output (see `test/unit/mocked_data/` and `test/ssh/mocked_data/`). If a
+> output (see `test/unit/mocked_data/`). If a
 > getter fails on your switch, please open an issue with the response (see
 > [Reporting problems](#reporting-problems)).
 
@@ -42,7 +36,7 @@ Requires Python 3.10+ and NAPALM 5.
 ```python
 from napalm import get_network_driver
 
-driver = get_network_driver("fe")  # OpenAPI; "fe_ssh" for SSH
+driver = get_network_driver("fe")
 with driver("192.0.2.10", "admin", "secret") as device:
     print(device.get_facts())
     print(device.get_lldp_neighbors())
@@ -51,30 +45,29 @@ with driver("192.0.2.10", "admin", "secret") as device:
 
 Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 
-| Driver   | Argument     | Default | Description |
-|----------|--------------|---------|-------------|
-| `fe`     | `port`       | `9443`  | TCP port of the OpenAPI |
-| `fe`     | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
-| `fe_ssh` | `port`, `secret`, `key_file`, ... | `22` | Netmiko's arguments |
-| `fe_ssh` | `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
-| `fe`     | `ssh_port`, `secret`, `key_file`, ... | `22` | SSH session of the configuration management |
-| both     | `allow_reboot` | `False` | Allow replace, `rollback()` and `revert_in` (they reboot) |
-| both     | `save_config` | `True` | Save after a merge |
-| both     | `reboot_timeout` | `1200` | Seconds to wait for the switch after a reboot |
-| both     | `candidate_cfg`, `rollback_cfg` | `napalm_candidate.cfg`, `napalm_rollback.cfg` | Files in `dest_file_system` (`/intflash`) |
+| Argument     | Default | Description |
+|--------------|---------|-------------|
+| `port`       | `9443`  | TCP port of the OpenAPI |
+| `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
+| `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
+| `ssh_port`, `secret`, `key_file`, ... | `22` | SSH session of the configuration management |
+| `allow_reboot` | `False` | Allow replace, `rollback()` and `revert_in` (they reboot) |
+| `save_config` | `True` | Save after a merge |
+| `reboot_timeout` | `1200` | Seconds to wait for the switch after a reboot |
+| `candidate_cfg`, `rollback_cfg` | `napalm_candidate.cfg`, `napalm_rollback.cfg` | Files in `dest_file_system` (`/intflash`) |
 
 ## Support matrix
 
-Both drivers: `get_facts`, `get_environment`, `get_interfaces` (ports, MLTs
+Getters: `get_facts`, `get_environment`, `get_interfaces` (ports, MLTs
 and IP interfaces), `get_interfaces_ip`, `get_interfaces_counters`,
 `get_lldp_neighbors`, `get_lldp_neighbors_detail`, `get_arp_table`,
 `get_mac_address_table`, `get_vlans`, `get_ntp_servers`, `get_ntp_stats`,
 `get_snmp_information`, `get_network_instances`, `get_users`,
 `get_ipv6_neighbors_table`, `get_route_to`, `get_bgp_neighbors`,
-`get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_config`,
-`cli`, `is_alive`; `ping` and `traceroute`.
+`get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_optics`,
+`get_config`, `cli`, `is_alive`; `ping` and `traceroute`.
 
-Configuration management (both): `load_merge_candidate`,
+Configuration management: `load_merge_candidate`,
 `load_replace_candidate`, `compare_config`, `commit_config` (with
 `revert_in`), `confirm_commit`, `has_pending_commit`, `discard_config`,
 `rollback`. A replace reboots the switch (Fabric Engine cannot replace the
@@ -93,12 +86,14 @@ the old configuration (the driver raises `ReplaceConfigException`). Details in
 [docs/fe.rst](docs/fe.rst#configuration-management).
 
 Not implemented: `get_ntp_peers` (Fabric Engine has NTP servers only),
-probes, firewall policies; `get_optics` only in `fe`.
+probes, firewall policies.
 
-**NetBox discovery** (orb-agent and Diode): both drivers also have the agent's
+**NetBox discovery** (orb-agent and Diode): the driver also has the agent's
 optional `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` (power
-supplies; `fe` also transceivers) and `get_chassis_members` (the vIST pair as a virtual chassis; needs
-an agent change, see the docs). Tested with NetBox 4.7 and Diode (`fe`). Policy example and interface type patterns
+supplies and transceivers, with the airflow of the switch and of each power
+supply) and `get_chassis_members` (the vIST pair as a virtual chassis).
+Airflow and the vIST pair need agent changes, see the docs. Tested with
+NetBox 4.7 and Diode. Policy example and interface type patterns
 in [docs/fe.rst](docs/fe.rst#netbox-discovery).
 
 ## Reporting problems
@@ -119,11 +114,10 @@ mypy src
 
 Tests:
 
-- `test/unit/test_getters.py` (`fe`) and `test/ssh/test_getters.py`
-  (`fe_ssh`) run NAPALM's getter test suite against mocked responses in
-  `test/<unit|ssh>/mocked_data/<test>/<case>/` (one JSON file per API request
-  or one text file per CLI command, plus `expected_result.json`); all cases
-  are real, anonymised responses.
+- `test/unit/test_getters.py` runs NAPALM's getter test suite against
+  mocked responses in `test/unit/mocked_data/<test>/<case>/` (one JSON file
+  per API request or one text file per CLI command, plus
+  `expected_result.json`); all cases are real, anonymised responses.
 - `test_openapi.py`, `test_operations.py`, `test_discovery.py`,
   `test_config.py` and `test_file_transfer.py` are unit tests for the
   transports, ping / traceroute / routes, the NetBox discovery getters and the

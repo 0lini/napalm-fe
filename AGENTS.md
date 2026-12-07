@@ -2,74 +2,64 @@
 
 NAPALM community driver for Extreme Networks Fabric Engine (formerly VOSS).
 Read `README.md` first for the user-facing behaviour and `docs/fe.rst` for
-the caveats, the data source of every getter and the differences between
-the two drivers. This file holds what is not in those: how to work on the
+the caveats and the data source of every getter. This file holds what is not in those: how to work on the
 code, the safety rules, and what was found out about the switch.
 
-## State (2026-12-05)
+## State (2026-12-07)
 
-`main` has two drivers with a shared base, one per transport (do not compare
-them with other NAPALM drivers in code or docs):
+`main` has one driver, `fe` (`FEDriver`; do not compare it with other NAPALM
+drivers in code or docs):
 
-- `fe` (`FEDriver`): getters from the switch's native OpenAPI - JSON from GET
-  endpoints, the ping / traceroute operations and, for what the API has no
-  endpoint for, `show` commands through its CLI operation (the user's
-  decision, 2026-12-06: do not wait for an endpoint).
-- `fe_ssh` (`FESSHDriver`, package `napalm_fe_ssh` so that
-  `get_network_driver("fe_ssh")` finds it): SSH (Netmiko `extreme_vsp`) and
-  the CLI's `show` commands; the same getters, names and values as `fe`
-  where the CLI has the data.
-- `cli_getters.py` (`CliGetters`, mixin of both): the getters that only
-  exist as CLI text - counters, CPU / memory / temperature, BGP, NTP stats,
-  `get_config`, `cli()`. `fe_ssh` runs their commands over SSH, `fe`
-  through the API's CLI operation.
-- Configuration management in both (`config.py`): merge, replace through
-  `boot config choice` + reboot, rollback, commit confirm, all over SSH /
-  SCP; `fe` opens SSH on first use.
+- Getters from the switch's native OpenAPI - JSON from GET endpoints, the
+  ping / traceroute operations and, for what the API has no endpoint for,
+  `show` commands through its CLI operation (the user's decision,
+  2026-12-06: do not wait for an endpoint).
+- `cli_getters.py` (`CliGetters`, mixin): the getters that only exist as CLI
+  text - counters, CPU / memory / temperature, BGP, NTP stats, `get_config`,
+  `cli()` - sent through the API's CLI operation.
+- Configuration management (`config.py`): merge, replace through `boot
+  config choice` + reboot, rollback, commit confirm, all over SSH / SCP;
+  the driver opens SSH on first use.
 
-The user's decisions behind this: SSH back as a second driver with "parity +
-CLI extras" (2026-11-27); configuration management in `main`, over SSH also
-for `fe` (2026-12-03). Do not reopen them.
+The user's decisions behind this: configuration management in `main`, over
+SSH (2026-12-03); API only for the getters - the SSH driver `fe_ssh` (in the
+tree from 2026-11-27) was removed on 2026-12-07 (last commit with it:
+`57ee679`; its CLI parsers and `test/ssh` are there). Do not reopen them.
 
-Tested live on Fabric Engine 9.4.0.0 (two GNS3 VMs, 2026-12-05): NAPALM's
-getter suite with both drivers on both switches, both drivers compared getter
-by getter, ping / traceroute, connecting by name, and eleven configuration
-management scenarios with reboots. Not tested: hardware, other releases with
-the current code, enhanced secure mode.
+Tested live on Fabric Engine 9.4.0.0 (two GNS3 VMs, 2026-12-05 - 07):
+NAPALM's getter suite on both switches, ping / traceroute, connecting by
+name, and eleven configuration management scenarios with reboots. Not
+tested: hardware, other releases with the current code, enhanced secure
+mode.
 
 ### Branches
 
 | Branch | What |
 |--------|------|
-| `main` | the two drivers |
+| `main` | the driver |
 | `feature/templates` | `load_template` (`set_hostname`, NTP, SNMP) on the former SSH driver; not ported |
 | `feature/users` | `set_users` / `delete_users` on the former SSH driver; not ported (`get_users` is in `main`) |
 | `archive/full` | everything of the first SSH driver together (2026-11-21) |
 | `feature/openapi`, `feature/file-method`, `feature/replace-rollback`, `feature/commit-confirm` | superseded by `main`; kept for the history |
 
-`origin/main` was an API-only line (CLI operation of the API for everything
-the JSON does not have), written in cloud sessions without a switch and
-without the commits above. It was merged on 2026-12-05 keeping this tree; its
-review fixes were ported (connect without SNI, merge diff contexts, string
-VLAN keys, timeouts in a merge). Its plan for an API-only layout is
-`docs/DESIGN.md` in commit `bc227b3`; it does not describe this tree.
+`origin/main` was at times an API-only line written in cloud sessions
+without a switch; it was merged on 2026-12-05 and 12-06 keeping this tree,
+with its fixes ported. Its plan for an API-only layout is `docs/DESIGN.md`
+in commit `bc227b3`; it does not describe this tree.
 
 ## Layout
 
 | Path | What |
 |------|------|
-| `src/napalm_fe/base.py` | `FEDriverBase`: what both drivers share (facts' `interface_list`, LLDP summary, filters, route selection) and the hooks the transports implement |
+| `src/napalm_fe/base.py` | `FEDriverBase`: what a getter makes of the data (facts' `interface_list`, LLDP summary, filters, route selection) and the hooks `fe.py` implements |
 | `src/napalm_fe/fe.py` | `FEDriver` (`fe`): connection and getters |
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (name lookup, token, GET, POST operations, `Date` header, TLS retry) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
-| `src/napalm_fe/fe_ssh.py` | `FESSHDriver` (`fe_ssh`): connection, getters |
-| `src/napalm_fe/cli_getters.py` | `CliGetters` (mixin): the getters that read CLI text in both drivers, `cli()`, `get_config` |
+| `src/napalm_fe/cli_getters.py` | `CliGetters` (mixin): the getters that read CLI text, `cli()`, `get_config` |
 | `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output; also the merge diff and log entries |
-| `src/napalm_fe/config.py` | `ConfigManagement` (mixin): CLI primitives (`_send_command`, `_show`, `_confirm`, `_send_config`) and merge / replace / rollback / commit confirm |
+| `src/napalm_fe/config.py` | `ConfigManagement` (mixin): CLI primitives over SSH (`_send_command`, `_show`, `_confirm`, `_send_config`) and merge / replace / rollback / commit confirm |
 | `src/napalm_fe/file_transfer.py` | `ExtremeVspFileTransfer` (Netmiko SCP class for Fabric Engine) |
-| `src/napalm_fe_ssh/__init__.py` | What `get_network_driver("fe_ssh")` imports |
-| `test/unit/` | `fe`: `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has |
-| `test/ssh/` | `fe_ssh`: `mocked_data/<test>/<case>/<command>.txt` (with the banner) + `expected_result.json`; `test_config.py` tests the configuration management of both drivers with a fake CLI session |
+| `test/unit/` | `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header; a request without a file is answered 404), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has; `test_config.py` tests the configuration management with a fake CLI session |
 | `docs/fe.rst` | User docs in the format of NAPALM's `docs/support/<driver>.rst`; keep in sync with the code |
 
 ## Commands
@@ -86,17 +76,13 @@ Run all of them before every commit and only commit when they pass (use
 
 ## Conventions
 
-- `fe` getters read GET endpoints where the API has the data. What it has
-  no endpoint for goes into `cli_getters.py`: a `show` command and a parser
-  in `cli_parsers.py`, used by both drivers (`fe` sends it through the API's
-  CLI operation). A parser needs the command's real output first.
-- `fe_ssh` getters send `show` commands only (and `ping` / `traceroute`,
-  `more` of the startup config). Configuration changes only in `config.py`.
-- Same names and values in both drivers where both have the data;
-  differences go into `docs/fe.rst` ("Differences from fe"). After a change,
-  compare both drivers on the lab, getter by getter.
-- Transport code stays in a few primitives (`fe`: `_api_get`, `api.post`;
-  `fe_ssh`: `_send_command`, `_show`). Converters return plain data and live
+- Getters read GET endpoints where the API has the data. What it has no
+  endpoint for goes into `cli_getters.py`: a `show` command (sent through
+  the API's CLI operation) and a parser in `cli_parsers.py`. A parser needs
+  the command's real output first.
+- SSH only in `config.py` (configuration changes, `more` of files).
+- Transport code stays in a few primitives (`_api_get`, `api.post`, `_cli`;
+  SSH: `_send_command`, `_show`). Converters return plain data and live
   in `openapi_parsers.py` / `cli_parsers.py`.
 - Every converter change needs a real API response / CLI output that covers
   it, in `mocked_data/` or inline in a unit test. Inventing content is not
@@ -113,10 +99,10 @@ Run all of them before every commit and only commit when they pass (use
    getter into `test/unit/mocked_data/test_<getter>/<case>/<file>.json`;
    `<file>` is the path with every character that is not a letter or digit
    replaced by `_` (`/v0/state/system` -> `_v0_state_system.json`). Remove
-   `debugLog` from error bodies. `fe_ssh`: the output of each command as
-   Netmiko returns it (`show ip arp` -> `show_ip_arp.txt`). Name the case
-   after the software (`fabric_engine_9.4_lab`). In the local lab
-   `capture.py` / `capture_ssh.py` do this.
+   `debugLog` from error bodies. CLI getters: the text the CLI operation
+   returns per command (`show ntp statistics` -> `show_ntp_statistics.txt`).
+   Name the case after the software (`fabric_engine_9.4_lab`). In the local
+   lab `capture.py` does this.
 2. **Anonymise and review** before anything else: hostnames (own and LLDP
    neighbours), domain names, IP addresses (192.0.2.0/24, 198.51.100.0/24,
    example.com), serial numbers, SNMP communities, account secrets and user
@@ -131,8 +117,7 @@ Run all of them before every commit and only commit when they pass (use
    ```bash
    NAPALM_TEST_MOCK=0 NAPALM_HOSTNAME=<ip> NAPALM_USERNAME=<user> \
    NAPALM_PASSWORD=<pw> NAPALM_OPTIONAL_ARGS='{"port": 9443}' \
-   pytest test/unit/test_getters.py       # fe; test/ssh/test_getters.py
-                                          # with {"port": 22} for fe_ssh
+   pytest test/unit/test_getters.py
    ```
 
    A getter that fails, or returns nothing where the switch has data, is a
@@ -292,13 +277,13 @@ Fabric Engine 9.4.0.0 unless a release is named.
   questions itself and counts any output containing "Error" as failed
   (`statusCode`; the driver checks the text instead). Checked live
   (2026-12-06): counters, BGP, NTP statistics and both configurations equal
-  `fe_ssh`'s, in 0.1 - 0.4 s each. It is sent once (no retry after a TLS
+  what an SSH session shows, in 0.1 - 0.4 s each. It is sent once (no retry after a TLS
   failure), and `_cli` refuses commands that ask for a password. Also
   checked that day: both switches and a factory-default one (no BGP, no
-  VLANs: every getter of both drivers works and agrees), `more` of a saved
+  VLANs: every getter works), `more` of a saved
   startup configuration and `startup_config_file` (also a missing file),
-  NAPALM's live suite (`fe`: 38 passed), a discovery run with `fe` and the
-  configuration capture.
+  NAPALM's live suite (38 passed), a discovery run and the configuration
+  capture.
 - Accounts (`configuration/accounts`): six default accounts plus up to
   seven; secrets are returned encrypted (`********` for accounts created
   later). `POST` ignores `enabled: false` (a `PATCH` with only `enabled`
@@ -404,7 +389,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
   behind one address; it renames the device to `<hostname>-<id>`, creates
   the other members without interfaces and needs every serial number. A
   vIST peer is a separate switch with its own discovery run, known only by
-  address and IS-IS system ID. So the drivers return one member (the switch
+  address and IS-IS system ID. So the driver returns one member (the switch
   itself: `id` 1 = split-BEB primary, 2 = secondary) plus a `name` both
   peers compute alike (`vist-<system IDs ascending>`) and a `peer` block.
   The released agent ignores that (fewer than two members: single device).
@@ -418,19 +403,37 @@ Fabric Engine 9.4.0.0 unless a release is named.
   modules; the second run changed nothing. `state` is `chkptState` in the
   API and `IST STATUS` in the CLI - both `down` in the lab; that they also
   agree when the IST is up is not verified. More runs (2026-12-05): the
-  released agent with the new driver ingests as before; `fe_ssh` with
-  `capture_running_config` gives the same chassis and modules; after the
-  vIST was removed on fe2 both drivers return `None` and NetBox keeps fe2
+  released agent with the new driver ingests as before; after the
+  vIST was removed on fe2 the driver returns `None` and NetBox keeps fe2
   in the virtual chassis (the agent does not clear a membership). Removing
   a vIST: `no router isis enable`, `no virtual-ist peer-ip`, `router isis`
   `no spbm 1 smlt-peer-system-id` (and the virtual B-MAC back to zero
   before IS-IS can be enabled again).
+- Airflow (2026-12-07, the user wants it on the switch and on each
+  module): the API has `airFlowDirection` per fan tray
+  (`state/system/fans`) and per power supply (`FRONT_TO_BACK`,
+  `BACK_TO_FRONT`, `LEFT_TO_RIGHT`, `RIGHT_TO_LEFT`, `UNKNOWN`); the CLI
+  shows `F2B` / `B2F` in `show sys-info fan`. `get_modules` reports it in
+  NetBox's values: `airflow` of the member = the fan trays' direction
+  (`mixed` if they differ), `airflow` of a power supply module = its own;
+  `""` if not reported and for transceivers. NAPALM's `get_environment`
+  has no field for it. NetBox has airflow on device, device type and module
+  type, not on a module. The agent needs a change: local branch
+  `feat/device-discovery-airflow` of `~/vms/netbox/orb-agent-src` (one
+  commit on `origin/develop`, not pushed; its tests pass) sets the device's
+  airflow (standalone device, only with `discover_modules`) and the module
+  type's; `lab/vist-airflow` merges it with the vIST branch for the image
+  `orb-agent-fe-airflow`. End to end in the NetBox lab: fe1 / fe2
+  `rear-to-front`, module type `XN-ACPWR-1100W-FB` `front-to-rear` - what
+  the VM reports; whether hardware reports consistent values is open. The
+  9.4.2 test case has no fan state (not captured): its device airflow is
+  `""`; its built-in power supply reports `LEFT_TO_RIGHT`.
 - The agent names the platform `<DRIVER> <os_version>`; only the policy can
   change that (`docs/fe.rst`).
 
 ## Open items
 
-1. Hardware and other 9.x releases with the current drivers: `show
+1. Hardware and other 9.x releases with the current driver: `show
    sys-info`, `show interfaces gigabitEthernet`, `show khi performance`,
    multi-slot output of `get_environment`. (The first SSH driver passed the
    getter suite on 9.1.0.0 - 9.4.0.0 VMs in 2026-11.)
@@ -451,8 +454,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
    asked are those with `connectorType: TRANSCEIVER` in `v1/state/ports`;
    others answer 422 "not a transceiver port". Open: a live run on such a
    switch, a multi-lane transceiver (`ddi.qsfpRx1-4` /
-   `qsfpTx1-4`, not read), the CLI's output for `fe_ssh`, a run into
-   NetBox with transceiver modules.
+   `qsfpTx1-4`, not read), a run into NetBox with transceiver modules.
    What the 9.4 VM cannot provide besides: an IPv6 data
    plane (only the switch's own neighbor entries), LACP partners, NTP
    synchronisation. Implement and capture these only with real data.
@@ -464,7 +466,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
    (none on 9.4.0.0; see "OpenAPI").
 6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
    replace the log reading of `has_pending_commit()`.
-7. Not implemented in either driver: NTP peers (Fabric Engine has servers
+7. Not implemented: NTP peers (Fabric Engine has servers
    only), probes, firewall policies; `set_users` and templates
    (branches above).
 
@@ -490,8 +492,8 @@ there (never in git).
   `srvcmd.py '<cmd>'` runs a command on its console and expects a logged-in
   shell: after a boot log in as `alpine` first (password in the seed).
 - `feapi.py N get <path>` / `cli "<cmd>"` / `config <file>` for manual
-  requests (`config` stops at the first failed line); `capture.py` /
-  `capture_ssh.py N <case> [test ...]` write `mocked_data` with the real
+  requests (`config` stops at the first failed line); `capture.py N <case>
+  [test ...]` writes `mocked_data` with the real
   driver - review every value afterwards.
 - IPv6 multicast storm (2026-12-05 / 06): the VMs' data plane floods IPv6
   multicast frames (destination `33:33:...`: MLD, neighbor discovery, ping
@@ -509,6 +511,9 @@ there (never in git).
   between the switches (the VM has no IPv6 data plane anyway). Diagnosis:
   `get_interfaces_counters` twice, a multicast rate on 1/1 or 1/2; shutting
   and enabling ports 1/1-1/2 on one switch removes a circulating frame.
+- NetBox demo (2026-12-07): `~/vms/netbox/orb/agent-demo.yaml` is a policy
+  for both switches with `discover_modules: full`; run it like
+  `run_agent.sh` with the image `orb-agent-fe-airflow`.
 - vIST test (2026-12-05, configured by hand on fe1 / fe2, not in `labcfg`,
   gone after a restart): VLAN 4000 with I-SID 1004000 and 10.99.0.1 / .2,
   `router isis`: `spbm 1 smlt-peer-system-id <peer's IS-IS system ID>` and

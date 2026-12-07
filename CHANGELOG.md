@@ -6,9 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First release (0.1.0). Requires Python 3.10+ and NAPALM 5; `fe` needs Fabric
-Engine 9.3.1 or later (OpenAPI; before 9.4.2 with a Premier license), `fe_ssh`
-SSH access.
+First release (0.1.0). Requires Python 3.10+ and NAPALM 5 and Fabric Engine
+9.3.1 or later (OpenAPI; before 9.4.2 with a Premier license).
 Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
 
 ### Added
@@ -19,11 +18,8 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   `get_interfaces_counters`, temperature / CPU / memory in
   `get_environment`, the BGP getters, `get_ntp_stats`, `get_config` and
   `cli()` - goes through the API's CLI operation, without an SSH session.
-- NAPALM driver `fe_ssh`: the same getters over SSH (Netmiko, CLI `show`
-  commands), with the same interface names and values where the CLI has
-  the data.
-- Configuration management in both drivers (over SSH; `fe` opens the
-  session on first use): merge, replace (SCP upload; the candidate becomes
+- Configuration management over SSH (the driver opens the session on first
+  use): merge, replace (SCP upload; the candidate becomes
   the primary boot configuration with the configuration before the commit as
   backup, the switch reboots, the driver waits and checks which file was
   booted), `rollback()`, commit confirm (`revert_in`, `confirm_commit`,
@@ -46,11 +42,12 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   shows): Fabric Engine rejects some lines that are already configured. The
   output of `get_config` can be loaded as a merge candidate.
 - NetBox discovery (orb-agent): `get_interfaces_lag`,
-  `get_interfaces_vlans`, `get_modules` (power supplies) and
-  `get_chassis_members` (the switch's entry in its vIST pair), in both
-  drivers. Tested end to end with
-  NetBox 4.7, Diode and orb-agent.
-- `fe`: `get_optics` (receive / transmit power and laser bias current of
+  `get_interfaces_vlans`, `get_modules` (power supplies, with the
+  airflow of the switch and of each power supply) and
+  `get_chassis_members` (the switch's entry in its vIST pair). Tested end
+  to end with NetBox 4.7, Diode and orb-agent; airflow and the vIST pair
+  need agent changes that are not released.
+- `get_optics` (receive / transmit power and laser bias current of
   transceivers with diagnostics) and transceivers as module bays in
   `get_modules`, from the API's transceiver state. Not yet run against a
   switch with transceivers.
