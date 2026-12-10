@@ -1,0 +1,37 @@
+{
+ "10010": {
+  "name": "users",
+  "type": "spb",
+  "vlans": [
+   10
+  ]
+ },
+ "10020": {
+  "name": "servers",
+  "type": "spb",
+  "vlans": [
+   20
+  ]
+ },
+ "10030": {
+  "name": "voice",
+  "type": "spb",
+  "vlans": [
+   30
+  ]
+ },
+ "12010101": {
+  "name": "transfer-fw",
+  "type": "spb",
+  "vlans": [
+   101
+  ]
+ },
+ "15999999": {
+  "name": "Onboarding I-SID",
+  "type": "spb",
+  "vlans": [
+   4048
+  ]
+ }
+}

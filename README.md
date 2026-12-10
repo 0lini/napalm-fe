@@ -91,8 +91,10 @@ probes, firewall policies.
 **NetBox discovery** (orb-agent and Diode): the driver also has the agent's
 optional `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` (power
 supplies and transceivers, with the airflow of the switch and of each power
-supply) and `get_chassis_members` (the vIST pair as a virtual chassis).
-Airflow and the vIST pair need agent changes, see the docs. Tested with
+supply), `get_chassis_members` (the vIST pair as a virtual chassis) and
+`get_l2vpns` (the I-SID of each VLAN, as a NetBox L2VPN of type SPB
+terminated on the VLAN). Airflow, the vIST pair and L2VPNs need agent
+changes, see the docs. Tested with
 NetBox 4.7 and Diode. Policy example and interface type patterns
 in [docs/fe.rst](docs/fe.rst#netbox-discovery).
 

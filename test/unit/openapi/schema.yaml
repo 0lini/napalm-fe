@@ -965,6 +965,65 @@ paths:
                 $ref: '#/components/schemas/ErrorList'
           description: na
       x-openapi-router-controller: openapi_server.controllers.snmp_management_controller
+  /v0/configuration/spbm/l2/isid/cvlan:
+    get:
+      operationId: get_cvlan
+      parameters:
+      - explode: false
+        in: header
+        name: X-Auth-Token
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Accept-encoding
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: context-id
+        required: false
+        schema:
+          maxLength: 64
+          minLength: 1
+          type: string
+        style: simple
+      - explode: true
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: debugLvl
+        required: false
+        schema:
+          maximum: 3
+          minimum: 1
+          type: integer
+        style: form
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CvlanGetObject'
+                type: array
+          description: na
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorList'
+          description: na
+      x-openapi-router-controller: openapi_server.controllers.spbm_layer2_isid_management_controller
   /v0/configuration/vlan:
     get:
       operationId: get_vlan_summary_configuration
@@ -3145,6 +3204,22 @@ components:
       readOnly: true
       title: ChassisIdSubtype
       type: string
+    CvlanGetObject:
+      allOf:
+      - $ref: '#/components/schemas/Isid'
+      - $ref: '#/components/schemas/IsidGetSummaryObject'
+      - $ref: '#/components/schemas/CvlanGetSettingsObject'
+      title: CvlanGetObject
+      type: object
+    CvlanGetSettingsObject:
+      properties:
+        platformVlanId:
+          maximum: 4094
+          minimum: 1
+          title: vlanId
+          type: integer
+      title: CvlanGetSettingsObject
+      type: object
     DdiComponents:
       properties:
         highAlarmThreshold:
@@ -4008,6 +4083,45 @@ components:
           type: array
       title: Ipv6NDStatePerVrf_allOf
       type: object
+    Isid:
+      properties:
+        isid:
+          format: int32
+          maximum: 16777215
+          minimum: 1
+          title: isid
+          type: integer
+      title: Isid
+      type: object
+    IsidGetSummaryObject:
+      properties:
+        name:
+          maxLength: 64
+          minLength: 0
+          title: name
+          type: string
+        origin:
+          items:
+            $ref: '#/components/schemas/IsidOrigin'
+          title: origin
+          type: array
+      title: IsidGetSummaryObject
+      type: object
+    IsidOrigin:
+      enum:
+      - INVALID
+      - CONFIG
+      - DISCOVER-LOCAL
+      - DISCOVER-REMOTE
+      - MANAGEMENT
+      - EAP-LOCAL
+      - EAP-REMOTE
+      - AUTO-SENSE
+      - REDIST
+      - RADIUSL2VSN
+      readOnly: true
+      title: IsidOrigin
+      type: string
     LagBasicConfigs:
       properties:
         lagId:

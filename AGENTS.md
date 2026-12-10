@@ -5,7 +5,7 @@ Read `README.md` first for the user-facing behaviour and `docs/fe.rst` for
 the caveats and the data source of every getter. This file holds what is not in those: how to work on the
 code, the safety rules, and what was found out about the switch.
 
-## State (2026-12-07)
+## State (2026-12-10)
 
 `main` has one driver, `fe` (`FEDriver`; do not compare it with other NAPALM
 drivers in code or docs):
@@ -428,6 +428,34 @@ Fabric Engine 9.4.0.0 unless a release is named.
   the VM reports; whether hardware reports consistent values is open. The
   9.4.2 test case has no fan state (not captured): its device airflow is
   `""`; its built-in power supply reports `LEFT_TO_RIGHT`.
+- L2 VSNs (2026-12-10, the user wants VLAN + I-SID in NetBox as L2VPN):
+  `configuration/spbm/l2/isid/cvlan` lists the I-SIDs of VLANs (`isid`,
+  `name`, `platformVlanId`, `origin`: only `["CONFIG"]` seen; the schema
+  also has `DISCOVER-LOCAL`, `EAP-LOCAL`, `AUTO-SENSE`, ... - whether such
+  dynamic I-SIDs should be imported is open, they are not filtered). A
+  switch without any configured I-SID still has the onboarding I-SID
+  15999999 on VLAN 4048. `.../isid/suni` has switched UNI I-SIDs with
+  `endpoints` (the VM: `FAN-ISID` 16777001, no endpoints), `.../isid/tuni`
+  was empty; `spbm/l3vsn/vrf` has the I-SID per VRF (only GlobalRouter with
+  `isid: 0` seen) - none of the three is read. `mvpnIsid` in
+  `configuration/vlan` is the multicast VPN I-SID, not the VLAN's.
+  `get_l2vpns` returns `{"<isid>": {"name", "type": "spb", "vlans":
+  [vid]}}`. The agent has no L2VPN code: local branch
+  `feat/device-discovery-l2vpn` of `~/vms/netbox/orb-agent-src` (one commit
+  on `origin/develop`, not pushed; its tests pass) adds the option
+  `discover_l2vpns` and emits `L2VPN` (no slug: NetBox's own stays) +
+  `L2VPNTermination` on the VLAN. Diode matches an L2VPN by its unique name
+  and a termination by its VLAN (NetBox: one termination per VLAN). Run
+  through the agent's translator with fe1's real output: 26 L2VPNs + 26
+  terminations. Open: a run into NetBox (not merged into a lab branch, no
+  image), a multi-site check (VLANs in per-site groups -> one termination
+  each on the shared L2VPN).
+  The data came from the lab of `~/extreme-fabric-tofu` (same GNS3 server,
+  another project; fe1 / fe2 on OpenAPI 127.0.0.1:945N, SSH 221N,
+  credentials in its `environments/lab/secrets.env`): it is not this
+  repository's lab - GET requests only there, and the NetBox on
+  127.0.0.1:8000 is that project's source of truth while it runs (it
+  defines L2VPNs of type SPB and pushes them to the switches).
 - The agent names the platform `<DRIVER> <os_version>`; only the policy can
   change that (`docs/fe.rst`).
 
@@ -466,7 +494,9 @@ Fabric Engine 9.4.0.0 unless a release is named.
    (none on 9.4.0.0; see "OpenAPI").
 6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
    replace the log reading of `has_pending_commit()`.
-7. Not implemented: NTP peers (Fabric Engine has servers
+7. L2VPNs: a run into NetBox with the agent branch; I-SIDs without a VLAN
+   (switched / transparent UNI) and L3 VSN I-SIDs are not reported.
+8. Not implemented: NTP peers (Fabric Engine has servers
    only), probes, firewall policies; `set_users` and templates
    (branches above).
 

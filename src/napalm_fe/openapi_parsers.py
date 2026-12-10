@@ -821,6 +821,27 @@ def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
     }
 
 
+def l2vpns(cvlans: List[Dict]) -> Dict[str, Dict]:
+    """``configuration/spbm/l2/isid/cvlan`` -> the L2 VSNs of the switch's VLANs
+    (NetBox discovery).
+
+    One entry per I-SID a VLAN is assigned to (``vlan i-sid``), keyed by the
+    I-SID as a string; ``name`` is the I-SID's name, ``vlans`` the VLAN IDs.
+    ``type`` is NetBox's L2VPN type for a Shortest Path Bridging service::
+
+        {"10010": {"name": "users", "type": "spb", "vlans": [10]}}
+    """
+    result: Dict[str, Dict] = {}
+    for entry in cvlans:
+        if "isid" not in entry or "platformVlanId" not in entry:
+            continue
+        l2vpn = result.setdefault(
+            str(entry["isid"]), {"name": entry.get("name", ""), "type": "spb", "vlans": []}
+        )
+        l2vpn["vlans"].append(entry["platformVlanId"])
+    return result
+
+
 def interfaces_vlans(interfaces: List[Dict], ports: List[Dict]) -> Dict[str, Dict]:
     """``configuration/vlan/interfaces`` -> 802.1Q mode per port / MLT (NetBox discovery).
 

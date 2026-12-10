@@ -298,7 +298,7 @@ NetBox discovery
 NetBox Labs' discovery agent (orb-agent, ``device_discovery`` backend) finds
 installed NAPALM community drivers; use the driver ``fe``. Besides NAPALM's
 getters it calls optional ones when a driver has them, and ``fe`` has these
-four:
+five:
 
 * ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}`` (``v0/state/lag``)
 * ``get_interfaces_vlans()`` - 802.1Q mode per port / MLT:
@@ -349,6 +349,25 @@ four:
   ``id``, and keep their own names and interfaces. A switch whose vIST was
   removed returns ``None``; the agent then leaves its device in the virtual
   chassis (remove it in NetBox by hand).
+
+* ``get_l2vpns()`` - the L2 VSNs: one entry per I-SID a VLAN is assigned to
+  (``vlan i-sid``), keyed by the I-SID (a string, like the VLAN IDs of
+  ``get_vlans``): ``{"10010": {"name": "users", "type": "spb", "vlans":
+  [10]}}`` (``v0/configuration/spbm/l2/isid/cvlan``). ``name`` is the
+  I-SID's name, ``type`` NetBox's L2VPN type for Shortest Path Bridging. The
+  onboarding I-SID of VLAN 4048 is listed like any other. I-SIDs of
+  switched or transparent UNIs (no VLAN) and the I-SIDs of VRFs (L3 VSN) are
+  not listed.
+
+  The released agent does not call it. With the agent change "L2VPNs and
+  their VLAN terminations" (branch ``feat/device-discovery-l2vpn``, not
+  released) and ``discover_l2vpns: true`` in the policy's options, every
+  I-SID becomes a NetBox L2VPN of type SPB - name = the I-SID's name,
+  identifier = the I-SID - terminated on the VLAN. NetBox matches an L2VPN
+  by its name, so switches that name an I-SID alike share one L2VPN; give an
+  I-SID the same name on every switch. Checked with the agent's translator
+  and the output of a 9.4 VM (2026-12-10: 26 L2VPNs, 26 terminations); not
+  yet run into NetBox.
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's
