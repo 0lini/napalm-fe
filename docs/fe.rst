@@ -376,9 +376,11 @@ five:
   terminations. NetBox allows an interface one termination: a port with
   C-VIDs in two I-SIDs gets none (the agent logs a warning). NetBox matches
   an L2VPN by its name, so switches that name an I-SID alike share one
-  L2VPN; give an I-SID the same name on every switch. Checked with the
-  agent's translator and the output of two 9.4 VMs (2026-12-10); not yet run
-  into NetBox.
+  L2VPN; give an I-SID the same name on every switch. Tested end to
+  end with NetBox 4.7 and two 9.4 VMs (2026-12-10): one L2VPN per I-SID
+  for both switches, terminations on the VLANs and on the switched /
+  transparent UNI ports and MLT, the L2VPN shown on those interfaces; a
+  second run changed nothing of it.
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's

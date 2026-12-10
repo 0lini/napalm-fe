@@ -461,9 +461,16 @@ Fabric Engine 9.4.0.0 unless a release is named.
   translator with real output: 26 L2VPNs + 26 VLAN terminations (the other
   lab's fe1), and fe2 with the UNI test below: 8 L2VPNs, 3 VLAN and 4
   interface terminations (`1/11`, `1/13`, `1/14`, `MLT-3`), `1/12` (C-VIDs
-  in two I-SIDs) left out with a warning. Open: a run into NetBox (not
-  merged into a lab branch, no image), a multi-site check (VLANs in
-  per-site groups -> one termination each on the shared L2VPN).
+  in two I-SIDs) left out with a warning.
+  End to end (2026-12-10, both lab switches, image `orb-agent-fe-l2vpn` =
+  released agent + the branch's `device_discovery` + this driver, into the
+  test NetBox below): 8 L2VPNs (`users` / `servers` once for both
+  switches), 7 terminations - VLANs 10, 20, 4048 and fe2's `1/11`, `1/13`,
+  `1/14`, `MLT-3`; the interface's `l2vpn_termination` is set; `FAN-ISID`
+  has none; NetBox made the slugs. A second run: no L2VPN change. Open: a
+  multi-site check (VLANs in per-site groups -> one termination each on
+  the shared L2VPN), a renamed I-SID (a new L2VPN; the old one stays), the
+  branch is not merged into a lab branch with vIST / airflow.
   The VLAN-only test case (`fabric_engine_9.4_vlans`) came from the lab of
   `~/extreme-fabric-tofu` (same GNS3 server, another project; fe1 / fe2 on
   OpenAPI 127.0.0.1:945N, SSH 221N, credentials in its
@@ -509,8 +516,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
    (none on 9.4.0.0; see "OpenAPI").
 6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
    replace the log reading of `has_pending_commit()`.
-7. L2VPNs: a run into NetBox with the agent branch; L3 VSN I-SIDs are not
-   reported; a port with C-VIDs in several I-SIDs cannot be terminated in
+7. L2VPNs: L3 VSN I-SIDs are not reported; a port with C-VIDs in several I-SIDs cannot be terminated in
    NetBox.
 8. Not implemented: NTP peers (Fabric Engine has servers
    only), probes, firewall policies; `set_users` and templates
@@ -590,6 +596,16 @@ there (never in git).
   console by hand, as its `console_setup` does.
 - Ping and traceroute need a moment after a boot until ARP and BGP are up;
   `get_route_to` fails while the BGP session to srv1 is down.
+
+Test NetBox (2026-12-10): `~/vms/netbox/l2vpn-test` is a copy of the
+`netbox-docker` and `diode` directories with its own compose projects
+(`podman compose -p nbt up -d` in `netbox-docker`, `podman compose up -d` in
+`diode`: project `diodet`), its own network `nbt-lab` and ports (NetBox
+127.0.0.1:8001, Diode 8091), empty database. Use it when the NetBox on
+8000 is in use by another project (`~/extreme-fabric-tofu` keeps its
+L2VPNs there and a discovery run of this lab would move their
+terminations). Stopped after the test; the agent policy is
+`orb/agent-demo.yaml` with the Diode port 8091 and `discover_l2vpns: true`.
 
 NetBox + Diode lab: `~/vms/netbox` (rootless podman; NetBox 4.7 with the
 Diode plugin on 127.0.0.1:8000, Diode on 8080, `orb/` with the agent image
