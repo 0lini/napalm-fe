@@ -350,24 +350,35 @@ five:
   removed returns ``None``; the agent then leaves its device in the virtual
   chassis (remove it in NetBox by hand).
 
-* ``get_l2vpns()`` - the L2 VSNs: one entry per I-SID a VLAN is assigned to
-  (``vlan i-sid``), keyed by the I-SID (a string, like the VLAN IDs of
-  ``get_vlans``): ``{"10010": {"name": "users", "type": "spb", "vlans":
-  [10]}}`` (``v0/configuration/spbm/l2/isid/cvlan``). ``name`` is the
-  I-SID's name, ``type`` NetBox's L2VPN type for Shortest Path Bridging. The
-  onboarding I-SID of VLAN 4048 is listed like any other. I-SIDs of
-  switched or transparent UNIs (no VLAN) and the I-SIDs of VRFs (L3 VSN) are
-  not listed.
+* ``get_l2vpns()`` - the L2 VSNs: one entry per I-SID, keyed by the I-SID
+  (a string, like the VLAN IDs of ``get_vlans``), with what is attached to
+  it on this switch (``v0/configuration/spbm/l2/isid``)::
+
+      {"10010": {"name": "users", "type": "spb", "vlans": [10], "interfaces": []},
+       "20500": {"name": "cust-a", "type": "spb", "vlans": [], "interfaces": ["1/11", "MLT-3"]}}
+
+  ``name`` is the I-SID's name (``ISID-<id>`` if none was set), ``type``
+  NetBox's L2VPN type for Shortest Path Bridging. ``vlans`` is the VLAN the
+  I-SID is assigned to (``vlan i-sid``); the VLAN's member ports are not
+  repeated (``get_interfaces_vlans`` has them). ``interfaces`` are the ports
+  and MLTs attached to the I-SID directly, without a VLAN: the endpoints of
+  a switched UNI (``c-vid <id> port`` / ``mlt``, ``untagged-traffic``; the
+  C-VID is not reported) and the members of a transparent UNI. The
+  I-SIDs every switch has (the onboarding I-SID of VLAN 4048, ``FAN-ISID``)
+  are listed like any other. I-SIDs of VRFs (L3 VSN) are not listed.
 
   The released agent does not call it. With the agent change "L2VPNs and
-  their VLAN terminations" (branch ``feat/device-discovery-l2vpn``, not
+  their terminations" (branch ``feat/device-discovery-l2vpn``, not
   released) and ``discover_l2vpns: true`` in the policy's options, every
   I-SID becomes a NetBox L2VPN of type SPB - name = the I-SID's name,
-  identifier = the I-SID - terminated on the VLAN. NetBox matches an L2VPN
-  by its name, so switches that name an I-SID alike share one L2VPN; give an
-  I-SID the same name on every switch. Checked with the agent's translator
-  and the output of a 9.4 VM (2026-12-10: 26 L2VPNs, 26 terminations); not
-  yet run into NetBox.
+  identifier = the I-SID - terminated on its VLAN and on its ports / MLTs,
+  so NetBox shows the L2VPN on the interface and the switch in the L2VPN's
+  terminations. NetBox allows an interface one termination: a port with
+  C-VIDs in two I-SIDs gets none (the agent logs a warning). NetBox matches
+  an L2VPN by its name, so switches that name an I-SID alike share one
+  L2VPN; give an I-SID the same name on every switch. Checked with the
+  agent's translator and the output of two 9.4 VMs (2026-12-10); not yet run
+  into NetBox.
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's

@@ -821,24 +821,57 @@ def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
     }
 
 
-def l2vpns(cvlans: List[Dict]) -> Dict[str, Dict]:
-    """``configuration/spbm/l2/isid/cvlan`` -> the L2 VSNs of the switch's VLANs
-    (NetBox discovery).
+def _uni_interfaces(entry: Dict) -> List[str]:
+    """The ports and MLTs (``portMembers`` / ``lagIds``) of a UNI entry."""
+    return [port_name(port) for port in entry.get("portMembers", [])] + [
+        lag_name(lag) for lag in entry.get("lagIds", [])
+    ]
 
-    One entry per I-SID a VLAN is assigned to (``vlan i-sid``), keyed by the
-    I-SID as a string; ``name`` is the I-SID's name, ``vlans`` the VLAN IDs.
-    ``type`` is NetBox's L2VPN type for a Shortest Path Bridging service::
 
-        {"10010": {"name": "users", "type": "spb", "vlans": [10]}}
+def l2vpns(isids: Dict) -> Dict[str, Dict]:
+    """``configuration/spbm/l2/isid`` -> the switch's L2 VSNs (NetBox discovery).
+
+    One entry per I-SID, keyed by the I-SID as a string; ``name`` is the
+    I-SID's name, ``type`` NetBox's L2VPN type for a Shortest Path Bridging
+    service. What is attached to the I-SID:
+
+    * ``vlans``: the VLAN of a ``cvlan`` I-SID (``vlan i-sid``). The VLAN's
+      member ports are not listed again (``get_interfaces_vlans`` has them).
+    * ``interfaces``: the ports and MLTs attached directly, without a VLAN -
+      the endpoints of a switched UNI (``suni``: ``c-vid <id> port`` /
+      ``untagged-traffic port``; a port with two C-VIDs in one I-SID once)
+      and the members of a transparent UNI (``tuni``).
+
+    ::
+
+        {"10010": {"name": "users", "type": "spb", "vlans": [10], "interfaces": []},
+         "20600": {"name": "cust-c", "type": "spb", "vlans": [], "interfaces": ["1/14"]}}
     """
     result: Dict[str, Dict] = {}
-    for entry in cvlans:
-        if "isid" not in entry or "platformVlanId" not in entry:
-            continue
-        l2vpn = result.setdefault(
-            str(entry["isid"]), {"name": entry.get("name", ""), "type": "spb", "vlans": []}
+
+    def l2vpn(entry: Dict) -> Dict:
+        found = result.setdefault(
+            str(entry["isid"]),
+            {"name": entry.get("name", ""), "type": "spb", "vlans": [], "interfaces": []},
         )
-        l2vpn["vlans"].append(entry["platformVlanId"])
+        if "platformVlanId" in entry and entry["platformVlanId"] not in found["vlans"]:
+            found["vlans"].append(entry["platformVlanId"])
+        return found
+
+    def attach(found: Dict, interfaces: List[str]) -> None:
+        found["interfaces"] += [name for name in interfaces if name not in found["interfaces"]]
+
+    for entry in isids.get("cvlan", []):
+        if "isid" in entry:
+            l2vpn(entry)
+    for entry in isids.get("suni", []):
+        if "isid" in entry:
+            found = l2vpn(entry)
+            for endpoint in entry.get("endpoints", []):
+                attach(found, _uni_interfaces(endpoint))
+    for entry in isids.get("tuni", []):
+        if "isid" in entry:
+            attach(l2vpn(entry), _uni_interfaces(entry))
     return result
 
 

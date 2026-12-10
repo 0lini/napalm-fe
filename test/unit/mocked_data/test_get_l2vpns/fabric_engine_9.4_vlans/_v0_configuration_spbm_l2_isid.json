@@ -1,0 +1,55 @@
+{
+ "cvlan": [
+  {
+   "isid": 10010,
+   "name": "users",
+   "origin": [
+    "CONFIG"
+   ],
+   "platformVlanId": 10
+  },
+  {
+   "isid": 10020,
+   "name": "servers",
+   "origin": [
+    "CONFIG"
+   ],
+   "platformVlanId": 20
+  },
+  {
+   "isid": 10030,
+   "name": "voice",
+   "origin": [
+    "CONFIG"
+   ],
+   "platformVlanId": 30
+  },
+  {
+   "isid": 12010101,
+   "name": "transfer-fw",
+   "origin": [
+    "CONFIG"
+   ],
+   "platformVlanId": 101
+  },
+  {
+   "isid": 15999999,
+   "name": "Onboarding I-SID",
+   "origin": [
+    "CONFIG"
+   ],
+   "platformVlanId": 4048
+  }
+ ],
+ "suni": [
+  {
+   "endpoints": [],
+   "isid": 16777001,
+   "name": "FAN-ISID",
+   "origin": [
+    "CONFIG"
+   ]
+  }
+ ],
+ "tuni": []
+}

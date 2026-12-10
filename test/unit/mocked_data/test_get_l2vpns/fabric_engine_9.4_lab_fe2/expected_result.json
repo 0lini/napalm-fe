@@ -1,0 +1,66 @@
+{
+ "10010": {
+  "name": "ISID-10010",
+  "type": "spb",
+  "vlans": [
+   10
+  ],
+  "interfaces": []
+ },
+ "10020": {
+  "name": "ISID-10020",
+  "type": "spb",
+  "vlans": [
+   20
+  ],
+  "interfaces": []
+ },
+ "15999999": {
+  "name": "Onboarding I-SID",
+  "type": "spb",
+  "vlans": [
+   4048
+  ],
+  "interfaces": []
+ },
+ "20500": {
+  "name": "cust-a",
+  "type": "spb",
+  "vlans": [],
+  "interfaces": [
+   "1/11",
+   "1/12"
+  ]
+ },
+ "20501": {
+  "name": "cust-b",
+  "type": "spb",
+  "vlans": [],
+  "interfaces": [
+   "1/12",
+   "1/13"
+  ]
+ },
+ "20700": {
+  "name": "cust-d",
+  "type": "spb",
+  "vlans": [],
+  "interfaces": [
+   "MLT-3"
+  ]
+ },
+ "16777001": {
+  "name": "FAN-ISID",
+  "type": "spb",
+  "vlans": [],
+  "interfaces": []
+ },
+ "20600": {
+  "name": "cust-c-transparent",
+  "type": "spb",
+  "vlans": [],
+  "interfaces": [
+   "1/14"
+  ]
+ }
+}

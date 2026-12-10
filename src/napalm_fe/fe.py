@@ -342,9 +342,11 @@ class FEDriver(CliGetters, FEDriverBase):
         )
 
     def get_l2vpns(self) -> Dict[str, Dict]:
-        """Return the L2 VSNs of the VLANs, keyed by the I-SID (a string):
-        ``{"10010": {"name": "users", "type": "spb", "vlans": [10]}, ...}``."""
-        return openapi_parsers.l2vpns(self._api_get("/v0/configuration/spbm/l2/isid/cvlan"))
+        """Return the L2 VSNs, keyed by the I-SID (a string), with the VLAN
+        and the ports / MLTs attached to each: ``{"10010": {"name": "users",
+        "type": "spb", "vlans": [10], "interfaces": []}, "20600": {"name":
+        "cust-c", "type": "spb", "vlans": [], "interfaces": ["1/14"]}}``."""
+        return openapi_parsers.l2vpns(self._api_get("/v0/configuration/spbm/l2/isid"))
 
     def _transceivers(self) -> Dict[str, Dict]:
         """``state/transceiver/{port}`` of every port with a transceiver in

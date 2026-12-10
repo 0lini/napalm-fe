@@ -965,9 +965,9 @@ paths:
                 $ref: '#/components/schemas/ErrorList'
           description: na
       x-openapi-router-controller: openapi_server.controllers.snmp_management_controller
-  /v0/configuration/spbm/l2/isid/cvlan:
+  /v0/configuration/spbm/l2/isid:
     get:
-      operationId: get_cvlan
+      operationId: get_all_isid
       parameters:
       - explode: false
         in: header
@@ -1013,9 +1013,7 @@ paths:
           content:
             application/json:
               schema:
-                items:
-                  $ref: '#/components/schemas/CvlanGetObject'
-                type: array
+                $ref: '#/components/schemas/IsidList'
           description: na
         default:
           content:
@@ -4107,6 +4105,25 @@ components:
           type: array
       title: IsidGetSummaryObject
       type: object
+    IsidList:
+      properties:
+        cvlan:
+          items:
+            $ref: '#/components/schemas/CvlanGetObject'
+          title: cvlan
+          type: array
+        suni:
+          items:
+            $ref: '#/components/schemas/SuniGetObject'
+          title: suni
+          type: array
+        tuni:
+          items:
+            $ref: '#/components/schemas/TuniGetObject'
+          title: tuni
+          type: array
+      title: IsidList
+      type: object
     IsidOrigin:
       enum:
       - INVALID
@@ -6045,6 +6062,60 @@ components:
           type: string
       title: SnmpView
       type: object
+    SuniCvidInterfacesObject:
+      properties:
+        bpduEnabled:
+          default: false
+          title: bpduEnabled
+          type: boolean
+        cvid:
+          format: int32
+          maximum: 4096
+          minimum: 1
+          title: cvid
+          type: integer
+        lagIds:
+          items:
+            $ref: '#/components/schemas/LagId'
+          title: lagIds
+          type: array
+        macAddress:
+          allOf:
+          - $ref: '#/components/schemas/MacAddressNonObject'
+          readOnly: true
+          title: macAddress
+        macBased:
+          readOnly: true
+          title: macBased
+          type: boolean
+        portMembers:
+          items:
+            $ref: '#/components/schemas/PortName'
+          title: portMembers
+          type: array
+      title: SuniCvidInterfacesObject
+      type: object
+    SuniGetObject:
+      allOf:
+      - $ref: '#/components/schemas/Isid'
+      - $ref: '#/components/schemas/IsidGetSummaryObject'
+      - $ref: '#/components/schemas/SuniGetSettingsObject'
+      title: SuniGetObject
+      type: object
+    SuniGetSettingsObject:
+      properties:
+        endpoints:
+          items:
+            $ref: '#/components/schemas/SuniCvidInterfacesObject'
+          title: endpoints
+          type: array
+        platformVlanId:
+          maximum: 4094
+          minimum: 1
+          title: vlanId
+          type: integer
+      title: SuniGetSettingsObject
+      type: object
     SystemCliCommandExecution:
       properties:
         data:
@@ -6641,6 +6712,27 @@ components:
       - NONE
       title: TransmissionType
       type: string
+    TuniGetObject:
+      allOf:
+      - $ref: '#/components/schemas/Isid'
+      - $ref: '#/components/schemas/IsidGetSummaryObject'
+      - $ref: '#/components/schemas/TuniGetSettingsObject'
+      title: TuniGetObject
+      type: object
+    TuniGetSettingsObject:
+      properties:
+        lagIds:
+          items:
+            $ref: '#/components/schemas/LagId'
+          title: lagIds
+          type: array
+        portMembers:
+          items:
+            $ref: '#/components/schemas/PortName'
+          title: portMembers
+          type: array
+      title: TuniGetSettingsObject
+      type: object
     Urls:
       items:
         $ref: '#/components/schemas/Urls_inner'

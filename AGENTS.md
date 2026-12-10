@@ -428,34 +428,49 @@ Fabric Engine 9.4.0.0 unless a release is named.
   the VM reports; whether hardware reports consistent values is open. The
   9.4.2 test case has no fan state (not captured): its device airflow is
   `""`; its built-in power supply reports `LEFT_TO_RIGHT`.
-- L2 VSNs (2026-12-10, the user wants VLAN + I-SID in NetBox as L2VPN):
-  `configuration/spbm/l2/isid/cvlan` lists the I-SIDs of VLANs (`isid`,
-  `name`, `platformVlanId`, `origin`: only `["CONFIG"]` seen; the schema
-  also has `DISCOVER-LOCAL`, `EAP-LOCAL`, `AUTO-SENSE`, ... - whether such
-  dynamic I-SIDs should be imported is open, they are not filtered). A
-  switch without any configured I-SID still has the onboarding I-SID
-  15999999 on VLAN 4048. `.../isid/suni` has switched UNI I-SIDs with
-  `endpoints` (the VM: `FAN-ISID` 16777001, no endpoints), `.../isid/tuni`
-  was empty; `spbm/l3vsn/vrf` has the I-SID per VRF (only GlobalRouter with
-  `isid: 0` seen) - none of the three is read. `mvpnIsid` in
+- L2 VSNs (2026-12-10, the user wants VLAN + I-SID in NetBox as L2VPN, and
+  ports that are members of an I-SID without a VLAN terminated on the
+  interface): `configuration/spbm/l2/isid` has `cvlan` (`isid`, `name`,
+  `platformVlanId`), `suni` (`endpoints[]`: `cvid`, `portMembers`,
+  `lagIds`; untagged traffic is `cvid: 4096`; an MLT endpoint has the MLT's
+  ID in `lagIds` and no ports) and `tuni` (`portMembers`, `lagIds` on the
+  I-SID itself); `.../isid/cvlan` etc. are the three parts alone.
+  `origin`: only `["CONFIG"]` seen; the schema also has `DISCOVER-LOCAL`,
+  `EAP-LOCAL`, `AUTO-SENSE`, ... - whether such dynamic I-SIDs should be
+  imported is open, they are not filtered. Every switch has the onboarding
+  I-SID 15999999 on VLAN 4048 and the S-UNI I-SID `FAN-ISID` 16777001
+  without endpoints. `spbm/l3vsn/vrf` has the I-SID per VRF (only
+  GlobalRouter with `isid: 0` seen; not read). `mvpnIsid` in
   `configuration/vlan` is the multicast VPN I-SID, not the VLAN's.
-  `get_l2vpns` returns `{"<isid>": {"name", "type": "spb", "vlans":
-  [vid]}}`. The agent has no L2VPN code: local branch
-  `feat/device-discovery-l2vpn` of `~/vms/netbox/orb-agent-src` (one commit
-  on `origin/develop`, not pushed; its tests pass) adds the option
+  CLI: `vlan i-sid <vlan> <isid>`; S-UNI: `flex-uni enable` on the port /
+  `interface mlt`, then `i-sid <id> elan` + `c-vid <id> port <p>` / `c-vid
+  <id> mlt <id>` / `untagged-traffic port <p>`; T-UNI: `i-sid <id>
+  elan-transparent` + `port <p>` - the port must not have flex-uni (`Cannot
+  config Switched UNI port in other mode`); `i-sid name <id> "<name>"`;
+  `show i-sid` lists all. A flex-uni port is `TRUNK` without VLANs in
+  `configuration/vlan/interfaces` (`get_interfaces_vlans`: `trunk`, no
+  VLANs).
+  `get_l2vpns` returns `{"<isid>": {"name", "type": "spb", "vlans": [vid],
+  "interfaces": [port / MLT]}}`. The agent has no L2VPN code: local branch
+  `feat/device-discovery-l2vpn` of `~/vms/netbox/orb-agent-src` (on
+  `origin/develop`, not pushed; its tests pass) adds the option
   `discover_l2vpns` and emits `L2VPN` (no slug: NetBox's own stays) +
-  `L2VPNTermination` on the VLAN. Diode matches an L2VPN by its unique name
-  and a termination by its VLAN (NetBox: one termination per VLAN). Run
-  through the agent's translator with fe1's real output: 26 L2VPNs + 26
-  terminations. Open: a run into NetBox (not merged into a lab branch, no
-  image), a multi-site check (VLANs in per-site groups -> one termination
-  each on the shared L2VPN).
-  The data came from the lab of `~/extreme-fabric-tofu` (same GNS3 server,
-  another project; fe1 / fe2 on OpenAPI 127.0.0.1:945N, SSH 221N,
-  credentials in its `environments/lab/secrets.env`): it is not this
-  repository's lab - GET requests only there, and the NetBox on
-  127.0.0.1:8000 is that project's source of truth while it runs (it
-  defines L2VPNs of type SPB and pushes them to the switches).
+  `L2VPNTermination` on the VLAN and on each interface (NetBox: one
+  termination per VLAN / interface, so an interface in two L2VPNs gets
+  none). Diode matches an L2VPN by its unique name. Run through the agent's
+  translator with real output: 26 L2VPNs + 26 VLAN terminations (the other
+  lab's fe1), and fe2 with the UNI test below: 8 L2VPNs, 3 VLAN and 4
+  interface terminations (`1/11`, `1/13`, `1/14`, `MLT-3`), `1/12` (C-VIDs
+  in two I-SIDs) left out with a warning. Open: a run into NetBox (not
+  merged into a lab branch, no image), a multi-site check (VLANs in
+  per-site groups -> one termination each on the shared L2VPN).
+  The VLAN-only test case (`fabric_engine_9.4_vlans`) came from the lab of
+  `~/extreme-fabric-tofu` (same GNS3 server, another project; fe1 / fe2 on
+  OpenAPI 127.0.0.1:945N, SSH 221N, credentials in its
+  `environments/lab/secrets.env`): it is not this repository's lab - GET
+  requests only there, and the NetBox on 127.0.0.1:8000 is that project's
+  source of truth while it runs (it defines L2VPNs of type SPB and pushes
+  them to the switches).
 - The agent names the platform `<DRIVER> <os_version>`; only the policy can
   change that (`docs/fe.rst`).
 
@@ -494,8 +509,9 @@ Fabric Engine 9.4.0.0 unless a release is named.
    (none on 9.4.0.0; see "OpenAPI").
 6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
    replace the log reading of `has_pending_commit()`.
-7. L2VPNs: a run into NetBox with the agent branch; I-SIDs without a VLAN
-   (switched / transparent UNI) and L3 VSN I-SIDs are not reported.
+7. L2VPNs: a run into NetBox with the agent branch; L3 VSN I-SIDs are not
+   reported; a port with C-VIDs in several I-SIDs cannot be terminated in
+   NetBox.
 8. Not implemented: NTP peers (Fabric Engine has servers
    only), probes, firewall policies; `set_users` and templates
    (branches above).
@@ -558,6 +574,17 @@ there (never in git).
   `peerIdentifier`, `peerIpAddress`, `smltSplitBeb`, `chkptState: DOWN`),
   `configuration/mlag/peers` (`peerSysId`, `virtualBmac`, `vistVlanId`).
   Neither has the peer's serial number or model.
+- Both labs can run at once (2026-12-10). GNS3 gives console ports in the
+  order nodes start, across projects: `lab_init.py` had 5000 / 5003 fixed
+  and typed its logins into the other project's fe1 console (three failed
+  logins there, nothing else). It now reads the ports from GNS3; never use
+  a fixed console port.
+- UNI test (2026-12-10, by hand on fe2, not in `labcfg`, gone after a
+  restart): `vlan i-sid 10 10010`, `vlan i-sid 20 10020`; 1/11-1/13
+  flex-uni, I-SID 20500 `cust-a` (c-vid 500 on 1/11, 501 on 1/12), 20501
+  `cust-b` (c-vid 600 on 1/12, untagged on 1/13), 20600
+  `cust-c-transparent` (T-UNI, 1/14), MLT 3 (1/15-1/16, flex-uni) with
+  c-vid 700 in 20700 `cust-d`: `test_get_l2vpns/fabric_engine_9.4_lab_fe2`.
 - `lab_init.py`'s console login can miss the `Login:` prompt of a switch
   that has just rebooted (it reads old console output); then log in on the
   console by hand, as its `console_setup` does.
