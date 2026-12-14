@@ -28,15 +28,33 @@ CLI_ERROR_RE = re.compile(
     re.M,
 )
 
-# Commands that ask for a password interactively; ``_cli`` refuses them.
-PASSWORD_LINE_RE = re.compile(r"^\s*(?:username\b|cli\s+password\b|password\s+create-user\b)", re.I)
+# Commands that ask for a password. The API's CLI operation cannot answer that
+# prompt: on Fabric Engine 9.4 the switch's main process crashed and the
+# switch rebooted. "no username <name>" only asks (y/n) and is fine. The CLI
+# accepts abbreviated words ("usern add ...", "cli pass ..."), so every
+# abbreviation counts, also an ambiguous one the switch would reject.
+PASSWORD_PROMPT_WORDS = (("username",), ("cli", "password"), ("password", "create-user"))
+
+
+def asks_for_password(command: str) -> bool:
+    """Whether ``command`` (also one of several lines) asks for a password."""
+    for line in command.splitlines():
+        words = line.lower().split()
+        for prompt in PASSWORD_PROMPT_WORDS:
+            if len(words) >= len(prompt) and all(
+                full.startswith(word) for word, full in zip(words, prompt, strict=False)
+            ):
+                return True
+    return False
+
 
 # Filters for get_config(sanitized=True). They only match within a line
 # ([ \t] instead of \s) so that they never swallow the following line.
 SANITIZE_FILTERS = {
     r'^([ \t]*snmp-server community[ \t]+)"?[^"\s]+"?': r"\1<removed>",
     r'^([ \t]*ntp authentication-key[ \t]+\d+[ \t]+\S+[ \t]+)"?[^"\s]+"?': r"\1<removed>",
-    r'((?<![-\w])key[ \t]+)"?[^"\s]+"?': r"\1<removed>",
+    # not "lacp key <id>" / "lacp enable key <id>": the key of an LACP aggregation
+    r'^((?![ \t]*lacp\b).*?(?<![-\w])key[ \t]+)"?[^"\s]+"?': r"\1<removed>",
     r'(\bsecret[ \t]+)"?[^"\s]+"?': r"\1<removed>",
     # "password hash sha2" is a setting, not a secret
     r'(\bpassword[ \t]+)(?!hash\b)"?[^"\s]+"?': r"\1<removed>",

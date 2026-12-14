@@ -126,7 +126,7 @@ What the driver does with an error depends on the HTTP status of the reply:
 ``cli()`` returns the output of each command (a CLI error as output; without
 the ``Command Execution Time`` banner an SSH session prints). It
 refuses commands that ask for a password (``username ...``, ``cli password
-...``): the operation cannot answer the prompt, and Fabric Engine 9.4
+...``, also abbreviated: ``usern ...``, ``cli pass ...``): the operation cannot answer the prompt, and Fabric Engine 9.4
 crashed on one. The operation rejects pipes (``| include``).
 :code:`startup_config_file` is the file ``get_config`` returns as
 ``startup`` (default: the boot configuration).

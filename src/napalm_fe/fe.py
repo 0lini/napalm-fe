@@ -23,7 +23,7 @@ from napalm.base.exceptions import (
 
 from napalm_fe import openapi_parsers
 from napalm_fe.base import FEDriverBase
-from napalm_fe.cli_getters import CLI_ERROR_RE, PASSWORD_LINE_RE, CliGetters
+from napalm_fe.cli_getters import CLI_ERROR_RE, CliGetters, asks_for_password
 from napalm_fe.openapi import DEFAULT_PORT, OpenApiError, OpenApiSession
 
 logger = logging.getLogger(__name__)
@@ -109,7 +109,7 @@ class FEDriver(CliGetters, FEDriverBase):
         answer the prompt, and on Fabric Engine 9.4 the switch's main process
         crashed and the switch rebooted.
         """
-        if PASSWORD_LINE_RE.match(command):
+        if asks_for_password(command):
             raise CommandErrorException(
                 f"{command!r} asks for a password, which the API's CLI operation cannot answer"
             )

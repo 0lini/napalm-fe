@@ -42,10 +42,17 @@ with the current code, enhanced secure mode.
 |--------|------|
 | `main` | the driver |
 | `feature/config-ssh` | configuration management over SSH / SCP as it was in `main` until 2026-12-14 (local, not pushed) |
-| `feature/templates` | `load_template` (`set_hostname`, NTP, SNMP) on the former SSH driver; not ported |
-| `feature/users` | `set_users` / `delete_users` on the former SSH driver; not ported (`get_users` is in `main`) |
-| `archive/full` | everything of the first SSH driver together (2026-11-21) |
-| `feature/openapi`, `feature/file-method`, `feature/replace-rollback`, `feature/commit-confirm` | superseded by `main`; kept for the history |
+| `archive/full` | everything of the first SSH driver together (2026-11-21): the configuration templates for `load_template` (`set_hostname`, NTP, SNMP) and `set_users` / `delete_users`, neither ported; it is an ancestor of `main` |
+
+Deleted on 2026-12-14 (the user's decision, after a check for anything
+useful): `feature/openapi`, `feature/file-method`,
+`feature/replace-rollback`, `feature/commit-confirm`, `feature/templates`,
+`feature/users` (slices of what `archive/full` holds in its later form) and
+the merged `claude/*` branches of the cloud sessions. A local commit of one
+of them that was never pushed (`a7aa60d`) had two fixes `main` lacked, now
+ported: the password guard also refuses abbreviations (`usern add`, `cli
+pass`; the CLI runs them), and a sanitized configuration keeps `lacp key
+<id>`.
 
 `origin/main` was at times an API-only line written in cloud sessions
 without a switch; it was merged on 2026-12-05 and 12-06 keeping this tree,
@@ -285,7 +292,8 @@ Fabric Engine 9.4.0.0 unless a release is named.
   (`statusCode`; the driver checks the text instead). Checked live
   (2026-12-06): counters, BGP, NTP statistics and both configurations equal
   what an SSH session shows, in 0.1 - 0.4 s each. It is sent once (no retry after a TLS
-  failure), and `_cli` refuses commands that ask for a password. Also
+  failure), and `_cli` refuses commands that ask for a password, also
+  abbreviated (`cli_getters.asks_for_password`). Also
   checked that day: both switches and a factory-default one (no BGP, no
   VLANs: every getter works), `more` of a saved
   startup configuration and `startup_config_file` (also a missing file),

@@ -7,6 +7,8 @@ unless a test says where its text is from.
 import pytest
 from napalm.base.exceptions import CommandErrorException
 
+from napalm_fe.cli_getters import asks_for_password
+
 from .conftest import PatchedFEDriver
 
 LAB = "fabric_engine_9.4_lab"
@@ -114,9 +116,58 @@ def test_a_rejected_show_command_is_an_error():
     assert "Invalid input" in driver.cli(["show nosuch"])["show nosuch"]
 
 
-@pytest.mark.parametrize("command", ["username admin level rwa", "cli password rwa read-write-all"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "username add ops level ro enable",
+        "usern add ops level ro enable",  # the CLI accepts abbreviations (9.4: "sh clock")
+        "user ops level rw",
+        "cli password rwa read-write-all",
+        "cli pass rwa read-write-all",
+        "cl p rwa read-write-all",
+        "password create-user operator ops",
+        "pass create operator ops",
+        "prompt x\n  USERNAME add ops level ro",
+    ],
+)
 def test_cli_refuses_commands_that_ask_for_a_password(command):
     driver, sent = _cli_driver({})
     with pytest.raises(CommandErrorException, match="asks for a password"):
         driver.cli([command])
     assert sent == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "no username ops",
+        "password hash sha2",
+        "password change-interval 24",
+        "cli timeout 900",
+        "snmp-server user x group y",
+        "clock time-zone Europe Berlin",
+        "prompt fe1",
+        "show cli username",
+        "",
+    ],
+)
+def test_other_commands_are_not_taken_for_password_prompts(command):
+    assert not asks_for_password(command)
+
+
+def test_sanitized_config_keeps_the_lacp_key():
+    # Fabric Engine 9.4 (lab, fe2): lines of "show running-config"; the key of
+    # an LACP aggregation is an ID, no secret
+    lines = [
+        "interface mlt 2",
+        "lacp enable key 2",
+        "exit",
+        "interface GigabitEthernet 1/9",
+        "no shutdown",
+        "lacp key 2 aggregation enable timeout-time short",
+        "lacp enable",
+        "exit",
+    ]
+    text = "\n".join(lines) + "\n"
+    driver, _ = _cli_driver({"show running-config": text})
+    assert driver.get_config(retrieve="running", sanitized=True)["running"] == text
