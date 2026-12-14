@@ -27,7 +27,7 @@ def _cases(getter):
 
 
 @pytest.mark.parametrize(
-    "getter, case", [c for getter in DISCOVERY_GETTERS for c in _cases(getter)]
+    ("getter", "case"), [c for getter in DISCOVERY_GETTERS for c in _cases(getter)]
 )
 def test_discovery_getters(getter, case):
     driver = PatchedFEDriver("h", "u", "p")
@@ -58,7 +58,8 @@ def test_vlans_are_keyed_by_strings():
     driver.api.current_test = "test_get_vlans"
     driver.api.current_test_case = "fabric_engine_9.4_lab"
     vlans = driver.get_vlans()
-    assert "10" in vlans and all(isinstance(vid, str) for vid in vlans)
+    assert "10" in vlans
+    assert all(isinstance(vid, str) for vid in vlans)
 
 
 def test_chassis_members_without_vist():

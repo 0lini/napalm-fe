@@ -14,15 +14,12 @@ from napalm_fe.openapi import OpenApiError
 def set_device_parameters(request):
     """Set up the class."""
 
-    def fin():
-        request.cls.device.close()
-
-    request.addfinalizer(fin)
-
     request.cls.driver = fe.FEDriver
     request.cls.patched_driver = PatchedFEDriver
     request.cls.vendor = "fe"
     parent_conftest.set_device_parameters(request)
+    yield
+    request.cls.device.close()
 
 
 def pytest_generate_tests(metafunc):

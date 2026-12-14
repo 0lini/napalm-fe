@@ -7,7 +7,8 @@ MLTs ``MLT-1``, ``Vlan10``, loopbacks ``Clip1``, ``mgmt-oob``.
 """
 
 import re
-from typing import Dict, Iterator, List, Optional, Tuple
+from collections.abc import Iterator
+from typing import Any
 
 # Fabric Engine LLDP capability letters -> NAPALM capability names. From the
 # legend of "show lldp neighbor": B= Bridge, D= DOCSIS, O= Other,
@@ -78,7 +79,7 @@ def _is_footer(line: str) -> bool:
     return stripped.startswith("all ") or stripped.startswith("total ") or " out of " in stripped
 
 
-def iter_tables(output: str) -> Iterator[Tuple[str, List[str], List[str]]]:
+def iter_tables(output: str) -> Iterator[tuple[str, list[str], list[str]]]:
     """Split typical Fabric Engine tabular output into tables.
 
     Fabric Engine tables look like this::
@@ -102,13 +103,13 @@ def iter_tables(output: str) -> Iterator[Tuple[str, List[str], List[str]]]:
     Yields ``(title, header_lines, data_lines)`` tuples; blank lines are
     removed from ``data_lines``.
     """
-    tables: List[Tuple[str, List[str], List[str]]] = []
+    tables: list[tuple[str, list[str], list[str]]] = []
     title = ""
-    header: List[str] = []
-    buf: List[str] = []
+    header: list[str] = []
+    buf: list[str] = []
     state = "idle"  # idle -> title -> header -> data
 
-    def emit(rows: List[str]) -> None:
+    def emit(rows: list[str]) -> None:
         tables.append((title, header, [r for r in rows if r.strip()]))
 
     for line in output.splitlines():
@@ -154,7 +155,7 @@ def iter_tables(output: str) -> Iterator[Tuple[str, List[str], List[str]]]:
     return iter(tables)
 
 
-def header_columns(header: List[str], tolerance: int = 3) -> List[str]:
+def header_columns(header: list[str], tolerance: int = 3) -> list[str]:
     """Merge multi-line table headers into column names.
 
     ``["PORT     IN        OUT", "NUM      OCTETS    OCTETS"]`` ->
@@ -163,7 +164,7 @@ def header_columns(header: List[str], tolerance: int = 3) -> List[str]:
     Words are grouped into columns by their start position (within
     ``tolerance`` characters) and joined with ``_`` in line order.
     """
-    columns: List[Tuple[int, List[str]]] = []
+    columns: list[tuple[int, list[str]]] = []
     for line in header:
         for match in re.finditer(r"\S+", line):
             pos = match.start()
@@ -177,7 +178,7 @@ def header_columns(header: List[str], tolerance: int = 3) -> List[str]:
     return ["_".join(words).upper() for _, words in columns]
 
 
-def _to_int(value: str, default: int = -1) -> int:
+def to_int(value: str, default: int = -1) -> int:
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -189,7 +190,7 @@ def _to_int(value: str, default: int = -1) -> int:
 # --------------------------------------------------------------------------
 
 
-def parse_interface_counters(output: str) -> Dict[str, Dict[str, int]]:
+def parse_interface_counters(output: str) -> dict[str, dict[str, int]]:
     """Parse the per-port counter tables.
 
     Works with any table whose first header line contains known counter
@@ -197,7 +198,7 @@ def parse_interface_counters(output: str) -> Dict[str, Dict[str, int]]:
     ``show interfaces gigabitEthernet statistics`` and
     ``show interfaces gigabitEthernet error``.
     """
-    result: Dict[str, Dict[str, int]] = {}
+    result: dict[str, dict[str, int]] = {}
     for _, header, data in iter_tables(output):
         columns = header_columns(header)
         if not columns or not columns[0].startswith("PORT"):
@@ -206,7 +207,7 @@ def parse_interface_counters(output: str) -> Dict[str, Dict[str, int]]:
             tokens = row.split()
             if len(tokens) != len(columns) or not re.match(r"^\d+/\d+", tokens[0]):
                 continue
-            counters = result.setdefault(tokens[0], {k: -1 for k in COUNTER_KEYS})
+            counters = result.setdefault(tokens[0], dict.fromkeys(COUNTER_KEYS, -1))
             for column, value in zip(columns[1:], tokens[1:], strict=True):
                 if not value.isdigit():
                     continue
@@ -218,14 +219,14 @@ def parse_interface_counters(output: str) -> Dict[str, Dict[str, int]]:
     return result
 
 
-def split_sections(output: str) -> Dict[str, List[str]]:
+def split_sections(output: str) -> dict[str, list[str]]:
     """Split ``show sys-info`` into its sections.
 
     A section starts with a non-indented line ending in ``:`` such as
     ``Temperature Info :`` or ``Advanced Feature Bandwidth Reservation:``.
     """
-    sections: Dict[str, List[str]] = {}
-    current: Optional[List[str]] = None
+    sections: dict[str, list[str]] = {}
+    current: list[str] | None = None
     for line in output.splitlines():
         match = re.match(r"^(\S.*?)\s*:\s*$", line)
         if match:
@@ -236,21 +237,21 @@ def split_sections(output: str) -> Dict[str, List[str]]:
     return sections
 
 
-def _threshold(value: str) -> Optional[float]:
+def _threshold(value: str) -> float | None:
     try:
         return float(value)
     except ValueError:
         return None
 
 
-def parse_sys_info_temperature(output: str) -> Dict[str, Dict]:
+def parse_sys_info_temperature(output: str) -> dict[str, dict[str, Any]]:
     """Parse the ``Temperature Info`` section of ``show sys-info``.
 
     Rows: ``<description> <temperature> <warning threshold> <critical threshold>``
     where thresholds may be ``N/A``. Sensors without a description (seen on the
     Fabric Engine VM) are named ``Sensor <n>`` by their position.
     """
-    result: Dict[str, Dict] = {}
+    result: dict[str, dict[str, Any]] = {}
     position = 0
     for line in split_sections(output).get("Temperature Info", []):
         match = re.match(r"^\s*(.*?)\s*(?<!\S)(\d+(?:\.\d+)?)\s+(\S+)\s+(\S+)\s*$", line)
@@ -270,12 +271,12 @@ def parse_sys_info_temperature(output: str) -> Dict[str, Dict]:
     return result
 
 
-def parse_sys_info_fans(output: str) -> Dict[str, Dict]:
+def parse_sys_info_fans(output: str) -> dict[str, dict[str, Any]]:
     """Parse the ``Fan Info`` section of ``show sys-info``.
 
     Rows: ``<description> <oper status> <oper speed> <rpm> <airflow>``.
     """
-    result: Dict[str, Dict] = {}
+    result: dict[str, dict[str, Any]] = {}
     for line in split_sections(output).get("Fan Info", []):
         match = re.match(r"^\s*(.+?)\s+(\S+)\s+(\S+)\s+(\d+)\s+(\S+)\s*$", line)
         if not match:
@@ -284,12 +285,12 @@ def parse_sys_info_fans(output: str) -> Dict[str, Dict]:
     return result
 
 
-def parse_sys_info_power(output: str) -> Dict[str, Dict]:
+def parse_sys_info_power(output: str) -> dict[str, dict[str, Any]]:
     """Parse the ``Power Supply Info`` section of ``show sys-info``.
 
     Per-PSU output and capacity are not reported, so they are set to -1.0.
     """
-    result: Dict[str, Dict] = {}
+    result: dict[str, dict[str, Any]] = {}
     for line in split_sections(output).get("Power Supply Info", []):
         match = re.match(r"^\s*(Ps#\d+)\s+Status\s*:\s*(\S+)", line)
         if not match:
@@ -302,13 +303,13 @@ def parse_sys_info_power(output: str) -> Dict[str, Dict]:
     return result
 
 
-def parse_khi_cpu(output: str) -> Dict[int, Dict[str, float]]:
+def parse_khi_cpu(output: str) -> dict[int, dict[str, float]]:
     """Parse ``show khi performance cpu``.
 
     Returns ``{slot: {"%usage": current utilization}}``.
     """
-    result: Dict[int, Dict[str, float]] = {}
-    slot: Optional[int] = None
+    result: dict[int, dict[str, float]] = {}
+    slot: int | None = None
     for line in output.splitlines():
         slot_match = re.match(r"^\s*Slot\s*:\s*(\d+)", line)
         if slot_match:
@@ -320,7 +321,7 @@ def parse_khi_cpu(output: str) -> Dict[int, Dict[str, float]]:
     return result
 
 
-def parse_khi_memory(output: str) -> Dict[str, int]:
+def parse_khi_memory(output: str) -> dict[str, int]:
     """Parse ``show khi performance memory`` (summed over all slots).
 
     Returns NAPALM's memory dict in bytes: ``used_ram`` and ``available_ram``
@@ -351,7 +352,7 @@ def _seconds(value: str) -> int:
     return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
 
 
-def parse_bgp_summary(output: str) -> Dict[str, str]:
+def parse_bgp_summary(output: str) -> dict[str, str]:
     """``show ip bgp summary``: ``local_as`` and ``router_id`` (``Identifier``),
     ``""`` if BGP is not configured."""
     local_as = re.search(r"^\s*local-as - (\d+)", output, re.M)
@@ -362,7 +363,7 @@ def parse_bgp_summary(output: str) -> Dict[str, str]:
     }
 
 
-def parse_bgp_neighbors(output: str) -> List[Dict]:
+def parse_bgp_neighbors(output: str) -> list[dict[str, Any]]:
     """Parse ``show ip bgp neighbors`` (Fabric Engine 9.4).
 
     Each neighbor starts with ``BGP neighbor is <ip> remote AS <as>,
@@ -370,8 +371,8 @@ def parse_bgp_neighbors(output: str) -> List[Dict]:
     day(s), hh:mm:ss``, ``remote router ID <id>`` and ``key - value`` lines
     (``admin-state - BGP ON``, ``hold-time``, ``ebgp-multihop``, ...).
     """
-    neighbors: List[Dict] = []
-    current: Optional[Dict] = None
+    neighbors: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
     for line in output.splitlines():
         start = re.match(r"^BGP neighbor is (\S+) remote AS (\d+), (\w+) Peer", line)
         if start:
@@ -414,7 +415,7 @@ def _float(value: str) -> float:
         return -1.0
 
 
-def parse_ntp_statistics(output: str) -> List[Dict]:
+def parse_ntp_statistics(output: str) -> list[dict[str, Any]]:
     """Parse ``show ntp statistics`` into NAPALM NTP stats.
 
     One block per server (``NTP Server : <address>`` + ``Key : Value``
@@ -425,7 +426,7 @@ def parse_ntp_statistics(output: str) -> List[Dict]:
     reach register is not shown). No reference ID, poll or last-packet time.
     Values ``Unknown`` (e.g. a host name not resolved yet) are -1.
     """
-    blocks: List[Dict[str, str]] = []
+    blocks: list[dict[str, str]] = []
     for line in output.splitlines():
         match = re.match(r"^\s*([\w ]+?)\s*:\s*(.*?)\s*$", line)
         if not match:
@@ -456,7 +457,7 @@ def parse_ntp_statistics(output: str) -> List[Dict]:
     return stats
 
 
-def parse_bgp_config(running_config: str) -> Dict:
+def parse_bgp_config(running_config: str) -> dict[str, Any]:
     """BGP of the GlobalRouter from the running configuration.
 
     The section ``# BGP CONFIGURATION - GlobalRouter`` holds ``router bgp
@@ -464,7 +465,7 @@ def parse_bgp_config(running_config: str) -> Dict:
     (Fabric Engine 9.4). Returns ``{"local_as": int | -1, "neighbors": {ip:
     {"remote_as": int}}}``.
     """
-    section: List[str] = []
+    section: list[str] = []
     inside = False
     for line in running_config.splitlines():
         if line.startswith("# BGP CONFIGURATION - "):
@@ -475,7 +476,7 @@ def parse_bgp_config(running_config: str) -> Dict:
         if inside:
             section.append(line.strip())
     local_as = -1
-    neighbors: Dict[str, Dict] = {}
+    neighbors: dict[str, dict[str, Any]] = {}
     for line in section:
         enable = re.match(r"^router bgp (\d+) enable$", line)
         if enable:
@@ -486,7 +487,7 @@ def parse_bgp_config(running_config: str) -> Dict:
     return {"local_as": local_as, "neighbors": neighbors}
 
 
-def parse_boot_config_choice(output: str) -> Dict[str, str]:
+def parse_boot_config_choice(output: str) -> dict[str, str]:
     """Parse ``show boot config choice``: the primary boot configuration files.
 
     ``choice primary config-file "/intflash/config.cfg"`` and ``choice

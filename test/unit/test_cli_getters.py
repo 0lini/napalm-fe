@@ -47,7 +47,8 @@ def test_get_config_only_as_text():
 def test_get_config_reads_only_what_is_asked_for():
     driver = _driver("test_get_config")
     config = driver.get_config(retrieve="running")
-    assert "software version" in config["running"] and config["startup"] == ""
+    assert "software version" in config["running"]
+    assert config["startup"] == ""
     assert driver.api.requests == ["cli: ['show running-config']"]
 
 
@@ -86,7 +87,7 @@ def test_startup_config_file_option_with_a_missing_file():
 
 
 @pytest.mark.parametrize(
-    "group, neighbor, expected",
+    ("group", "neighbor", "expected"),
     [
         ("", "", ["192.0.2.10", "192.0.2.2", "192.0.2.99"]),
         ("_", "", ["192.0.2.10", "192.0.2.2", "192.0.2.99"]),

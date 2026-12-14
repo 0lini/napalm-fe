@@ -8,7 +8,7 @@ server 0.1.13.12, schema 0.2.0).
 import ipaddress
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from napalm.base import models
 from napalm.base.helpers import mac as napalm_mac
@@ -83,10 +83,10 @@ def speed_mbps(value: str) -> float:
     return float(match.group(1)) * (1000 if match.group(2).upper() == "G" else 1)
 
 
-def nominal_speeds(capabilities: List[Dict]) -> Dict[str, float]:
+def nominal_speeds(capabilities: list[dict[str, Any]]) -> dict[str, float]:
     """``state/capabilities/system/ports`` -> the highest speed each port supports
     (Mbit/s, from ``"1000-FULL"`` / ``"40000-FULL"`` ...), by NAPALM port name."""
-    result: Dict[str, float] = {}
+    result: dict[str, float] = {}
     for port in capabilities:
         caps = port.get("capabilities", {})
         modes = caps.get("autoNegOnSupportedAdvList", []) + caps.get(
@@ -98,12 +98,13 @@ def nominal_speeds(capabilities: List[Dict]) -> Dict[str, float]:
     return result
 
 
-def _card(system: Dict) -> Dict:
+def _card(system: dict[str, Any]) -> dict[str, Any]:
     """The first card of ``state/system`` (the switch itself)."""
-    return (system.get("cards") or [{}])[0]
+    card: dict[str, Any] = (system.get("cards") or [{}])[0]
+    return card
 
 
-def brouter_vlans(vlan_config: List[Dict]) -> Dict[int, str]:
+def brouter_vlans(vlan_config: list[dict[str, Any]]) -> dict[int, str]:
     """Internal VLAN of each brouter port: ``configuration/vlan`` entries of type
     ``BROUTER`` are named after their port (``BP-1:3``)."""
     return {
@@ -113,13 +114,13 @@ def brouter_vlans(vlan_config: List[Dict]) -> Dict[int, str]:
     }
 
 
-def _addresses(entries: List[Dict]) -> Dict[str, Dict]:
+def _addresses(entries: list[dict[str, Any]]) -> dict[str, Any]:
     """API address list -> ``{"ipv4": {...}, "ipv6": {...}}`` (IPv6 compressed).
 
     ``configuration/vlan`` nests each address (``{"address": {...}}``),
     loopbacks and the management interface do not.
     """
-    result: Dict[str, Dict] = {}
+    result: dict[str, dict[str, Any]] = {}
     for entry in entries:
         address = entry["address"] if isinstance(entry.get("address"), dict) else entry
         try:
@@ -138,7 +139,7 @@ def _addresses(entries: List[Dict]) -> Dict[str, Dict]:
 # --------------------------------------------------------------------------
 
 
-def facts(system: Dict, dns: Dict) -> Dict[str, Any]:
+def facts(system: dict[str, Any], dns: dict[str, Any]) -> dict[str, Any]:
     """``state/system`` and ``configuration/dns`` (without ``interface_list``)."""
     hostname = system.get("sysName", "")
     card = _card(system)
@@ -156,7 +157,9 @@ def facts(system: Dict, dns: Dict) -> Dict[str, Any]:
     }
 
 
-def environment(fans: List[Dict], power_supplies: List[Dict]) -> models.EnvironmentDict:
+def environment(
+    fans: list[dict[str, Any]], power_supplies: list[dict[str, Any]]
+) -> models.EnvironmentDict:
     """``state/system/fans`` and ``state/system/power-supplies``.
 
     Temperature, CPU and memory are only in the telemetry the switch pushes
@@ -184,7 +187,9 @@ def environment(fans: List[Dict], power_supplies: List[Dict]) -> models.Environm
     }
 
 
-def ip_interfaces(vlan_config: List[Dict], loopbacks: List[Dict], mgmt: Dict) -> List[Dict]:
+def ip_interfaces(
+    vlan_config: list[dict[str, Any]], loopbacks: list[dict[str, Any]], mgmt: dict[str, Any]
+) -> list[dict[str, Any]]:
     """The IP interfaces: ``{"name", "vrf", "addresses", "mtu", "vlan", "enabled"}``.
 
     * VLANs with an IP interface (``ipInterfaceEnabled``) -> ``Vlan<id>``; the
@@ -236,17 +241,17 @@ def ip_interfaces(vlan_config: List[Dict], loopbacks: List[Dict], mgmt: Dict) ->
 
 
 def interfaces(
-    port_state: List[Dict],
-    port_config: List[Dict],
-    lags: List[Dict],
-    l3_interfaces: List[Dict],
-    vlan_state: List[Dict],
+    port_state: list[dict[str, Any]],
+    port_config: list[dict[str, Any]],
+    lags: list[dict[str, Any]],
+    l3_interfaces: list[dict[str, Any]],
+    vlan_state: list[dict[str, Any]],
     l2mtu: int,
-    flaps: List[Dict],
-    now: Optional[datetime],
-    nominal: Dict[str, float],
-    routes: List[Dict],
-) -> Dict[str, models.InterfaceDict]:
+    flaps: list[dict[str, Any]],
+    now: datetime | None,
+    nominal: dict[str, float],
+    routes: list[dict[str, Any]],
+) -> dict[str, models.InterfaceDict]:
     """NAPALM ``get_interfaces`` (one MTU for all ports: ``l2mtu``).
 
     * ports: ``v1/state/ports`` (state, speed, MAC), ``configuration/ports``
@@ -287,7 +292,7 @@ def interfaces(
             "mac_address": values.get("mac_address", ""),
         }
 
-    result: Dict[str, models.InterfaceDict] = {}
+    result: dict[str, models.InterfaceDict] = {}
     for port in port_state:
         settings = port.get("settings", {})
         if settings.get("type") != "ETHERNET":
@@ -330,21 +335,21 @@ def interfaces(
     return result
 
 
-def interfaces_ip(l3_interfaces: List[Dict]) -> Dict[str, models.InterfacesIPDict]:
+def interfaces_ip(l3_interfaces: list[dict[str, Any]]) -> dict[str, models.InterfacesIPDict]:
     """NAPALM ``get_interfaces_ip`` from ``ip_interfaces`` (with the dynamic
     IPv6 link-local addresses the API lists)."""
     return {l3["name"]: l3["addresses"] for l3 in l3_interfaces if l3["addresses"]}
 
 
 def network_instances(
-    vrfs: List[Dict], l3_interfaces: List[Dict]
-) -> Dict[str, models.NetworkInstanceDict]:
+    vrfs: list[dict[str, Any]], l3_interfaces: list[dict[str, Any]]
+) -> dict[str, models.NetworkInstanceDict]:
     """``configuration/vrf`` + ``ip_interfaces`` -> NAPALM network instances.
 
     VRF 0 (``GlobalRouter``) is the ``DEFAULT_INSTANCE``, every other VRF
     (also ``MgmtRouter``) an ``L3VRF``. No route distinguisher in the API.
     """
-    members: Dict[str, Dict[str, Dict]] = {}
+    members: dict[str, dict[str, dict[str, Any]]] = {}
     for l3 in l3_interfaces:
         members.setdefault(l3["vrf"].lower(), {})[l3["name"]] = {}
     return {
@@ -359,15 +364,15 @@ def network_instances(
     }
 
 
-def _capabilities(values: List[str]) -> List[str]:
+def _capabilities(values: list[str]) -> list[str]:
     """``["BRIDGE", "WLAN_AP", "STATION_ONLY"]`` -> ``["bridge", "station",
     "wlan-access-point"]`` (unknown values are left out)."""
     return sorted({LLDP_CAPABILITIES[v] for v in values if v in LLDP_CAPABILITIES})
 
 
-def lldp_neighbors_detail(lldp: Dict) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
+def lldp_neighbors_detail(lldp: dict[str, Any]) -> dict[str, list[models.LLDPNeighborDetailDict]]:
     """``state/lldp`` -> ``{local port: [NAPALM detail dict]}``."""
-    result: Dict[str, List[models.LLDPNeighborDetailDict]] = {}
+    result: dict[str, list[models.LLDPNeighborDetailDict]] = {}
     for neighbor in lldp.get("neighbors", []):
         result.setdefault(port_name(neighbor.get("portName", "")), []).append(
             {
@@ -385,8 +390,11 @@ def lldp_neighbors_detail(lldp: Dict) -> Dict[str, List[models.LLDPNeighborDetai
 
 
 def arp_table(
-    arp: List[Dict], vrf: str, lags: List[Dict], vlan_config: List[Dict]
-) -> List[models.ARPTableDict]:
+    arp: list[dict[str, Any]],
+    vrf: str,
+    lags: list[dict[str, Any]],
+    vlan_config: list[dict[str, Any]],
+) -> list[models.ARPTableDict]:
     """``state/forwarding/ip-arp`` (all VRFs) -> the entries of one VRF.
 
     ``vrf`` is compared case-insensitively: the switch stores VRF names in
@@ -400,7 +408,7 @@ def arp_table(
     lag_by_name = {lag.get("name"): lag_name(lag["lagId"]) for lag in lags if "lagId" in lag}
     brouter = brouter_vlans(vlan_config)
     wanted = (vrf or DEFAULT_VRF).lower()
-    entries: List[models.ARPTableDict] = []
+    entries: list[models.ARPTableDict] = []
     for table in arp:
         if table.get("vrName", "").lower() != wanted:
             continue
@@ -426,7 +434,7 @@ def arp_table(
     return entries
 
 
-def mac_address_table(fdb: List[Dict]) -> List[models.MACAdressTable]:
+def mac_address_table(fdb: list[dict[str, Any]]) -> list[models.MACAdressTable]:
     """``state/forwarding/mac-fdb`` -> NAPALM MAC table (``LEARNED`` = dynamic)."""
     return [
         {
@@ -442,7 +450,7 @@ def mac_address_table(fdb: List[Dict]) -> List[models.MACAdressTable]:
     ]
 
 
-def vlans(config: List[Dict], state: List[Dict]) -> Dict[str, models.VlanDict]:
+def vlans(config: list[dict[str, Any]], state: list[dict[str, Any]]) -> dict[str, models.VlanDict]:
     """``configuration/vlan`` (names) and ``v1/state/vlan`` (member ports / MLTs).
 
     Lists the VLANs the API reports, also the internal ones ``show vlan
@@ -465,7 +473,7 @@ def vlans(config: List[Dict], state: List[Dict]) -> Dict[str, models.VlanDict]:
     }
 
 
-def ntp_servers(ntp: Dict) -> Dict[str, models.NTPServerDict]:
+def ntp_servers(ntp: dict[str, Any]) -> dict[str, models.NTPServerDict]:
     """``configuration/ntp``: the servers of all VRFs (also those the cloud agent set)."""
     return {
         server["ipAddress"]["address"]: {}
@@ -475,7 +483,7 @@ def ntp_servers(ntp: Dict) -> Dict[str, models.NTPServerDict]:
     }
 
 
-def snmp_information(snmp: Dict, system: Dict) -> models.SNMPDict:
+def snmp_information(snmp: dict[str, Any], system: dict[str, Any]) -> models.SNMPDict:
     """``configuration/snmp`` and ``state/system``.
 
     The API returns the SNMPv1/v2c community strings. An entry with a write
@@ -496,7 +504,7 @@ def snmp_information(snmp: Dict, system: Dict) -> models.SNMPDict:
     }
 
 
-def users(accounts: List[Dict]) -> Dict[str, models.UsersDict]:
+def users(accounts: list[dict[str, Any]]) -> dict[str, models.UsersDict]:
     """``configuration/accounts`` -> NAPALM users.
 
     ``password`` is the secret as the switch returns it. A disabled account
@@ -515,14 +523,14 @@ def users(accounts: List[Dict]) -> Dict[str, models.UsersDict]:
     }
 
 
-def ipv6_neighbors(tables: List[Dict]) -> List[models.IPV6NeighborDict]:
+def ipv6_neighbors(tables: list[dict[str, Any]]) -> list[models.IPV6NeighborDict]:
     """``state/forwarding/ipv6-nd`` (all VRFs) -> NAPALM IPv6 neighbors.
 
     The switch lists its own addresses too (``nbrType: LOCAL``).
     ``lastUpdatedTime`` is not an age (the CLI's ``LAST UPD`` differs), so
     ``age`` is -1.
     """
-    result: List[models.IPV6NeighborDict] = []
+    result: list[models.IPV6NeighborDict] = []
     for table in tables:
         for entry in table.get("ipv6NdList", []):
             kind = entry.get("interfaceType", "")
@@ -543,7 +551,7 @@ def ipv6_neighbors(tables: List[Dict]) -> List[models.IPV6NeighborDict]:
     return result
 
 
-def routes(state: List[Dict]) -> List[Dict[str, Any]]:
+def routes(state: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """``state/route`` (all VRFs) -> ``{"prefix": "<network>", **RouteDict}``
     (``base.select_routes`` picks the routes of ``get_route_to``).
 
@@ -551,7 +559,7 @@ def routes(state: List[Dict]) -> List[Dict[str, Any]]:
     ``DIRECT`` is ``connected``). No protocol attributes (no BGP path
     attributes in the API).
     """
-    result: List[Dict[str, Any]] = []
+    result: list[dict[str, Any]] = []
     for route in state:
         prefix = route.get("prefix", {})
         try:
@@ -583,7 +591,7 @@ def routes(state: List[Dict]) -> List[Dict[str, Any]]:
     return result
 
 
-def ping(reply: Dict, count: int) -> models.PingResultDict:
+def ping(reply: dict[str, Any], count: int) -> models.PingResultDict:
     """Reply of ``operation/system/ping/...:transmit`` -> NAPALM ``ping``.
 
     Without an answer the switch only says ``{"isTimeout": true}``: every
@@ -609,15 +617,15 @@ def ping(reply: Dict, count: int) -> models.PingResultDict:
     }
 
 
-def traceroute(hops: List[Dict]) -> models.TracerouteResultDict:
+def traceroute(hops: list[dict[str, Any]]) -> models.TracerouteResultDict:
     """Reply of ``operation/system/traceroute/...:transmit`` -> NAPALM ``traceroute``.
 
     A probe without an answer (``RTT`` not a number, e.g. ``*``) has rtt -1
     and no address.
     """
-    result: Dict[int, Dict] = {}
+    result: dict[int, dict[str, Any]] = {}
     for number, hop in enumerate(hops, start=1):
-        probes: Dict[int, Dict] = {}
+        probes: dict[int, dict[str, Any]] = {}
         for server in hop.get("servers", []):
             address = server.get("serverIpAddr", {}).get("address", "")
             for probe in server.get("probePackets", []):
@@ -631,10 +639,10 @@ def traceroute(hops: List[Dict]) -> models.TracerouteResultDict:
                     probe_result = {"rtt": -1.0, "ip_address": "", "host_name": ""}
                 probes[len(probes) + 1] = probe_result
         result[int(hop.get("hopNumber", number))] = {"probes": probes}
-    return {"success": result}  # type: ignore[typeddict-item]
+    return {"success": result}
 
 
-def transceiver_ports(ports: List[Dict]) -> List[str]:
+def transceiver_ports(ports: list[dict[str, Any]]) -> list[str]:
     """``v1/state/ports`` -> the API names of the ports that take a transceiver."""
     return [
         port["name"]
@@ -643,7 +651,7 @@ def transceiver_ports(ports: List[Dict]) -> List[str]:
     ]
 
 
-def optics(transceivers: Dict[str, Dict]) -> Dict[str, models.OpticsDict]:
+def optics(transceivers: dict[str, dict[str, Any]]) -> dict[str, models.OpticsDict]:
     """``state/transceiver/{port}`` per port name -> ``get_optics``.
 
     Only transceivers that report the receive or transmit power of the
@@ -652,7 +660,7 @@ def optics(transceivers: Dict[str, Dict]) -> Dict[str, models.OpticsDict]:
     the current value only; ``avg`` / ``min`` / ``max`` are -1.0.
     """
 
-    def state(ddi: Dict, field: str) -> models.OpticsStateDict:
+    def state(ddi: dict[str, Any], field: str) -> models.OpticsStateDict:
         value = ddi.get(field, {}).get("value")
         return {
             "instant": float(value) if value is not None else -1.0,
@@ -661,7 +669,7 @@ def optics(transceivers: Dict[str, Dict]) -> Dict[str, models.OpticsDict]:
             "max": -1.0,
         }
 
-    result: Dict[str, models.OpticsDict] = {}
+    result: dict[str, models.OpticsDict] = {}
     for name, transceiver in transceivers.items():
         ddi = transceiver.get("ddi") or {}
         if "rxPower" not in ddi and "txPower" not in ddi:
@@ -697,13 +705,13 @@ AIRFLOW = {
 }
 
 
-def airflow(direction: Optional[str]) -> str:
+def airflow(direction: str | None) -> str:
     """``airFlowDirection`` -> ``front-to-rear`` / ``rear-to-front`` /
     ``left-to-right`` / ``right-to-left``, ``""`` if not reported."""
     return AIRFLOW.get((direction or "").upper(), "")
 
 
-def device_airflow(fan_trays: List[Dict]) -> str:
+def device_airflow(fan_trays: list[dict[str, Any]]) -> str:
     """The switch's airflow: the direction of its fan trays
     (``state/system/fans``), ``mixed`` if they differ, ``""`` if none
     reports one."""
@@ -716,10 +724,10 @@ def device_airflow(fan_trays: List[Dict]) -> str:
 
 
 def modules(
-    power_supplies: List[Dict],
-    transceivers: Optional[Dict[str, Dict]] = None,
-    fan_trays: Optional[List[Dict]] = None,
-) -> Dict[str, Dict]:
+    power_supplies: list[dict[str, Any]],
+    transceivers: dict[str, dict[str, Any]] | None = None,
+    fan_trays: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """``state/system/power-supplies`` and ``state/transceiver/{port}`` per
     port name -> module bays (NetBox discovery).
 
@@ -785,14 +793,14 @@ def modules(
     }
 
 
-def vist(peers: List[Dict], system: Dict) -> Optional[Dict[str, Any]]:
+def vist(peers: list[dict[str, Any]], system: dict[str, Any]) -> dict[str, Any] | None:
     """``state/mlag/peers`` + ``state/system`` -> the vIST of the switch (the
     hook of ``get_chassis_members``), ``None`` without a vIST peer.
 
     ``state`` is the checkpoint state of the IST (``up`` / ``down`` /
     ``unknown``).
     """
-    card: Dict[str, Any] = next(iter(system.get("cards", [])), {})
+    card: dict[str, Any] = next(iter(system.get("cards", [])), {})
     for peer in peers:
         address = peer.get("peerIpAddress", {}).get("address", "")
         if not peer.get("peerIdentifier") or address in ("", "0.0.0.0"):
@@ -811,7 +819,7 @@ def vist(peers: List[Dict], system: Dict) -> Optional[Dict[str, Any]]:
     return None
 
 
-def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
+def interfaces_lag(lags: list[dict[str, Any]]) -> dict[str, str]:
     """``configuration/lag`` and ``state/lag`` entries -> ``{member port:
     "MLT-<id>"}`` (NetBox discovery)."""
     return {
@@ -822,14 +830,14 @@ def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
     }
 
 
-def _uni_interfaces(entry: Dict) -> List[str]:
+def _uni_interfaces(entry: dict[str, Any]) -> list[str]:
     """The ports and MLTs (``portMembers`` / ``lagIds``) of a UNI entry."""
     return [port_name(port) for port in entry.get("portMembers", [])] + [
         lag_name(lag) for lag in entry.get("lagIds", [])
     ]
 
 
-def l2vpns(isids: Dict) -> Dict[str, Dict]:
+def l2vpns(isids: dict[str, Any]) -> dict[str, Any]:
     """``configuration/spbm/l2/isid`` -> the switch's L2 VSNs (NetBox discovery).
 
     One entry per I-SID, keyed by the I-SID as a string; ``name`` is the
@@ -848,9 +856,9 @@ def l2vpns(isids: Dict) -> Dict[str, Dict]:
         {"10010": {"name": "users", "type": "spb", "vlans": [10], "interfaces": []},
          "20600": {"name": "cust-c", "type": "spb", "vlans": [], "interfaces": ["1/14"]}}
     """
-    result: Dict[str, Dict] = {}
+    result: dict[str, dict[str, Any]] = {}
 
-    def l2vpn(entry: Dict) -> Dict:
+    def l2vpn(entry: dict[str, Any]) -> dict[str, Any]:
         found = result.setdefault(
             str(entry["isid"]),
             {"name": entry.get("name", ""), "type": "spb", "vlans": [], "interfaces": []},
@@ -859,7 +867,7 @@ def l2vpns(isids: Dict) -> Dict[str, Dict]:
             found["vlans"].append(entry["platformVlanId"])
         return found
 
-    def attach(found: Dict, interfaces: List[str]) -> None:
+    def attach(found: dict[str, Any], interfaces: list[str]) -> None:
         found["interfaces"] += [name for name in interfaces if name not in found["interfaces"]]
 
     for entry in isids.get("cvlan", []):
@@ -876,7 +884,9 @@ def l2vpns(isids: Dict) -> Dict[str, Dict]:
     return result
 
 
-def interfaces_vlans(interfaces: List[Dict], ports: List[Dict]) -> Dict[str, Dict]:
+def interfaces_vlans(
+    interfaces: list[dict[str, Any]], ports: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
     """``configuration/vlan/interfaces`` -> 802.1Q mode per port / MLT (NetBox discovery).
 
     ``configuration/vlan/interfaces`` lists the MLTs (``LAG``) and the ports
@@ -894,7 +904,7 @@ def interfaces_vlans(interfaces: List[Dict], ports: List[Dict]) -> Dict[str, Dic
         for p in ports
         if p.get("portSettings", {}).get("isBrouter") and "portName" in p
     }
-    result: Dict[str, Dict] = {}
+    result: dict[str, dict[str, Any]] = {}
     for entry in interfaces:
         name = interface_name(entry.get("interfaceType", ""), entry.get("interfaceName"))
         settings = entry.get("interfaceSettings", {})

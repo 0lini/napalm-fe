@@ -28,7 +28,7 @@ import time
 import warnings
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any
 
 import requests
 import urllib3
@@ -148,7 +148,7 @@ class OpenApiSession:
         username: str,
         password: str,
         port: int = DEFAULT_PORT,
-        verify: Union[bool, str] = False,
+        verify: bool | str = False,
         timeout: int = 60,
     ) -> None:
         self.hostname = hostname
@@ -159,10 +159,10 @@ class OpenApiSession:
         self.password = password
         self.verify = verify
         self.timeout = timeout
-        self.session: Optional[requests.Session] = None
-        self.token: Optional[str] = None
+        self.session: requests.Session | None = None
+        self.token: str | None = None
         # the switch's time, from the Date header of the last reply
-        self.last_date: Optional[datetime] = None
+        self.last_date: datetime | None = None
 
     def open(self) -> None:
         self.session = requests.Session()
@@ -256,7 +256,7 @@ class OpenApiSession:
         self.session.headers["X-Auth-Token"] = token  # type: ignore[union-attr]
 
     def _send(
-        self, method: str, path: str, ok: tuple, renew: bool, **kwargs: Any
+        self, method: str, path: str, ok: tuple[int, ...], renew: bool, **kwargs: Any
     ) -> requests.Response:
         """Send a request and act on the reply's status (see the table at the
         top): renew the token on 401 (once, with ``renew``), wait and repeat
@@ -279,7 +279,9 @@ class OpenApiSession:
             else:
                 raise OpenApiError(method, path, status, *self._error(response))
 
-    def _call(self, method: str, path: str, ok: tuple, **kwargs: Any) -> requests.Response:
+    def _call(
+        self, method: str, path: str, ok: tuple[int, ...], **kwargs: Any
+    ) -> requests.Response:
         """Send a request with the token; see ``_send``."""
         response = self._send(method, path, ok, renew=True, **kwargs)
         self.last_date = self._date(response)
@@ -289,14 +291,14 @@ class OpenApiSession:
         """GET ``path`` (below ``/rest/openapi``) and return the decoded JSON."""
         return self._call("GET", path, (200,)).json()
 
-    def post(self, path: str, body: Any, timeout: Optional[int] = None) -> Any:
+    def post(self, path: str, body: Any, timeout: int | None = None) -> Any:
         """POST JSON to ``path`` (an operation) and return the decoded reply."""
         response = self._call(
             "POST", path, (200, 201, 204), json=body, timeout=timeout or self.timeout
         )
         return response.json() if response.content else None
 
-    def cli(self, commands: List[str], timeout: Optional[int] = None) -> List[str]:
+    def cli(self, commands: list[str], timeout: int | None = None) -> list[str]:
         """Run CLI commands (``POST /v0/operation/system/cli``) and return
         the output of each.
 
@@ -327,7 +329,7 @@ class OpenApiSession:
         return outputs
 
     @staticmethod
-    def _date(response: requests.Response) -> Optional[datetime]:
+    def _date(response: requests.Response) -> datetime | None:
         """The ``Date`` header (the API server runs on the switch, so it is the
         switch's clock)."""
         try:
@@ -336,7 +338,7 @@ class OpenApiSession:
             return None
 
     @staticmethod
-    def _error(response: requests.Response) -> Tuple[int, str]:
+    def _error(response: requests.Response) -> tuple[int, str]:
         """``(errorCode, message)`` of an error reply, from the safe fields of
         its body (never ``debugLog``, which holds the decoded token)."""
         try:

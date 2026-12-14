@@ -93,6 +93,10 @@ Run all of them before every commit and only commit when they pass (use
 - Values the switch does not report are `-1` / `-1.0` / `""`, never guessed.
 - Do not refer to other NAPALM drivers and do not name hardware models in
   code, tests or docs; the driver targets the OS.
+- Types: `mypy --strict` (set in `pyproject.toml`; only subclassing NAPALM's
+  untyped classes is allowed), built-in generics and `X | None`, every
+  `dict` / `list` with its arguments (`dict[str, Any]` for API JSON). Ruff
+  rules `E, F, W, I, B, UP, SIM, RUF, C4, PT`. Coverage counts branches.
 - Python 3.10+ (CI tests 3.10 - 3.15; checked locally in `python:<v>-slim`
   containers, 2026-12-06: tests and mypy pass on 3.10 - 3.15).
 

@@ -230,7 +230,7 @@ def test_every_json_file_has_a_schema():
     assert not missing, f"no path in test/unit/openapi/schema.yaml for {missing}"
 
 
-@pytest.mark.parametrize("test, case, name", list(_json_files()))
+@pytest.mark.parametrize(("test", "case", "name"), list(_json_files()))
 def test_test_data_is_a_valid_response(test, case, name):
     path, schema = _response(name)
     with open(os.path.join(MOCKED_DATA, test, case, name + ".json")) as handle:
@@ -239,7 +239,7 @@ def test_test_data_is_a_valid_response(test, case, name):
     assert not errors, f"{name} is not a valid response of {path}:\n" + "\n".join(errors)
 
 
-@pytest.mark.parametrize("test, case", _cases())
+@pytest.mark.parametrize(("test", "case"), _cases())
 def test_getter_reads_only_fields_of_the_schema(test, case):
     method, kwargs = GETTER_ARGS.get(test, (test[len("test_") :], {}))
     driver = PatchedFEDriver("host", "user", "pass")
@@ -267,7 +267,8 @@ def test_spy_reports_unknown_fields():
     _, schema = _response("/v0/configuration/accounts")
     unknown = set()
     accounts = _spy([{"username": "rwa", "level": "ADMIN"}], schema, "accounts", unknown)
-    assert accounts[0].get("username") == "rwa" and accounts[0]["level"] == "ADMIN"
+    assert accounts[0].get("username") == "rwa"
+    assert accounts[0]["level"] == "ADMIN"
     assert not unknown
     assert accounts[0].get("userName") is None
     assert accounts[0].get("secret", {}).get("value", "") == ""

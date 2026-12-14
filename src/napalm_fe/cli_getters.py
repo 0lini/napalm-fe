@@ -11,7 +11,7 @@ The driver provides the two primitives:
 """
 
 import re
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 from napalm.base import models
 from napalm.base.helpers import sanitize_configs
@@ -51,8 +51,8 @@ SANITIZE_FILTERS = {
 class CliGetters:
     """``cli()``, counters, BGP, NTP statistics and ``get_config``."""
 
-    optional_args: Dict[str, Any]
-    startup_config_file: Optional[str]
+    optional_args: dict[str, Any]
+    startup_config_file: str | None
 
     def _init_cli_getters(self) -> None:
         """Read the options of these getters (called by ``__init__``)."""
@@ -64,7 +64,7 @@ class CliGetters:
     def _cli_show(self, command: str) -> str:
         raise NotImplementedError
 
-    def _cli_environment(self) -> Dict[str, Any]:
+    def _cli_environment(self) -> dict[str, Any]:
         """Temperatures, CPU and memory (and the CLI's view of fans and power
         supplies): ``show sys-info``, ``show khi performance cpu`` / ``memory``."""
         output = self._cli_show("show sys-info")
@@ -76,9 +76,7 @@ class CliGetters:
             "memory": parsers.parse_khi_memory(self._cli_show("show khi performance memory")),
         }
 
-    def cli(
-        self, commands: List[str], encoding: str = "text"
-    ) -> Dict[str, Union[str, Dict[str, Any]]]:
+    def cli(self, commands: list[str], encoding: str = "text") -> dict[str, str | dict[str, Any]]:
         """Run commands and return their output by command.
 
         CLI errors are returned as output (not raised), so that the caller
@@ -90,7 +88,7 @@ class CliGetters:
             raise TypeError("Please enter a valid list of commands!")
         return {command: self._cli(command) for command in commands}
 
-    def get_interfaces_counters(self) -> Dict[str, models.InterfaceCounterDict]:
+    def get_interfaces_counters(self) -> dict[str, models.InterfaceCounterDict]:
         """Return the port counters.
 
         ``statistics`` has the octets, ``statistics verbose`` the unicast /
@@ -101,13 +99,13 @@ class CliGetters:
             self._cli_show(f"show interfaces gigabitEthernet {table}")
             for table in ("statistics", "statistics verbose", "error")
         )
-        return parsers.parse_interface_counters(output)  # type: ignore[return-value]
+        return parsers.parse_interface_counters(output)
 
-    def get_ntp_stats(self) -> List[models.NTPStats]:
+    def get_ntp_stats(self) -> list[models.NTPStats]:
         """Return the state of the NTP servers (``show ntp statistics``)."""
-        return parsers.parse_ntp_statistics(self._cli_show("show ntp statistics"))  # type: ignore[return-value]
+        return parsers.parse_ntp_statistics(self._cli_show("show ntp statistics"))
 
-    def _bgp_neighbors(self) -> Tuple[Dict[str, str], List[Dict]]:
+    def _bgp_neighbors(self) -> tuple[dict[str, str], list[dict[str, Any]]]:
         """BGP summary, neighbors and route counts of the GlobalRouter."""
         summary = parsers.parse_bgp_summary(self._cli_show("show ip bgp summary"))
         if not summary["local_as"]:
@@ -125,7 +123,7 @@ class CliGetters:
                 )
         return summary, neighbors
 
-    def get_bgp_neighbors(self) -> Dict[str, models.BGPStateNeighborsPerVRFDict]:
+    def get_bgp_neighbors(self) -> dict[str, models.BGPStateNeighborsPerVRFDict]:
         """Return the BGP neighbors of the GlobalRouter (``global``).
 
         Fabric Engine has no neighbor description. ``received_prefixes`` is
@@ -154,11 +152,11 @@ class CliGetters:
             }
             for n in neighbors
         }
-        return {"global": {"router_id": summary["router_id"], "peers": peers}}  # type: ignore[dict-item]
+        return {"global": {"router_id": summary["router_id"], "peers": peers}}
 
     def get_bgp_neighbors_detail(
         self, neighbor_address: str = ""
-    ) -> Dict[str, Dict[int, List[models.PeerDetailsDict]]]:
+    ) -> dict[str, dict[int, list[models.PeerDetailsDict]]]:
         """Return details of the GlobalRouter's BGP neighbors (``global``).
 
         Values ``show ip bgp neighbors`` does not show (ports, message
@@ -167,7 +165,7 @@ class CliGetters:
         summary, neighbors = self._bgp_neighbors()
         if not summary["local_as"]:
             return {}
-        result: Dict[int, List] = {}
+        result: dict[int, list[Any]] = {}
         for n in neighbors:
             if neighbor_address and n["address"] != neighbor_address:
                 continue
@@ -199,12 +197,10 @@ class CliGetters:
                     "last_event": "",
                     "suppress_4byte_as": False,
                     "local_as_prepend": False,
-                    "holdtime": parsers._to_int(settings.get("hold-time", "")),
-                    "configured_holdtime": parsers._to_int(
-                        settings.get("hold-time-configured", "")
-                    ),
-                    "keepalive": parsers._to_int(settings.get("keepalive-time", "")),
-                    "configured_keepalive": parsers._to_int(
+                    "holdtime": parsers.to_int(settings.get("hold-time", "")),
+                    "configured_holdtime": parsers.to_int(settings.get("hold-time-configured", "")),
+                    "keepalive": parsers.to_int(settings.get("keepalive-time", "")),
+                    "configured_keepalive": parsers.to_int(
                         settings.get("keepalive-time-configured", "")
                     ),
                     "active_prefix_count": -1,
@@ -226,7 +222,7 @@ class CliGetters:
         """
         config = parsers.parse_bgp_config(self._cli_show("show running-config"))
         if config["local_as"] < 0:
-            return {}  # type: ignore[typeddict-item]
+            return {}
         neighbors = {
             address: {
                 "description": "",
@@ -261,8 +257,8 @@ class CliGetters:
             }
         }
         if group:
-            return {group: groups[group]} if group in groups else {}  # type: ignore[return-value]
-        return groups  # type: ignore[return-value]
+            return {group: groups[group]} if group in groups else {}
+        return groups
 
     def get_config(
         self,

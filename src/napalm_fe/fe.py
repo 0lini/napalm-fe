@@ -11,7 +11,7 @@ has no configuration management and opens no SSH session.
 import ipaddress
 import logging
 import re
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 from urllib.parse import quote
 
 from napalm.base import models
@@ -44,7 +44,7 @@ class FEDriver(CliGetters, FEDriverBase):
         username: str,
         password: str,
         timeout: int = 60,
-        optional_args: Optional[Dict] = None,
+        optional_args: dict[str, Any] | None = None,
     ) -> None:
         """Constructor.
 
@@ -57,8 +57,8 @@ class FEDriver(CliGetters, FEDriverBase):
         super().__init__(hostname, username, password, timeout, optional_args)
         self._init_cli_getters()
         self.port = int(self.optional_args.get("port", DEFAULT_PORT))
-        self.ssl_verify: Union[bool, str] = self.optional_args.get("ssl_verify", False)
-        self.api: Optional[OpenApiSession] = None
+        self.ssl_verify: bool | str = self.optional_args.get("ssl_verify", False)
+        self.api: OpenApiSession | None = None
 
     # ------------------------------------------------------------------
     # Connection handling
@@ -144,7 +144,7 @@ class FEDriver(CliGetters, FEDriverBase):
     # Getters
     # ------------------------------------------------------------------
 
-    def _facts(self) -> Dict[str, Any]:
+    def _facts(self) -> dict[str, Any]:
         return openapi_parsers.facts(
             self._api_get("/v0/state/system"), self._api_get("/v0/configuration/dns")
         )
@@ -162,17 +162,17 @@ class FEDriver(CliGetters, FEDriverBase):
         )
         cli = self._cli_environment()
         for key in ("temperature", "cpu", "memory"):
-            environment[key] = cli[key]  # type: ignore[literal-required]
+            environment[key] = cli[key]
         return environment
 
-    def _ip_interfaces(self) -> List[Dict]:
+    def _ip_interfaces(self) -> list[dict[str, Any]]:
         return openapi_parsers.ip_interfaces(
             self._api_get("/v0/configuration/vlan"),
             self._api_get("/v0/configuration/loopback"),
             self._api_get("/v0/configuration/mgmt-interface"),
         )
 
-    def get_interfaces(self) -> Dict[str, models.InterfaceDict]:
+    def get_interfaces(self) -> dict[str, models.InterfaceDict]:
         """Return all interfaces: ports, MLTs and IP interfaces.
 
         Names as on the CLI: ports ``1/1``, MLTs ``MLT-1``, ``Vlan10``,
@@ -200,14 +200,14 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/state/route", missing=[]),
         )
 
-    def get_interfaces_ip(self) -> Dict[str, models.InterfacesIPDict]:
+    def get_interfaces_ip(self) -> dict[str, models.InterfacesIPDict]:
         """Return the IPv4 and IPv6 addresses of the IP interfaces."""
         return openapi_parsers.interfaces_ip(self._ip_interfaces())
 
-    def _lldp_neighbors_detail(self) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
+    def _lldp_neighbors_detail(self) -> dict[str, list[models.LLDPNeighborDetailDict]]:
         return openapi_parsers.lldp_neighbors_detail(self._api_get("/v0/state/lldp"))
 
-    def get_arp_table(self, vrf: str = "") -> List[models.ARPTableDict]:
+    def get_arp_table(self, vrf: str = "") -> list[models.ARPTableDict]:
         """Return the ARP table, optionally for a given VRF."""
         # all VRFs in one response; vr_name=... would be case-sensitive
         arp = self._api_get("/v0/state/forwarding/ip-arp")
@@ -222,18 +222,18 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/configuration/vlan"),
         )
 
-    def get_mac_address_table(self) -> List[models.MACAdressTable]:
+    def get_mac_address_table(self) -> list[models.MACAdressTable]:
         """Return the MAC address table."""
         return openapi_parsers.mac_address_table(self._api_get("/v0/state/forwarding/mac-fdb"))
 
-    def get_vlans(self) -> Dict[str, models.VlanDict]:
+    def get_vlans(self) -> dict[str, models.VlanDict]:
         """Return the configured VLANs (keyed by VLAN ID, a string) and their
         member ports."""
         return openapi_parsers.vlans(
             self._api_get("/v0/configuration/vlan"), self._api_get("/v1/state/vlan")
         )
 
-    def get_ntp_servers(self) -> Dict[str, models.NTPServerDict]:
+    def get_ntp_servers(self) -> dict[str, models.NTPServerDict]:
         """Return the NTP servers of all VRFs (also the one the cloud agent sets)."""
         return openapi_parsers.ntp_servers(self._api_get("/v0/configuration/ntp"))
 
@@ -246,17 +246,17 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/configuration/snmp"), self._api_get("/v0/state/system")
         )
 
-    def _network_instances(self) -> Dict[str, models.NetworkInstanceDict]:
+    def _network_instances(self) -> dict[str, models.NetworkInstanceDict]:
         return openapi_parsers.network_instances(
             self._api_get("/v0/configuration/vrf"), self._ip_interfaces()
         )
 
-    def get_ipv6_neighbors_table(self) -> List[models.IPV6NeighborDict]:
+    def get_ipv6_neighbors_table(self) -> list[models.IPV6NeighborDict]:
         """Return the IPv6 neighbor table of all VRFs (with the switch's own
         addresses, as the switch lists them)."""
         return openapi_parsers.ipv6_neighbors(self._api_get("/v0/state/forwarding/ipv6-nd"))
 
-    def get_users(self) -> Dict[str, models.UsersDict]:
+    def get_users(self) -> dict[str, models.UsersDict]:
         """Return the CLI accounts (``configuration/accounts``).
 
         Levels: ``rwa`` 15, ``rw`` 14, ``l3`` 4, ``l2`` 3, ``l1`` 2, ``ro`` 1;
@@ -264,7 +264,7 @@ class FEDriver(CliGetters, FEDriverBase):
         """
         return openapi_parsers.users(self._api_get("/v0/configuration/accounts"))
 
-    def _routes(self) -> List[Dict[str, Any]]:
+    def _routes(self) -> list[dict[str, Any]]:
         """``state/route`` (all VRFs; no BGP path attributes in the API)."""
         return openapi_parsers.routes(self._api_get("/v0/state/route"))
 
@@ -273,7 +273,7 @@ class FEDriver(CliGetters, FEDriverBase):
     # has them; they are not part of NAPALM's NetworkDriver)
     # ------------------------------------------------------------------
 
-    def get_interfaces_lag(self) -> Dict[str, str]:
+    def get_interfaces_lag(self) -> dict[str, str]:
         """Return ``{member port: "MLT-<id>"}``: the configured members of each
         MLT and those of the operational state (an LACP MLT without a partner
         has no members in the state)."""
@@ -281,7 +281,7 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/configuration/lag") + self._api_get("/v0/state/lag")
         )
 
-    def get_interfaces_vlans(self) -> Dict[str, Dict]:
+    def get_interfaces_vlans(self) -> dict[str, dict[str, Any]]:
         """Return the 802.1Q mode of each port / MLT (members of an MLT are left
         out): ``{"1/5": {"mode": "access", "tagged": [], "untagged": 10}, ...}``."""
         return openapi_parsers.interfaces_vlans(
@@ -289,14 +289,14 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/configuration/vlan/ports"),
         )
 
-    def get_l2vpns(self) -> Dict[str, Dict]:
+    def get_l2vpns(self) -> dict[str, dict[str, Any]]:
         """Return the L2 VSNs, keyed by the I-SID (a string), with the VLAN
         and the ports / MLTs attached to each: ``{"10010": {"name": "users",
         "type": "spb", "vlans": [10], "interfaces": []}, "20600": {"name":
         "cust-c", "type": "spb", "vlans": [], "interfaces": ["1/14"]}}``."""
         return openapi_parsers.l2vpns(self._api_get("/v0/configuration/spbm/l2/isid"))
 
-    def _transceivers(self) -> Dict[str, Dict]:
+    def _transceivers(self) -> dict[str, dict[str, Any]]:
         """``state/transceiver/{port}`` of every port with a transceiver in
         it, by port name: one request per port that takes one
         (``connectorType`` of ``v1/state/ports``). The switch refuses the
@@ -313,7 +313,7 @@ class FEDriver(CliGetters, FEDriverBase):
                 transceivers[openapi_parsers.port_name(port)] = state
         return transceivers
 
-    def get_optics(self) -> Dict[str, models.OpticsDict]:
+    def get_optics(self) -> dict[str, models.OpticsDict]:
         """Return the optical power (dBm) and laser bias current (mA) of the
         transceivers with diagnostics (``state/transceiver/{port}``).
 
@@ -322,7 +322,7 @@ class FEDriver(CliGetters, FEDriverBase):
         """
         return openapi_parsers.optics(self._transceivers())
 
-    def get_modules(self) -> Dict[str, Dict]:
+    def get_modules(self) -> dict[str, Any]:
         """Return the installed power supplies and transceivers as module
         bays (the agent's ``{"members": {None: {"bays": [...]}}}``), with
         the airflow of the switch (its fan trays) and of each power supply."""
@@ -332,7 +332,7 @@ class FEDriver(CliGetters, FEDriverBase):
             self._api_get("/v0/state/system/fans", missing=[]),
         )
 
-    def _vist(self) -> Optional[Dict[str, Any]]:
+    def _vist(self) -> dict[str, Any] | None:
         return openapi_parsers.vist(
             self._api_get("/v0/state/mlag/peers", missing=[]), self._api_get("/v0/state/system")
         )
@@ -357,7 +357,7 @@ class FEDriver(CliGetters, FEDriverBase):
         """
         if ttl != 255:
             raise NotImplementedError("ttl is not supported by the switch's ping operation")
-        body: Dict[str, Any] = {"count": count, "datasize": size, "timeoutInterval": timeout}
+        body: dict[str, Any] = {"count": count, "datasize": size, "timeoutInterval": timeout}
         if source_interface and not source:
             body["interface"] = self._interface_body(source_interface)
         try:
@@ -367,7 +367,7 @@ class FEDriver(CliGetters, FEDriverBase):
         return openapi_parsers.ping(reply or {}, count)
 
     @staticmethod
-    def _interface_body(name: str) -> Dict[str, Any]:
+    def _interface_body(name: str) -> dict[str, Any]:
         """``Vlan10`` / ``1/3`` -> the ``interface`` of the ping operation."""
         vlan = re.fullmatch(r"Vlan(\d+)", name)
         if vlan:
@@ -417,7 +417,7 @@ class FEDriver(CliGetters, FEDriverBase):
         return str(exc)
 
     def _operation(
-        self, kind: str, destination: str, body: Dict[str, Any], source: str, vrf: str, wait: int
+        self, kind: str, destination: str, body: dict[str, Any], source: str, vrf: str, wait: int
     ) -> Any:
         """POST ``operation/system/<kind>/<IPv4|IPv6|hostname>/host/<destination>/:transmit``.
 

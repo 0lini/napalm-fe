@@ -80,7 +80,8 @@ def test_login_and_get(monkeypatch):
     assert http.requests[1][2]["X-Auth-Token"] == "t1"
     assert http.verify == "/etc/ca.pem"
     session.close()
-    assert http.closed and session.token is None
+    assert http.closed
+    assert session.token is None
     # the token is never ended: :disable may switch token authentication off
     assert not any(":disable" in url for _, url, _, _ in http.requests)
 
@@ -111,7 +112,8 @@ def test_error_body_without_debug_log(monkeypatch):
     assert exc.value.message == "VRF does not exist"
     message = str(exc.value)
     assert message.endswith("failed: HTTP 404 VRF does not exist")
-    assert "decoded_payload" not in message and "192.0.2.50" not in message
+    assert "decoded_payload" not in message
+    assert "192.0.2.50" not in message
 
 
 def test_login_failures(monkeypatch):
@@ -123,7 +125,7 @@ def test_login_failures(monkeypatch):
     assert "local-mgmt" not in str(refused.value)
     # Fabric Engine 9.3.0.0 (no OpenAPI): the reply tells what is needed
     session, _ = _session(monkeypatch, [requests.ConnectionError("Connection reset by peer")])
-    with pytest.raises(ConnectionException, match="9.3.1 or later.*local-mgmt enable"):
+    with pytest.raises(ConnectionException, match=r"9\.3\.1 or later.*local-mgmt enable"):
         session.open()
     session, _ = _session(monkeypatch, [FakeResponse(200, {"ttl": 86400})])
     with pytest.raises(ConnectionException, match="no token"):
@@ -136,7 +138,7 @@ def test_login_failures(monkeypatch):
 def test_error_without_json(monkeypatch):
     session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"}), FakeResponse(500)])
     session.open()
-    with pytest.raises(CommandErrorException, match="HTTP 500$"):
+    with pytest.raises(CommandErrorException, match=r"HTTP 500$"):
         session.get("/v0/state/system")
 
 
@@ -233,7 +235,7 @@ def test_insecure_warning_only_for_the_switch(monkeypatch):
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
+        session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})])
         session.open()  # verify=False is the default
         thread = threading.Thread(
             target=lambda: warnings.warn(message.format("192.0.2.10"), insecure, stacklevel=1)
@@ -246,7 +248,7 @@ def test_insecure_warning_only_for_the_switch(monkeypatch):
         assert len(caught) == 1
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        session, http = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
+        session, _ = _session(monkeypatch, [FakeResponse(200, {"token": "t1"})], verify=True)
         session.open()
         warnings.warn(message.format("192.0.2.10"), insecure, stacklevel=1)
         assert len(caught) == 1
@@ -263,7 +265,8 @@ def test_post_operation(monkeypatch):
     assert session.post(path, {"count": 2}, timeout=30) == reply
     method, url, _, kwargs = http.requests[1]
     assert (method, url.rsplit("/rest/openapi", 1)[1]) == ("POST", path)
-    assert kwargs["json"] == {"count": 2} and kwargs["timeout"] == 30
+    assert kwargs["json"] == {"count": 2}
+    assert kwargs["timeout"] == 30
     assert session.post(path, {}) is None  # 204 without a body
 
 
@@ -353,7 +356,8 @@ def test_connect_by_name_sends_no_sni_and_checks_the_certificate(monkeypatch, tl
     session.open()
     assert session.token == "t"
     # the name is looked up once; the connection itself goes to the address
-    assert lookups[0] == "switch.example.com" and lookups.count("switch.example.com") == 1
+    assert lookups[0] == "switch.example.com"
+    assert lookups.count("switch.example.com") == 1
     assert session.base_url == f"https://127.0.0.1:{tls_switch['port']}/rest/openapi"
     assert tls_switch["sni"] == [None]
     session.close()
@@ -364,7 +368,7 @@ def test_connect_by_name_refuses_a_certificate_for_another_name(monkeypatch, tls
     session = OpenApiSession(
         "other.example.com", "rwa", "secret", port=tls_switch["port"], verify=tls_switch["ca"]
     )
-    with pytest.raises(ConnectionException, match="(?i)certificate|hostname"):
+    with pytest.raises(ConnectionException, match=r"(?i)certificate|hostname"):
         session.open()
     assert session.token is None
 
@@ -373,7 +377,8 @@ def test_connect_by_name_without_verify(monkeypatch, tls_switch):
     _resolve_to_localhost(monkeypatch)
     session = OpenApiSession("switch.example.com", "rwa", "secret", port=tls_switch["port"])
     session.open()
-    assert session.token == "t" and tls_switch["sni"] == [None]
+    assert session.token == "t"
+    assert tls_switch["sni"] == [None]
 
 
 def test_name_that_does_not_resolve(monkeypatch):
@@ -381,7 +386,7 @@ def test_name_that_does_not_resolve(monkeypatch):
         raise OSError("Name or service not known")
 
     monkeypatch.setattr(openapi.socket, "getaddrinfo", getaddrinfo)
-    with pytest.raises(ConnectionException, match="Cannot resolve nowhere.example.com"):
+    with pytest.raises(ConnectionException, match=r"Cannot resolve nowhere\.example\.com"):
         OpenApiSession("nowhere.example.com", "rwa", "secret").open()
 
 
@@ -533,7 +538,7 @@ def test_busy_switch_throttles_the_session(monkeypatch):
     monkeypatch.setattr(openapi.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(openapi.random, "uniform", lambda low, high: high)
     busy = FakeResponse(429, "Client generic API limit reached")
-    session, http = _session(
+    session, _ = _session(
         monkeypatch,
         [
             FakeResponse(200, {"token": "t"}),
@@ -548,7 +553,7 @@ def test_busy_switch_throttles_the_session(monkeypatch):
     assert pauses == [0.25, 0.5, 1.0]
     # a switch that stays busy: the error after the timeout (10 s), not before
     pauses.clear()
-    session, http = _session(
+    session, _ = _session(
         monkeypatch, [FakeResponse(200, {"token": "t"})] + [busy] * 20, timeout=10
     )
     session.open()
@@ -573,7 +578,7 @@ REFUSED_422 = {
 
 
 @pytest.mark.parametrize(
-    "status, body, error_code, message",
+    ("status", "body", "error_code", "message"),
     [
         (404, VRF_ERROR, 404, "VRF does not exist"),
         (404, GENERIC_404, 404, GENERIC_404["detail"]),
@@ -606,20 +611,26 @@ def test_statuses_of_the_login(monkeypatch):
     monkeypatch.setattr(openapi.time, "sleep", lambda seconds: None)
     wrong = FakeResponse(401, {"errorCode": 401, "errorMessage": "Invalid username or password"})
     session, http = _session(monkeypatch, [wrong])
-    with pytest.raises(ConnectionException, match="HTTP 401 Invalid username or password$"):
+    with pytest.raises(ConnectionException, match=r"HTTP 401 Invalid username or password$"):
         session.open()
     assert len(http.requests) == 1
     busy = FakeResponse(429, "Client generic API limit reached")
     session, http = _session(monkeypatch, [busy, busy, FakeResponse(200, {"token": "t"})])
     session.open()
-    assert session.token == "t" and len(http.requests) == 3
+    assert session.token == "t"
+    assert len(http.requests) == 3
     # a token the switch stops accepting: one new login, then the error
     session, http = _session(
         monkeypatch,
-        [FakeResponse(200, {"token": "t"}), FakeResponse(401), FakeResponse(200, {"token": "u"})]
-        + [FakeResponse(401)],
+        [
+            FakeResponse(200, {"token": "t"}),
+            FakeResponse(401),
+            FakeResponse(200, {"token": "u"}),
+            FakeResponse(401),
+        ],
     )
     session.open()
     with pytest.raises(openapi.OpenApiError) as exc:
         session.get("/v0/state/system")
-    assert exc.value.status == 401 and len(http.requests) == 4
+    assert exc.value.status == 401
+    assert len(http.requests) == 4

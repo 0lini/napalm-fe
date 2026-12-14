@@ -155,7 +155,7 @@ def test_host_names_use_the_type_the_switch_accepts():
 
 
 @pytest.mark.parametrize(
-    "destination, protocol, longer, expected",
+    ("destination", "protocol", "longer", "expected"),
     [
         ("10.3.0.1", "", False, ["10.3.0.0/30"]),  # VRF test, connected (brouter port)
         ("10.40.0.5", "static", False, ["10.40.0.0/24"]),

@@ -6,7 +6,7 @@ the hooks that fetch the data (``_facts``, ``_lldp_neighbors_detail``,
 """
 
 import ipaddress
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from napalm.base import NetworkDriver, models
 
@@ -22,7 +22,7 @@ class FEDriverBase(NetworkDriver):
         username: str,
         password: str,
         timeout: int = 60,
-        optional_args: Optional[Dict] = None,
+        optional_args: dict[str, Any] | None = None,
     ) -> None:
         self.hostname = hostname
         self.username = username
@@ -35,23 +35,23 @@ class FEDriverBase(NetworkDriver):
     # Hooks of the transports
     # ------------------------------------------------------------------
 
-    def _facts(self) -> Dict[str, Any]:
+    def _facts(self) -> dict[str, Any]:
         """The facts without ``interface_list``."""
         raise NotImplementedError
 
-    def _lldp_neighbors_detail(self) -> Dict[str, List[models.LLDPNeighborDetailDict]]:
+    def _lldp_neighbors_detail(self) -> dict[str, list[models.LLDPNeighborDetailDict]]:
         raise NotImplementedError
 
-    def _network_instances(self) -> Dict[str, models.NetworkInstanceDict]:
+    def _network_instances(self) -> dict[str, models.NetworkInstanceDict]:
         raise NotImplementedError
 
-    def _vist(self) -> Optional[Dict[str, Any]]:
+    def _vist(self) -> dict[str, Any] | None:
         """The vIST of the switch, ``None`` without a peer: ``system_id``,
         ``peer_system_id``, ``primary`` (split-BEB role), ``serial``,
         ``model``, ``mac``, ``state``, ``address`` and ``vlan`` of the peer."""
         raise NotImplementedError
 
-    def _routes(self) -> List[Dict[str, Any]]:
+    def _routes(self) -> list[dict[str, Any]]:
         """All routes of all VRFs: ``{"prefix": "<network>", **RouteDict}``."""
         raise NotImplementedError
 
@@ -64,9 +64,9 @@ class FEDriverBase(NetworkDriver):
 
         ``interface_list`` holds the interfaces of ``get_interfaces``.
         """
-        return {**self._facts(), "interface_list": list(self.get_interfaces())}  # type: ignore[typeddict-item]
+        return {**self._facts(), "interface_list": list(self.get_interfaces())}
 
-    def get_lldp_neighbors(self) -> Dict[str, List[models.LLDPNeighborDict]]:
+    def get_lldp_neighbors(self) -> dict[str, list[models.LLDPNeighborDict]]:
         """Return LLDP neighbors (the system name, or the chassis ID without one)."""
         return {
             port: [
@@ -86,7 +86,7 @@ class FEDriverBase(NetworkDriver):
             detail = {port: n for port, n in detail.items() if port == interface}
         return detail
 
-    def get_network_instances(self, name: str = "") -> Dict[str, models.NetworkInstanceDict]:
+    def get_network_instances(self, name: str = "") -> dict[str, models.NetworkInstanceDict]:
         """Return the VRFs and their IP interfaces (names of ``get_interfaces_ip``).
 
         ``GlobalRouter`` (VRF 0) is the ``DEFAULT_INSTANCE``, every other VRF
@@ -95,7 +95,7 @@ class FEDriverBase(NetworkDriver):
         result = self._network_instances()
         return {k: v for k, v in result.items() if k == name} if name else result
 
-    def get_chassis_members(self) -> Optional[Dict[str, Any]]:
+    def get_chassis_members(self) -> dict[str, Any] | None:
         """Return the switch's own entry in its vIST pair (NetBox discovery),
         ``None`` without a vIST peer.
 
@@ -132,19 +132,19 @@ class FEDriverBase(NetworkDriver):
 
     def get_route_to(
         self, destination: str = "", protocol: str = "", longer: bool = False
-    ) -> Dict[str, models.RouteDict]:
+    ) -> dict[str, models.RouteDict]:
         """Return the routes to ``destination`` from the routing tables of all VRFs.
 
         Without ``longer`` the most specific matching prefixes of each VRF,
         with ``longer`` every prefix within ``destination``. ``protocol``
         filters by protocol (``connected``, ``static``, ``bgp``, ...).
         """
-        return select_routes(self._routes(), destination, protocol, longer)  # type: ignore[return-value]
+        return select_routes(self._routes(), destination, protocol, longer)
 
 
 def select_routes(
-    routes: List[Dict[str, Any]], destination: str, protocol: str = "", longer: bool = False
-) -> Dict[str, List[models.RouteDict]]:
+    routes: list[dict[str, Any]], destination: str, protocol: str = "", longer: bool = False
+) -> dict[str, list[models.RouteDict]]:
     """NAPALM ``get_route_to`` from ``{"prefix": ..., **RouteDict}`` entries.
 
     Without ``longer`` the most specific prefixes containing ``destination``
@@ -163,13 +163,13 @@ def select_routes(
                 continue
         matches.append((network, route))
     if target is not None and not longer:
-        best: Dict[str, int] = {}  # longest match per VRF
+        best: dict[str, int] = {}  # longest match per VRF
         for network, route in matches:
             vrf = route["routing_table"]
             best[vrf] = max(best.get(vrf, 0), network.prefixlen)
         matches = [m for m in matches if m[0].prefixlen == best[m[1]["routing_table"]]]
-    result: Dict[str, List[models.RouteDict]] = {}
+    result: dict[str, list[models.RouteDict]] = {}
     for network, route in matches:
         entry = {k: v for k, v in route.items() if k != "prefix"}
-        result.setdefault(str(network), []).append(entry)  # type: ignore[arg-type]
+        result.setdefault(str(network), []).append(entry)
     return result
