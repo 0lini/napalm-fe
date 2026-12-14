@@ -1,0 +1,34 @@
+{
+    "members": {
+        "null": {
+            "airflow": "rear-to-front",
+            "bays": [
+                {
+                    "module": {
+                        "airflow": "front-to-rear",
+                        "description": "",
+                        "model": "XN-ACPWR-1100W-FB",
+                        "serial": "",
+                        "sub_bays": [],
+                        "type": "psu"
+                    },
+                    "name": "Ps#1",
+                    "position": "1"
+                },
+                {
+                    "module": {
+                        "airflow": "front-to-rear",
+                        "description": "",
+                        "model": "XN-ACPWR-1100W-FB",
+                        "serial": "",
+                        "sub_bays": [],
+                        "type": "psu"
+                    },
+                    "name": "Ps#2",
+                    "position": "2"
+                }
+            ],
+            "interfaces_by_bay": {}
+        }
+    }
+}

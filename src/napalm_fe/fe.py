@@ -274,8 +274,12 @@ class FEDriver(CliGetters, FEDriverBase):
     # ------------------------------------------------------------------
 
     def get_interfaces_lag(self) -> Dict[str, str]:
-        """Return ``{member port: "MLT-<id>"}`` from the operational MLT state."""
-        return openapi_parsers.interfaces_lag(self._api_get("/v0/state/lag"))
+        """Return ``{member port: "MLT-<id>"}``: the configured members of each
+        MLT and those of the operational state (an LACP MLT without a partner
+        has no members in the state)."""
+        return openapi_parsers.interfaces_lag(
+            self._api_get("/v0/configuration/lag") + self._api_get("/v0/state/lag")
+        )
 
     def get_interfaces_vlans(self) -> Dict[str, Dict]:
         """Return the 802.1Q mode of each port / MLT (members of an MLT are left

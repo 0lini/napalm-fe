@@ -1,0 +1,28 @@
+[
+    {
+        "delay": 0.0,
+        "hostpoll": -1,
+        "jitter": 0.0,
+        "offset": 0.0,
+        "reachability": 0,
+        "referenceid": "",
+        "remote": "192.0.2.10",
+        "stratum": 16,
+        "synchronized": false,
+        "type": "",
+        "when": ""
+    },
+    {
+        "delay": -1.0,
+        "hostpoll": -1,
+        "jitter": -1.0,
+        "offset": -1.0,
+        "reachability": -1,
+        "referenceid": "",
+        "remote": "0.aerohive.pool.ntp.org",
+        "stratum": -1,
+        "synchronized": false,
+        "type": "",
+        "when": ""
+    }
+]

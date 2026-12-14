@@ -1,0 +1,43 @@
+{
+    "global": {
+        "65001": [
+            {
+                "accepted_prefix_count": 7,
+                "active_prefix_count": -1,
+                "advertised_prefix_count": 2,
+                "configured_holdtime": 180,
+                "configured_keepalive": 60,
+                "connection_state": "Established",
+                "export_policy": "",
+                "flap_count": -1,
+                "holdtime": 180,
+                "import_policy": "",
+                "input_messages": -1,
+                "input_updates": -1,
+                "keepalive": 60,
+                "last_event": "",
+                "local_address": "",
+                "local_address_configured": false,
+                "local_as": 65002,
+                "local_as_prepend": false,
+                "local_port": -1,
+                "messages_queued_out": -1,
+                "multihop": false,
+                "multipath": false,
+                "output_messages": -1,
+                "output_updates": -1,
+                "previous_connection_state": "",
+                "received_prefix_count": -1,
+                "remote_address": "192.0.2.1",
+                "remote_as": 65001,
+                "remote_port": -1,
+                "remove_private_as": false,
+                "router_id": "55.153.1.0",
+                "routing_table": "global",
+                "suppress_4byte_as": false,
+                "suppressed_prefix_count": -1,
+                "up": true
+            }
+        ]
+    }
+}

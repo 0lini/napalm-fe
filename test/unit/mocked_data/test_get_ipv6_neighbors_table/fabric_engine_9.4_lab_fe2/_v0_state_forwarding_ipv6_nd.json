@@ -1,0 +1,29 @@
+[
+ {
+  "ipv6NdList": [
+   {
+    "interfaceType": "VLAN",
+    "interfaceName": "10",
+    "ipAddress": "2001:db8:10:0:0:0:0:2",
+    "lastUpdatedTime": 81,
+    "nbrType": "LOCAL",
+    "nbrDetectionState": "REACHABLE",
+    "physicalAddress": "0c:55:37:99:01:02",
+    "port": "cpp",
+    "tunnel": "00:00:00:00:00:00"
+   },
+   {
+    "interfaceType": "VLAN",
+    "interfaceName": "10",
+    "ipAddress": "fe80:0:0:0:e55:37ff:fe99:102",
+    "lastUpdatedTime": 81,
+    "nbrType": "LOCAL",
+    "nbrDetectionState": "REACHABLE",
+    "physicalAddress": "0c:55:37:99:01:02",
+    "port": "cpp",
+    "tunnel": "00:00:00:00:00:00"
+   }
+  ],
+  "vrName": "GlobalRouter"
+ }
+]

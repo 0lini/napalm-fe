@@ -1,0 +1,23 @@
+{
+ "addresses": [
+  {
+   "address": "10.0.2.15",
+   "ipAddressType": "IPv4",
+   "maskLength": 24
+  },
+  {
+   "address": "169.254.153.1",
+   "ipAddressType": "IPv4",
+   "maskLength": 16
+  },
+  {
+   "address": "fe80:0:0:0:e55:37ff:fe99:81",
+   "ipAddressType": "IPv6",
+   "maskLength": 10
+  }
+ ],
+ "dhcpClient": "CYCLE",
+ "enabled": true,
+ "mode": "OOB",
+ "vlanId": 4048
+}

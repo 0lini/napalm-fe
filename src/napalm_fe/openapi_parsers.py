@@ -812,7 +812,8 @@ def vist(peers: List[Dict], system: Dict) -> Optional[Dict[str, Any]]:
 
 
 def interfaces_lag(lags: List[Dict]) -> Dict[str, str]:
-    """``state/lag`` -> ``{member port: "MLT-<id>"}`` (NetBox discovery)."""
+    """``configuration/lag`` and ``state/lag`` entries -> ``{member port:
+    "MLT-<id>"}`` (NetBox discovery)."""
     return {
         port_name(port): lag_name(lag["lagId"])
         for lag in lags

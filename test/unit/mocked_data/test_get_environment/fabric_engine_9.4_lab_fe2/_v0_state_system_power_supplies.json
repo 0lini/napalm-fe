@@ -1,0 +1,38 @@
+[
+ {
+  "airFlowDirection": "FRONT_TO_BACK",
+  "capacity": 1100.0,
+  "inputCurrent": 0.0,
+  "inputVoltage": 0.0,
+  "modelName": "XN-ACPWR-1100W-FB",
+  "operStatus": "OK",
+  "outputCurrent": 0.0,
+  "outputPower": 0.0,
+  "outputVoltage": 0.0,
+  "partNumber": "801099-00",
+  "powerMeasurementCapability": true,
+  "revision": "02",
+  "serialNumber": "",
+  "slot": 1,
+  "unit": 1,
+  "unitType": "MODULAR"
+ },
+ {
+  "airFlowDirection": "FRONT_TO_BACK",
+  "capacity": 1100.0,
+  "inputCurrent": 0.0,
+  "inputVoltage": 0.0,
+  "modelName": "XN-ACPWR-1100W-FB",
+  "operStatus": "OK",
+  "outputCurrent": 0.0,
+  "outputPower": 0.0,
+  "outputVoltage": 0.0,
+  "partNumber": "801099-00",
+  "powerMeasurementCapability": true,
+  "revision": "02",
+  "serialNumber": "",
+  "slot": 1,
+  "unit": 2,
+  "unitType": "MODULAR"
+ }
+]

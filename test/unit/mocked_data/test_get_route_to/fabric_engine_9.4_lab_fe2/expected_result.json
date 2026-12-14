@@ -1,0 +1,17 @@
+{
+    "1.0.4.0/24": [
+        {
+            "age": 0,
+            "current_active": true,
+            "inactive_reason": "",
+            "last_active": false,
+            "next_hop": "192.0.2.10",
+            "outgoing_interface": "Vlan10",
+            "preference": 45,
+            "protocol": "bgp",
+            "protocol_attributes": {},
+            "routing_table": "GlobalRouter",
+            "selected_next_hop": true
+        }
+    ]
+}

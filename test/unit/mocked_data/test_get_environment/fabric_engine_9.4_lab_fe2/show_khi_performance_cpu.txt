@@ -1,0 +1,4 @@
+    Slot:1   
+         Current utilization: 2   
+         5-minute average utilization: 3   
+         5-minute high water mark: 7  (12/14/26 17:05:54)

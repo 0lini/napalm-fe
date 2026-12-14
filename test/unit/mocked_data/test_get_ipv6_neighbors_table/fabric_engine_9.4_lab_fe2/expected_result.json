@@ -1,0 +1,16 @@
+[
+    {
+        "age": -1.0,
+        "interface": "Vlan10",
+        "ip": "2001:db8:10::2",
+        "mac": "0C:55:37:99:01:02",
+        "state": "REACHABLE"
+    },
+    {
+        "age": -1.0,
+        "interface": "Vlan10",
+        "ip": "fe80::e55:37ff:fe99:102",
+        "mac": "0C:55:37:99:01:02",
+        "state": "REACHABLE"
+    }
+]

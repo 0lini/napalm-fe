@@ -1,0 +1,68 @@
+{
+    "cpu": {
+        "1": {
+            "%usage": 2.0
+        }
+    },
+    "fans": {
+        "Slot 1 Tray 1 Fan 1": {
+            "status": true
+        },
+        "Slot 1 Tray 1 Fan 2": {
+            "status": true
+        }
+    },
+    "memory": {
+        "available_ram": 2076897280,
+        "used_ram": 1443485696
+    },
+    "power": {
+        "Slot 1 Unit 1": {
+            "capacity": 1100.0,
+            "output": 0.0,
+            "status": true
+        },
+        "Slot 1 Unit 2": {
+            "capacity": 1100.0,
+            "output": 0.0,
+            "status": true
+        }
+    },
+    "temperature": {
+        "Sensor 1": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        },
+        "Sensor 2": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        },
+        "Sensor 3": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        },
+        "Sensor 4": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        },
+        "Sensor 5": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        },
+        "Sensor 6": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        },
+        "Sensor 7": {
+            "is_alert": false,
+            "is_critical": false,
+            "temperature": 0.0
+        }
+    }
+}

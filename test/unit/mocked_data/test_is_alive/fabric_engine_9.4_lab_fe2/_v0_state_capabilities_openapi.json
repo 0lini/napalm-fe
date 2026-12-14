@@ -1,0 +1,4 @@
+{
+ "appMaxRequestCount": 7,
+ "perClientMaxRequestCount": 3
+}

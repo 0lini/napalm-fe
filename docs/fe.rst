@@ -247,7 +247,10 @@ installed NAPALM community drivers; use the driver ``fe``. Besides NAPALM's
 getters it calls optional ones when a driver has them, and ``fe`` has these
 five:
 
-* ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}`` (``v0/state/lag``)
+* ``get_interfaces_lag()`` - ``{"1/1": "MLT-1", ...}``: the configured
+  members of each MLT and those of the operational state, so the ports of an
+  LACP MLT are listed while it has no partner (``v0/configuration/lag``,
+  ``v0/state/lag``)
 * ``get_interfaces_vlans()`` - 802.1Q mode per port / MLT:
   ``{"1/5": {"mode": "access", "tagged": [], "untagged": 10}, "MLT-1":
   {"mode": "trunk", "tagged": [10, 20], "untagged": None}, "1/3": {"mode":

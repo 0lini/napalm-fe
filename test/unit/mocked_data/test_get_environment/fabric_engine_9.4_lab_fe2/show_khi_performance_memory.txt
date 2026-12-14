@@ -1,0 +1,14 @@
+    Slot:1   
+         Used: 1409654 (KB)
+         Free: 618566 (KB)
+         Current utilization: 69 %
+         5-minute average utilization: 69 %
+         5-minute high water mark: 69 (%) 
+         10-minute average utilization: 69 %
+         10-minute high water mark: 69 (%) 
+         1-Hour average utilization: 0 %
+         1-Day average utilization: 0 %
+         1-Month average utilization: 0 %
+         1-Year average utilization: 0 %
+
+SMLT socket buffer memory usage 0 KB on 0 blocks

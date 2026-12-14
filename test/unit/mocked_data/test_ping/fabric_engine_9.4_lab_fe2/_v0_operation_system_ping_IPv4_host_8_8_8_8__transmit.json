@@ -1,0 +1,53 @@
+{
+ "icmpPackets": [
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 0,
+   "roundtripTime": 1.611
+  },
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 1,
+   "roundtripTime": 1.038
+  },
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 2,
+   "roundtripTime": 1.211
+  },
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 3,
+   "roundtripTime": 1.134
+  },
+  {
+   "bytesReceived": 100,
+   "host": {
+    "address": "8.8.8.8",
+    "hostType": "IPv4"
+   },
+   "icmpSequence": 4,
+   "roundtripTime": 0.985
+  }
+ ],
+ "isTimeout": false,
+ "packetLoss": "0%",
+ "packetsReceived": 5,
+ "packetsTransmitted": 5
+}

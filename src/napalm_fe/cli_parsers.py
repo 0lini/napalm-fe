@@ -177,50 +177,6 @@ def header_columns(header: List[str], tolerance: int = 3) -> List[str]:
     return ["_".join(words).upper() for _, words in columns]
 
 
-def _rows_of(output: str, title: str) -> List[str]:
-    """Rows of the tables titled ``title``; all rows if no table has a title."""
-    tables = list(iter_tables(output))
-    if any(t[0] for t in tables):
-        tables = [t for t in tables if t[0].lower() == title.lower()]
-    return [row for _, _, data in tables for row in data]
-
-
-def _split_port(port: str) -> Tuple[str, int]:
-    prefix, _, last = port.rpartition("/")
-    return prefix, int(last)
-
-
-def expand_port_list(ports: str) -> List[str]:
-    """Expand a Fabric Engine port list into individual ports.
-
-    ``"1/1-1/3,1/5,1/49/1-1/49/2"`` ->
-    ``["1/1", "1/2", "1/3", "1/5", "1/49/1", "1/49/2"]``
-    """
-    result: List[str] = []
-    ports = ports.strip()
-    if not ports or ports in ("-", "none", "N/A"):
-        return result
-    for item in ports.split(","):
-        item = item.strip()
-        if not item:
-            continue
-        if "-" in item:
-            start, end = (x.strip() for x in item.split("-", 1))
-            try:
-                start_prefix, start_num = _split_port(start)
-                end_prefix, end_num = _split_port(end)
-            except ValueError:
-                result.append(item)
-                continue
-            if start_prefix != end_prefix or end_num < start_num:
-                result.extend([start, end])
-                continue
-            result.extend(f"{start_prefix}/{num}" for num in range(start_num, end_num + 1))
-        else:
-            result.append(item)
-    return result
-
-
 def _to_int(value: str, default: int = -1) -> int:
     try:
         return int(value)
@@ -231,36 +187,6 @@ def _to_int(value: str, default: int = -1) -> int:
 # --------------------------------------------------------------------------
 # Command specific parsers
 # --------------------------------------------------------------------------
-
-
-def parse_mlt(output: str) -> Dict[int, Dict]:
-    """Parse the ``Mlt Info`` table of ``show mlt``.
-
-    Columns: MLTID, IFINDEX, NAME, PORT TYPE, MLT ADMIN, MLT CURRENT, PORT
-    MEMBERS, ORIGIN, VLAN IDS. Names may contain spaces, members and VLAN IDs
-    may be empty, so the row is split at the port type (``trunk`` /
-    ``access``). Returns ``{mlt id: {"name", "type", "members": [ports],
-    "vlans": [vlan ids]}}``.
-    """
-    result: Dict[int, Dict] = {}
-    for row in _rows_of(output, "Mlt Info"):
-        match = re.match(r"^(\d+)\s+\d+\s+(.*?)\s+(trunk|access)\s+\S+\s+\S+\s*(.*)$", row.strip())
-        if not match:
-            continue
-        rest = match.group(4).split()
-        members = rest.pop(0) if rest and re.match(r"^\d+/\d+", rest[0]) else ""
-        result[int(match.group(1))] = {
-            "name": match.group(2).strip(),
-            "type": match.group(3),
-            "members": expand_port_list(members),
-            "vlans": [int(v) for v in rest[1:] if v.isdigit()],
-        }
-    return result
-
-
-def mlt_members(mlts: Dict[int, Dict]) -> Dict[str, str]:
-    """``parse_mlt`` -> ``{member port: "MLT-<id>"}``."""
-    return {port: f"MLT-{mlt_id}" for mlt_id, mlt in mlts.items() for port in mlt["members"]}
 
 
 def parse_interface_counters(output: str) -> Dict[str, Dict[str, int]]:
@@ -558,80 +484,6 @@ def parse_bgp_config(running_config: str) -> Dict:
         if remote:
             neighbors[remote.group(1)] = {"remote_as": int(remote.group(2))}
     return {"local_as": local_as, "neighbors": neighbors}
-
-
-def _vlan_list(value: str) -> List[int]:
-    """``10,20,30-32`` -> ``[10, 20, 30, 31, 32]`` (``0`` / ``-``: none)."""
-    vlans: List[int] = []
-    for item in value.split(","):
-        low, _, high = item.strip().partition("-")
-        if low.isdigit() and (not high or high.isdigit()):
-            vlans.extend(range(int(low), int(high or low) + 1))
-    return [v for v in vlans if 1 <= v <= 4094]
-
-
-def parse_port_vlans(output: str) -> Dict[str, Dict]:
-    """The ``Port Vlans`` table of ``show interfaces gigabitEthernet``.
-
-    Columns (9.4): PORT NUM, TAGGING, DISCARD TAGFRAM, DISCARD UNTAGFRAM,
-    DEFAULT VLANID, VLAN IDS, PORT TYPE, UNTAG DEFVLAN, DYNAMIC VLANS, UNTAG
-    VLANS, FA/Flex UNI. Returns ``{port: {"tagging": bool, "default_vlan":
-    int, "vlans": [ids], "untag_default": bool}}``.
-    """
-    result: Dict[str, Dict] = {}
-    for row in _rows_of(output, "Port Vlans"):
-        tokens = row.split()
-        if len(tokens) < 8 or not re.match(r"^\d+/\d+", tokens[0]):
-            continue
-        result[tokens[0]] = {
-            "tagging": tokens[1] == "enable",
-            "default_vlan": _to_int(tokens[4], 0),
-            "vlans": _vlan_list(tokens[5]),
-            "untag_default": tokens[7] == "enable",
-        }
-    return result
-
-
-def interfaces_vlans(
-    port_vlans: Dict[str, Dict], mlts: Dict[int, Dict], brouter_ports: List[str]
-) -> Dict[str, Dict]:
-    """802.1Q mode per port / MLT (NetBox discovery), from ``parse_port_vlans``,
-    ``parse_mlt`` and the brouter ports.
-
-    A port with tagging is a trunk (tagged = its VLANs; untagged = the
-    default VLAN if ``untag-port-default-vlan`` is enabled), without tagging
-    an access port of its default VLAN. Brouter ports are ``routed``. MLT
-    members are left out; an MLT is a trunk of its VLANs (``show mlt`` has no
-    untagged VLAN) or an access MLT of its only VLAN. Ports without a VLAN
-    are left out.
-    """
-    members = mlt_members(mlts)
-    result: Dict[str, Dict] = {}
-    for port, settings in port_vlans.items():
-        if port in members:
-            continue
-        native = settings["default_vlan"] or None
-        if port in brouter_ports:
-            result[port] = {"mode": "routed", "tagged": [], "untagged": None}
-        elif settings["tagging"]:
-            untagged = native if settings["untag_default"] else None
-            result[port] = {
-                "mode": "trunk",
-                "tagged": sorted(v for v in settings["vlans"] if v != untagged),
-                "untagged": untagged,
-            }
-        elif native:
-            result[port] = {"mode": "access", "tagged": [], "untagged": native}
-    for mlt_id, mlt in mlts.items():
-        if mlt["type"] == "trunk":
-            result[f"MLT-{mlt_id}"] = {
-                "mode": "trunk",
-                "tagged": sorted(mlt["vlans"]),
-                "untagged": None,
-            }
-        elif mlt["vlans"]:
-            result[f"MLT-{mlt_id}"] = {"mode": "access", "tagged": [], "untagged": mlt["vlans"][0]}
-    return result
 
 
 def parse_boot_config_choice(output: str) -> Dict[str, str]:

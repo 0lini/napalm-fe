@@ -97,9 +97,12 @@ Tests:
   mocked responses in `test/unit/mocked_data/<test>/<case>/` (one JSON file
   per API request or one text file per CLI command, plus
   `expected_result.json`); all cases are real, anonymised responses.
-- `test_openapi.py`, `test_operations.py` and `test_discovery.py` are unit
-  tests for the transport, ping / traceroute / routes and the NetBox
-  discovery getters.
+- `test_replay.py` runs the same suite with the real driver against a local
+  HTTPS server that replays those responses as the switch sends them, and
+  refuses every request that is not a read.
+- `test_openapi.py`, `test_operations.py`, `test_cli_getters.py` and
+  `test_discovery.py` are unit tests for the transport, ping / traceroute /
+  routes, the getters that read CLI text and the NetBox discovery getters.
 
 Releases: bump `version` in `pyproject.toml`, update `CHANGELOG.md`, push a tag
 `v<version>`; the release workflow tests, builds and publishes to PyPI.

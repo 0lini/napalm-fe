@@ -62,7 +62,7 @@ in commit `bc227b3`; it does not describe this tree.
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
 | `src/napalm_fe/cli_getters.py` | `CliGetters` (mixin): the getters that read CLI text, `cli()`, `get_config` |
 | `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output |
-| `test/unit/` | `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header; a request without a file is answered 404), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has |
+| `test/unit/` | `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header; a request without a file is answered 404), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has; `test_replay.py` runs NAPALM's suite with the real driver and session against a local HTTPS server that replays `mocked_data` in the switch's wire format and answers 403 to anything that is not a read (GET, token, ping / traceroute, `show` / `more`) |
 | `docs/fe.rst` | User docs in the format of NAPALM's `docs/support/<driver>.rst`; keep in sync with the code |
 
 ## Commands
@@ -585,6 +585,15 @@ there (never in git).
   `peerIdentifier`, `peerIpAddress`, `smltSplitBeb`, `chkptState: DOWN`),
   `configuration/mlag/peers` (`peerSysId`, `virtualBmac`, `vistVlanId`).
   Neither has the peer's serial number or model.
+- `get_interfaces_lag` (2026-12-14): `state/lag` has no `memberPorts` for
+  an LACP MLT without a partner (fe2's `srv1-bond`, 1/9-1/10: srv1's bond
+  never comes up on the VM), `configuration/lag` has them. The getter read
+  only the state, so NetBox got these ports without LAG and without VLANs
+  (`get_interfaces_vlans` leaves MLT members out by the configuration). It
+  now reads both. Found by capturing fe2 for the getters that only had an
+  fe1 case (`fabric_engine_9.4_lab_fe2`, 23 tests, the lab's baseline
+  configuration - `test_get_interfaces` / `test_get_l2vpns` of that name
+  are older and have the UNI test).
 - Both labs can run at once (2026-12-10). GNS3 gives console ports in the
   order nodes start, across projects: `lab_init.py` had 5000 / 5003 fixed
   and typed its logins into the other project's fe1 console (three failed
