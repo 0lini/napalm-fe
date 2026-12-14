@@ -18,6 +18,19 @@ from napalm.base.helpers import sanitize_configs
 
 from napalm_fe import cli_parsers as parsers
 
+# Output that shows that the CLI rejected a command. Fabric Engine 9.4 also
+# reports errors as e.g. "Error: The VRF Name entered does not correspond to
+# any VRF" (no "%"), sometimes after a BEL. The match runs to the end of the
+# line, so that an exception carries the switch's message.
+CLI_ERROR_RE = re.compile(
+    r"(?:% (?:Invalid input|Incomplete command|Ambiguous command|Unrecognized command"
+    r"|Cannot |Error)|^[ \t\x07]*Error[ \t]*:).*$",
+    re.M,
+)
+
+# Commands that ask for a password interactively; ``_cli`` refuses them.
+PASSWORD_LINE_RE = re.compile(r"^\s*(?:username\b|cli\s+password\b|password\s+create-user\b)", re.I)
+
 # Filters for get_config(sanitized=True). They only match within a line
 # ([ \t] instead of \s) so that they never swallow the following line.
 SANITIZE_FILTERS = {

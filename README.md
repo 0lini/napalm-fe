@@ -11,10 +11,9 @@ CPU / memory / temperature, BGP, NTP state, the configuration as text). It
 needs Fabric Engine 9.3.1 or later with `openapi local-mgmt enable`; before
 9.4.2 a **Premier license**.
 
-A switch can be addressed by name or address. **Configuration management**
-(merge, replace, rollback, commit confirm) works over SSH - the driver opens
-an SSH session for it. Tested on Fabric Engine 9.4.0.0 (GNS3 VMs). Details in
-[docs/fe.rst](docs/fe.rst).
+A switch can be addressed by name or address. The driver only reads: it has
+no configuration management and opens no SSH session. Tested on Fabric Engine
+9.4.0.0 (GNS3 VMs). Details in [docs/fe.rst](docs/fe.rst).
 
 > **Status: beta.** The getters are tested against real API responses and CLI
 > output (see `test/unit/mocked_data/`). If a
@@ -50,11 +49,6 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 | `port`       | `9443`  | TCP port of the OpenAPI |
 | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
 | `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
-| `ssh_port`, `secret`, `key_file`, ... | `22` | SSH session of the configuration management |
-| `allow_reboot` | `False` | Allow replace, `rollback()` and `revert_in` (they reboot) |
-| `save_config` | `True` | Save after a merge |
-| `reboot_timeout` | `1200` | Seconds to wait for the switch after a reboot |
-| `candidate_cfg`, `rollback_cfg` | `napalm_candidate.cfg`, `napalm_rollback.cfg` | Files in `dest_file_system` (`/intflash`) |
 
 ## Support matrix
 
@@ -67,26 +61,9 @@ and IP interfaces), `get_interfaces_ip`, `get_interfaces_counters`,
 `get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_optics`,
 `get_config`, `cli`, `is_alive`; `ping` and `traceroute`.
 
-Configuration management: `load_merge_candidate`,
-`load_replace_candidate`, `compare_config`, `commit_config` (with
-`revert_in`), `confirm_commit`, `has_pending_commit`, `discard_config`,
-`rollback`. A replace reboots the switch (Fabric Engine cannot replace the
-running configuration) and needs `allow_reboot=True`:
-
-```python
-with driver("192.0.2.10", "admin", "secret", optional_args={"allow_reboot": True}) as device:
-    device.load_replace_candidate(filename="new.cfg")  # SCP upload
-    print(device.compare_config())
-    device.commit_config()  # boots the candidate, waits, saves it
-```
-
-The candidate becomes the primary boot configuration and the configuration
-before the commit the backup, so a candidate the switch rejects falls back to
-the old configuration (the driver raises `ReplaceConfigException`). Details in
-[docs/fe.rst](docs/fe.rst#configuration-management).
-
-Not implemented: `get_ntp_peers` (Fabric Engine has NTP servers only),
-probes, firewall policies.
+Not implemented: configuration management (`load_merge_candidate`,
+`load_replace_candidate`, `commit_config`, `rollback`, ...), `get_ntp_peers`
+(Fabric Engine has NTP servers only), probes, firewall policies.
 
 **NetBox discovery** (orb-agent and Diode): the driver also has the agent's
 optional `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` (power
@@ -120,11 +97,9 @@ Tests:
   mocked responses in `test/unit/mocked_data/<test>/<case>/` (one JSON file
   per API request or one text file per CLI command, plus
   `expected_result.json`); all cases are real, anonymised responses.
-- `test_openapi.py`, `test_operations.py`, `test_discovery.py`,
-  `test_config.py` and `test_file_transfer.py` are unit tests for the
-  transports, ping / traceroute / routes, the NetBox discovery getters and the
-  configuration management (a fake CLI session with the switch's real
-  answers).
+- `test_openapi.py`, `test_operations.py` and `test_discovery.py` are unit
+  tests for the transport, ping / traceroute / routes and the NetBox
+  discovery getters.
 
 Releases: bump `version` in `pyproject.toml`, update `CHANGELOG.md`, push a tag
 `v<version>`; the release workflow tests, builds and publishes to PyPI.

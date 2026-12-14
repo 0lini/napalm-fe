@@ -2,8 +2,7 @@
 
 Names, filters and the selection of routes live here; the driver implements
 the hooks that fetch the data (``_facts``, ``_lldp_neighbors_detail``,
-``_network_instances``, ``_routes``, ``_vist``). Configuration management
-(``config.ConfigManagement``) works over SSH.
+``_network_instances``, ``_routes``, ``_vist``).
 """
 
 import ipaddress
@@ -11,11 +10,9 @@ from typing import Any, Dict, List, Optional
 
 from napalm.base import NetworkDriver, models
 
-from napalm_fe.config import ConfigManagement
 
-
-class FEDriverBase(ConfigManagement, NetworkDriver):
-    """Getters and configuration management of the Fabric Engine driver."""
+class FEDriverBase(NetworkDriver):
+    """Getters of the Fabric Engine driver."""
 
     platform = "fe"
 
@@ -33,7 +30,6 @@ class FEDriverBase(ConfigManagement, NetworkDriver):
         self.timeout = timeout
         self.optional_args = optional_args or {}
         self.profile = [self.platform]
-        self._init_config()
 
     # ------------------------------------------------------------------
     # Hooks of the transports

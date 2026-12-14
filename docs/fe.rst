@@ -2,8 +2,8 @@ Extreme Fabric Engine
 ---------------------
 
 Caveats of the community driver ``fe`` for Extreme Networks Fabric Engine
-(formerly VOSS). Its getters use the switch's OpenAPI; SSH is only used for
-configuration management.
+(formerly VOSS). It uses the switch's OpenAPI only: it reads, has no
+configuration management and opens no SSH session.
 
 
 Minimum Version
@@ -15,8 +15,7 @@ for the license of the image). From 9.4.2 the API needs no license; before
 that a Premier (or Pilot / Extreme Platform ONE) license.
 
 Tested: Fabric Engine 9.4.0.0 (GNS3 VMs of Extreme, 2026-12-05): NAPALM's
-getter suite against two switches and the configuration management;
-hardware not tested.
+getter suite against two switches; hardware not tested.
 
 
 Prerequisites
@@ -35,8 +34,7 @@ The driver gets a token (``POST /v0/operation/auth-token/:generate``,
 valid 24 hours) on ``open()`` and renews it once when it expires. It reads
 JSON from the API's GET endpoints, uses its ping / traceroute operations,
 and sends ``show`` commands through its CLI operation for what the API has
-no endpoint for. Configuration management uses an SSH session, opened on first
-use (`Configuration management`_).
+no endpoint for.
 
 
 Optional arguments
@@ -44,8 +42,6 @@ __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
 * :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``). The OpenAPI server has a certificate of its own, generated when the API is first enabled: self-signed, without the switch's name in it (subject ``CommonNameOrHostname``, no subject alternative name). It never passes the check, and Fabric Engine 9.4.0 has no supported way to give the API another one (the switch's certificate store is not used for it). With a certificate that names the switch (or its address) and is issued by the CA in ``ssl_verify``, the check works; Python 3.13 and later also require the certificate to carry an authority key identifier.
-* :code:`ssh_port` (default ``22``) and Netmiko's arguments (``secret``, ``key_file``, ...) - the SSH session of the configuration management.
-* the options of the configuration management, see `Configuration management`_.
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
 
@@ -236,60 +232,11 @@ _____________
 Configuration management
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Over SSH (the driver opens the session on first use; SCP for the upload). Files in ``dest_file_system`` (default ``/intflash``):
-``candidate_cfg`` (``napalm_candidate.cfg``) and ``rollback_cfg``
-(``napalm_rollback.cfg``). Every commit first saves the running
-configuration to ``rollback_cfg``.
-
-Options: :code:`allow_reboot` (default ``False``) - replace, ``rollback()``
-and ``revert_in`` reboot the switch and are refused without it;
-:code:`save_config` (``True``) - save after a merge; :code:`reboot_timeout`
-(1200 s) - how long to wait for the switch after a reboot.
-
-* **Merge** (``load_merge_candidate``): the lines that change something
-  (what ``compare_config`` shows) are sent in configuration mode - Fabric
-  Engine rejects some lines that are already configured (``ip vrf test vrfid
-  1``: ``Error: VRF ID already exists``). The lines around a complete
-  configuration (``enable``, ``config terminal``, ``end``) are dropped, so
-  the output of ``get_config`` can be loaded. The first line the switch
-  rejects stops the merge
-  (``MergeConfigException`` with the switch's message, e.g. ``Error: The
-  specified Vlan name has been used.``); the lines before it stay applied
-  (not saved). ``compare_config`` shows only lines that would change
-  something. Lines that ask for a password (``username ...``, ``cli password
-  ...``) are refused.
-* **Replace** (``load_replace_candidate``): the file is uploaded with SCP
-  (checked by size and MD5); ``config terminal`` / ``end`` are added if
-  missing. ``commit_config`` sets ``boot config choice primary config-file``
-  to the candidate and ``backup-config-file`` to ``rollback_cfg``, reboots
-  (``reset -y``) and waits for the switch. Fabric Engine checks the whole
-  file before it applies it: a candidate with an error is not applied at
-  all, the switch boots the backup file instead. The driver reads from the
-  log which file the switch booted (``Booted with PRIMARY [BACKUP] boot
-  config source``), sets the boot config choice back and saves the new
-  running configuration to the primary config file - or raises
-  ``ReplaceConfigException`` if the candidate was not booted (the switch then
-  runs the configuration from before the commit). A rejected candidate stays
-  on the switch until ``discard_config()``.
-* **rollback()**: boots ``rollback_cfg`` the same way and saves it.
-* **Commit confirm** (``revert_in``, whole minutes, up to 9 days 23:59):
-  the configuration before the commit is saved to the primary config file
-  and ``reset -in`` is scheduled - for a replace after the reboot into the
-  candidate. Unless ``confirm_commit()`` cancels it in time the switch
-  reboots into that saved configuration. ``has_pending_commit()`` reads the
-  log (scheduled / cancelled reset, system boot), so it also sees a commit of
-  another session; ``rollback()`` while a commit is pending reverts now.
-
-After a reboot ``fe``'s OpenAPI answers a few minutes later than SSH; the
-driver waits up to 10 minutes for it. A candidate that cuts off the
-management access still boots - the boot config choice only falls back for
-a file the switch rejects; with ``revert_in`` the reset is only scheduled
-once the driver reached the switch again after the reboot.
-
-Tested on the Fabric Engine 9.4 VM (2026-12-05):
-merge, a rejected merge line, replace, a candidate with an invalid line
-(fallback), ``rollback()``, an expired ``revert_in``, a confirmed one
-(replace) and ``rollback()`` while a commit is pending.
+Not implemented: ``load_merge_candidate``, ``load_replace_candidate``,
+``compare_config``, ``commit_config``, ``discard_config``, ``rollback`` and
+the commit confirm methods raise ``NotImplementedError``. The API has no file
+transfer and no immediate reboot, and Fabric Engine cannot replace its running
+configuration without one.
 
 
 NetBox discovery

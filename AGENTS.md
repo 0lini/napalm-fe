@@ -5,7 +5,7 @@ Read `README.md` first for the user-facing behaviour and `docs/fe.rst` for
 the caveats and the data source of every getter. This file holds what is not in those: how to work on the
 code, the safety rules, and what was found out about the switch.
 
-## State (2026-12-10)
+## State (2026-12-14)
 
 `main` has one driver, `fe` (`FEDriver`; do not compare it with other NAPALM
 drivers in code or docs):
@@ -17,26 +17,31 @@ drivers in code or docs):
 - `cli_getters.py` (`CliGetters`, mixin): the getters that only exist as CLI
   text - counters, CPU / memory / temperature, BGP, NTP stats, `get_config`,
   `cli()` - sent through the API's CLI operation.
-- Configuration management (`config.py`): merge, replace through `boot
-  config choice` + reboot, rollback, commit confirm, all over SSH / SCP;
-  the driver opens SSH on first use.
+- No configuration management and no SSH: the driver only reads and
+  depends on neither Netmiko nor scp.
 
-The user's decisions behind this: configuration management in `main`, over
-SSH (2026-12-03); API only for the getters - the SSH driver `fe_ssh` (in the
-tree from 2026-11-27) was removed on 2026-12-07 (last commit with it:
-`57ee679`; its CLI parsers and `test/ssh` are there). Do not reopen them.
+The user's decisions behind this: API only for the getters - the SSH driver
+`fe_ssh` (in the tree from 2026-11-27) was removed on 2026-12-07 (last
+commit with it: `57ee679`; its CLI parsers and `test/ssh` are there).
+Configuration management over SSH (in `main` from 2026-12-03: merge, replace
+through `boot config choice` + reboot, rollback, commit confirm) was removed
+on 2026-12-14 "for now": NetBox discovery does not need it. It is kept on
+the branch `feature/config-ssh` (`config.py`, `file_transfer.py`, the merge
+diff and log parsers of `cli_parsers.py`, `test_config.py`,
+`test_file_transfer.py`, its docs). Do not bring either back unasked.
 
 Tested live on Fabric Engine 9.4.0.0 (two GNS3 VMs, 2026-12-05 - 07):
 NAPALM's getter suite on both switches, ping / traceroute, connecting by
-name, and eleven configuration management scenarios with reboots. Not
-tested: hardware, other releases with the current code, enhanced secure
-mode.
+name (and, with the code now on `feature/config-ssh`, eleven configuration
+management scenarios with reboots). Not tested: hardware, other releases
+with the current code, enhanced secure mode.
 
 ### Branches
 
 | Branch | What |
 |--------|------|
 | `main` | the driver |
+| `feature/config-ssh` | configuration management over SSH / SCP as it was in `main` until 2026-12-14 (local, not pushed) |
 | `feature/templates` | `load_template` (`set_hostname`, NTP, SNMP) on the former SSH driver; not ported |
 | `feature/users` | `set_users` / `delete_users` on the former SSH driver; not ported (`get_users` is in `main`) |
 | `archive/full` | everything of the first SSH driver together (2026-11-21) |
@@ -56,10 +61,8 @@ in commit `bc227b3`; it does not describe this tree.
 | `src/napalm_fe/openapi.py` | HTTPS session to the OpenAPI (name lookup, token, GET, POST operations, `Date` header, TLS retry) |
 | `src/napalm_fe/openapi_parsers.py` | Pure converters from API JSON to NAPALM structures |
 | `src/napalm_fe/cli_getters.py` | `CliGetters` (mixin): the getters that read CLI text, `cli()`, `get_config` |
-| `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output; also the merge diff and log entries |
-| `src/napalm_fe/config.py` | `ConfigManagement` (mixin): CLI primitives over SSH (`_send_command`, `_show`, `_confirm`, `_send_config`) and merge / replace / rollback / commit confirm |
-| `src/napalm_fe/file_transfer.py` | `ExtremeVspFileTransfer` (Netmiko SCP class for Fabric Engine) |
-| `test/unit/` | `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header; a request without a file is answered 404), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has; `test_config.py` tests the configuration management with a fake CLI session |
+| `src/napalm_fe/cli_parsers.py` | Pure parsers of CLI output |
+| `test/unit/` | `mocked_data/<test>/<case>/` holds the raw API response per request (`.json`, optional `.date` = the reply's `Date` header; a request without a file is answered 404), the CLI operation's text per command (`.txt`, no banner) + `expected_result.json`; `openapi/` a trimmed 9.4 schema and the list of supported operations; `test_schema.py` checks every JSON file against the schema and that a getter only reads fields the schema has |
 | `docs/fe.rst` | User docs in the format of NAPALM's `docs/support/<driver>.rst`; keep in sync with the code |
 
 ## Commands
@@ -80,10 +83,10 @@ Run all of them before every commit and only commit when they pass (use
   endpoint for goes into `cli_getters.py`: a `show` command (sent through
   the API's CLI operation) and a parser in `cli_parsers.py`. A parser needs
   the command's real output first.
-- SSH only in `config.py` (configuration changes, `more` of files).
-- Transport code stays in a few primitives (`_api_get`, `api.post`, `_cli`;
-  SSH: `_send_command`, `_show`). Converters return plain data and live
-  in `openapi_parsers.py` / `cli_parsers.py`.
+- No SSH in the driver.
+- Transport code stays in a few primitives (`_api_get`, `api.post`, `_cli`).
+  Converters return plain data and live in `openapi_parsers.py` /
+  `cli_parsers.py`.
 - Every converter change needs a real API response / CLI output that covers
   it, in `mocked_data/` or inline in a unit test. Inventing content is not
   allowed; trimming is fine.
@@ -132,8 +135,8 @@ Run all of them before every commit and only commit when they pass (use
   lab switches (2026-11-27).
 - Never save the configuration and never run `save config`, `boot`, `reset`,
   `delete`, `copy` or `source` on a switch that is not a lab switch.
-- Configuration management tests (they save, reboot and change the boot
-  config choice) only on fe2 of the local lab. Restore it afterwards: delete
+- Configuration management tests (`feature/config-ssh`; they save, reboot
+  and change the boot config choice) only on fe2 of the local lab. Restore it afterwards: delete
   `/intflash/config.cfg`, `napalm_rollback.cfg` and `napalm_candidate.cfg`,
   check that the boot config choice is `/intflash/config.cfg`, `reset -y`
   into the factory state, then the steps of `lab_init.py` for that switch
@@ -315,6 +318,8 @@ Fabric Engine 9.4.0.0 unless a release is named.
   for passwords interactively and have no non-interactive form.
 
 ### Configuration
+
+What the configuration management of `feature/config-ssh` was built on.
 
 - Fabric Engine cannot replace the running configuration. `boot config
   choice primary config-file` / `backup-config-file` (both
@@ -519,8 +524,8 @@ Fabric Engine 9.4.0.0 unless a release is named.
 7. L2VPNs: L3 VSN I-SIDs are not reported; a port with C-VIDs in several I-SIDs cannot be terminated in
    NetBox.
 8. Not implemented: NTP peers (Fabric Engine has servers
-   only), probes, firewall policies; `set_users` and templates
-   (branches above).
+   only), probes, firewall policies; configuration management, `set_users`
+   and templates (branches above).
 
 ## Local lab (this machine)
 

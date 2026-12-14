@@ -17,13 +17,8 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   (HTTPS, token authentication, JSON). What the API has no endpoint for -
   `get_interfaces_counters`, temperature / CPU / memory in
   `get_environment`, the BGP getters, `get_ntp_stats`, `get_config` and
-  `cli()` - goes through the API's CLI operation, without an SSH session.
-- Configuration management over SSH (the driver opens the session on first
-  use): merge, replace (SCP upload; the candidate becomes
-  the primary boot configuration with the configuration before the commit as
-  backup, the switch reboots, the driver waits and checks which file was
-  booted), `rollback()`, commit confirm (`revert_in`, `confirm_commit`,
-  `has_pending_commit`). Rebooting needs `allow_reboot=True`.
+  `cli()` - goes through the API's CLI operation. The driver only reads: no
+  configuration management, no SSH session.
 - Getters: `get_facts`, `get_environment` (fans and power supplies),
   `get_interfaces` (ports, MLTs `MLT-1`, VLAN interfaces `Vlan10`, loopbacks
   `Clip1`, `mgmt-oob`; a port without link reports its highest supported
@@ -38,9 +33,6 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
 - A switch can be addressed by name: `fe` connects to the name's address,
   because Fabric Engine 9.4.0 ends a TLS handshake with SNI; with
   `ssl_verify` the certificate is still checked against the name.
-- A merge sends only the lines that change something (what `compare_config`
-  shows): Fabric Engine rejects some lines that are already configured. The
-  output of `get_config` can be loaded as a merge candidate.
 - NetBox discovery (orb-agent): `get_interfaces_lag`,
   `get_interfaces_vlans`, `get_modules` (power supplies, with the
   airflow of the switch and of each power supply) and
