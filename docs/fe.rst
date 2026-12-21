@@ -42,6 +42,7 @@ __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
 * :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``). The OpenAPI server has a certificate of its own, generated when the API is first enabled: self-signed, without the switch's name in it (subject ``CommonNameOrHostname``, no subject alternative name). It never passes the check, and Fabric Engine 9.4.0 has no supported way to give the API another one (the switch's certificate store is not used for it). With a certificate that names the switch (or its address) and is issued by the CA in ``ssl_verify``, the check works; Python 3.13 and later also require the certificate to carry an authority key identifier.
+* :code:`cvid_vlans` - Report the C-VIDs of switched UNIs as VLANs (default: ``False``), see ``get_l2vpns`` under `NetBox discovery`_.
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
 
@@ -316,6 +317,23 @@ five:
   C-VID is not reported) and the members of a transparent UNI. The
   I-SIDs every switch has (the onboarding I-SID of VLAN 4048, ``FAN-ISID``)
   are listed like any other. I-SIDs of VRFs (L3 VSN) are not listed.
+
+  :code:`cvid_vlans` (optional argument, default ``False``): a port can
+  carry C-VIDs of several I-SIDs, and NetBox allows an interface only one
+  L2VPN termination. In a fabric where a C-VID means the same I-SID on every
+  switch, set the option to document a C-VID as a VLAN instead:
+
+  * ``get_vlans`` adds one VLAN per C-VID, named ``<I-SID name>-<C-VID>``,
+    with the ports and MLTs that carry it. The switch has no such VLAN
+    (``show vlan basic`` does not list it).
+  * ``get_interfaces_vlans`` reports these ports and MLTs as ``trunk`` with
+    their C-VIDs as tagged VLANs.
+  * ``get_l2vpns`` has the C-VID in ``vlans`` and the port no longer in
+    ``interfaces``; NetBox then terminates the L2VPN on the VLAN.
+
+  Untagged endpoints and transparent UNIs have no C-VID and stay in
+  ``interfaces``. So does an endpoint whose C-VID is the ID of one of the
+  switch's VLANs or is used by two I-SIDs on this switch.
 
   The released agent does not call it. With the agent change "L2VPNs and
   their terminations" (branch ``feat/device-discovery-l2vpn``, not

@@ -450,13 +450,18 @@ def mac_address_table(fdb: list[dict[str, Any]]) -> list[models.MACAdressTable]:
     ]
 
 
-def vlans(config: list[dict[str, Any]], state: list[dict[str, Any]]) -> dict[str, models.VlanDict]:
+def vlans(
+    config: list[dict[str, Any]],
+    state: list[dict[str, Any]],
+    cvids: dict[int, dict[str, Any]] | None = None,
+) -> dict[str, models.VlanDict]:
     """``configuration/vlan`` (names) and ``v1/state/vlan`` (member ports / MLTs).
 
     Lists the VLANs the API reports, also the internal ones ``show vlan
     basic`` hides (4092 ``Mgmt``, 4094 ``Null`` with the unassigned ports),
     but not the internal VLANs of brouter ports (``BROUTER``, part of a
     routed port). Keyed by the VLAN ID as a string, as NAPALM declares it.
+    ``cvids`` (``cvid_vlans()``) are added after the switch's VLANs.
     """
     members = {
         v["vlanId"]: [
@@ -466,11 +471,14 @@ def vlans(config: list[dict[str, Any]], state: list[dict[str, Any]]) -> dict[str
         ]
         for v in state
     }
-    return {
+    result: dict[str, models.VlanDict] = {
         str(v["id"]): {"name": v.get("name", ""), "interfaces": members.get(v["id"], [])}
         for v in config
         if v.get("vlanType") != "BROUTER"
     }
+    for vid, vlan in (cvids or {}).items():
+        result[str(vid)] = {"name": vlan["name"], "interfaces": list(vlan["interfaces"])}
+    return result
 
 
 def ntp_servers(ntp: dict[str, Any]) -> dict[str, models.NTPServerDict]:
@@ -837,7 +845,49 @@ def _uni_interfaces(entry: dict[str, Any]) -> list[str]:
     ]
 
 
-def l2vpns(isids: dict[str, Any]) -> dict[str, Any]:
+def cvid_vlans(
+    isids: dict[str, Any], vlan_config: list[dict[str, Any]]
+) -> dict[int, dict[str, Any]]:
+    """The C-VIDs of the switched UNIs as VLANs (option ``cvid_vlans``).
+
+    A switched UNI maps a C-VID on a port or MLT to an I-SID (``c-vid <id>
+    port``); the switch has no VLAN for it. In a fabric where a C-VID means
+    the same I-SID everywhere, the C-VID can be documented as a VLAN:
+    ``{vid: {"isid": <I-SID>, "name": "<I-SID name>-<vid>", "interfaces":
+    [ports / MLTs]}}``.
+
+    Left out, so that these endpoints stay attached by their interface: a
+    C-VID that is the ID of one of the switch's VLANs, a C-VID that two
+    I-SIDs use on this switch, and untagged endpoints (``cvid`` 4096).
+    """
+    taken = {v["id"] for v in vlan_config if "id" in v}
+    found: dict[int, dict[str, Any]] = {}
+    ambiguous: set[int] = set()
+    for entry in isids.get("suni", []):
+        if "isid" not in entry:
+            continue
+        for endpoint in entry.get("endpoints", []):
+            vid = endpoint.get("cvid")
+            if not isinstance(vid, int) or not 1 <= vid <= 4094 or vid in taken:
+                continue
+            vlan = found.setdefault(
+                vid,
+                {
+                    "isid": entry["isid"],
+                    "name": f"{entry.get('name', '')}-{vid}".lstrip("-"),
+                    "interfaces": [],
+                },
+            )
+            if vlan["isid"] != entry["isid"]:
+                ambiguous.add(vid)
+                continue
+            vlan["interfaces"] += [
+                name for name in _uni_interfaces(endpoint) if name not in vlan["interfaces"]
+            ]
+    return {vid: vlan for vid, vlan in sorted(found.items()) if vid not in ambiguous}
+
+
+def l2vpns(isids: dict[str, Any], cvids: dict[int, dict[str, Any]] | None = None) -> dict[str, Any]:
     """``configuration/spbm/l2/isid`` -> the switch's L2 VSNs (NetBox discovery).
 
     One entry per I-SID, keyed by the I-SID as a string; ``name`` is the
@@ -848,8 +898,13 @@ def l2vpns(isids: dict[str, Any]) -> dict[str, Any]:
       member ports are not listed again (``get_interfaces_vlans`` has them).
     * ``interfaces``: the ports and MLTs attached directly, without a VLAN -
       the endpoints of a switched UNI (``suni``: ``c-vid <id> port`` /
-      ``untagged-traffic port``; a port with two C-VIDs in one I-SID once)
-      and the members of a transparent UNI (``tuni``).
+      ``untagged-traffic port``) and the members of a transparent UNI
+      (``tuni``).
+
+    With ``cvids`` (``cvid_vlans()``, the option ``cvid_vlans``) a switched
+    UNI's C-VID is in ``vlans`` instead and its port or MLT is not in
+    ``interfaces``: NetBox allows an interface one L2VPN termination, and a
+    port can carry C-VIDs of several I-SIDs.
 
     ::
 
@@ -877,7 +932,12 @@ def l2vpns(isids: dict[str, Any]) -> dict[str, Any]:
         if "isid" in entry:
             found = l2vpn(entry)
             for endpoint in entry.get("endpoints", []):
-                attach(found, _uni_interfaces(endpoint))
+                vid = endpoint.get("cvid")
+                if cvids and cvids.get(vid, {}).get("isid") == entry["isid"]:
+                    if vid not in found["vlans"]:
+                        found["vlans"].append(vid)
+                else:
+                    attach(found, _uni_interfaces(endpoint))
     for entry in isids.get("tuni", []):
         if "isid" in entry:
             attach(l2vpn(entry), _uni_interfaces(entry))
@@ -885,7 +945,9 @@ def l2vpns(isids: dict[str, Any]) -> dict[str, Any]:
 
 
 def interfaces_vlans(
-    interfaces: list[dict[str, Any]], ports: list[dict[str, Any]]
+    interfaces: list[dict[str, Any]],
+    ports: list[dict[str, Any]],
+    cvids: dict[int, dict[str, Any]] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """``configuration/vlan/interfaces`` -> 802.1Q mode per port / MLT (NetBox discovery).
 
@@ -921,4 +983,10 @@ def interfaces_vlans(
             }
         elif native:
             result[name] = {"mode": "access", "tagged": [], "untagged": native}
+    # the C-VIDs of a switched UNI port are its tagged VLANs (option cvid_vlans)
+    for vid, vlan in (cvids or {}).items():
+        for name in vlan["interfaces"]:
+            entry = result.setdefault(name, {"mode": "trunk", "tagged": [], "untagged": None})
+            if entry["mode"] == "trunk" and vid not in entry["tagged"]:
+                entry["tagged"] = sorted([*entry["tagged"], vid])
     return result

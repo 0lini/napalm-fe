@@ -533,8 +533,9 @@ What the configuration management of `feature/config-ssh` was built on.
    (none on 9.4.0.0; see "OpenAPI").
 6. A release that has `state/system/reboot` (9.4.0.0 has not): it could
    replace the log reading of `has_pending_commit()`.
-7. L2VPNs: L3 VSN I-SIDs are not reported; a port with C-VIDs in several I-SIDs cannot be terminated in
-   NetBox.
+7. L2VPNs: L3 VSN I-SIDs are not reported. A port with C-VIDs in several
+   I-SIDs gets no interface termination in NetBox (one per interface);
+   with the option `cvid_vlans` the C-VIDs are VLANs and terminate there.
 8. Not implemented: NTP peers (Fabric Engine has servers
    only), probes, firewall policies; configuration management, `set_users`
    and templates (branches above).
@@ -606,6 +607,25 @@ there (never in git).
   fe1 case (`fabric_engine_9.4_lab_fe2`, 23 tests, the lab's baseline
   configuration - `test_get_interfaces` / `test_get_l2vpns` of that name
   are older and have the UNI test).
+- Option `cvid_vlans` (2026-12-21, the user's decision: their fabric keeps
+  a C-VID to one I-SID everywhere): the C-VIDs of switched UNIs are
+  reported as VLANs - `get_vlans` adds `<I-SID name>-<C-VID>` with the
+  ports / MLTs, `get_interfaces_vlans` has them as tagged VLANs of the port,
+  `get_l2vpns` has the C-VID in `vlans` and not the port in `interfaces`.
+  Off by default: the switch has no such VLAN, and a C-VID is local to a
+  port. Checked on fe2: the switch accepts C-VID 500 on 1/11 in one I-SID
+  and on 1/17 in another, and a C-VID that is the ID of one of its VLANs
+  (these endpoints stay in `interfaces`: `..._uni_conflicts`); it refuses a
+  second C-VID of a port in the same I-SID (`Error: Switched UNI/Fabric
+  Attach/EAPoL port cannot be configured for different c-vid for same I-SID
+  or VNID`). A flex-uni port must not be auto-sense (`no auto-sense enable`
+  first: `Manual configuration not allowed on Auto-Sense port`). End to end
+  with the unchanged agent branch `feat/device-discovery-l2vpn` (image
+  `orb-agent-fe-l2vpn`, test NetBox): VLANs 500 / 501 / 600 / 700 created
+  and terminated on their L2VPNs, 1/12 tagged 501 + 600, 1/13 (untagged)
+  and 1/14 (transparent) terminated as interfaces, no warning. Test data:
+  `fabric_engine_9.4_lab_fe2_uni` with `expected_cvid_vlans.json` beside
+  `expected_result.json` (`test_discovery.py`).
 - Both labs can run at once (2026-12-10). GNS3 gives console ports in the
   order nodes start, across projects: `lab_init.py` had 5000 / 5003 fixed
   and typed its logins into the other project's fe1 console (three failed

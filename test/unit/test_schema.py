@@ -84,7 +84,7 @@ def _json_files():
     for test in sorted(os.listdir(MOCKED_DATA)):
         for case in sorted(os.listdir(os.path.join(MOCKED_DATA, test))):
             for name in sorted(os.listdir(os.path.join(MOCKED_DATA, test, case))):
-                if name.endswith(".json") and name != "expected_result.json":
+                if name.endswith(".json") and not name.startswith("expected_"):
                     yield test, case, name[: -len(".json")]
 
 

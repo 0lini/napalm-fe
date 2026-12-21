@@ -39,6 +39,65 @@ def test_discovery_getters(getter, case):
         assert result == json.load(fh)
 
 
+# The option cvid_vlans: the C-VIDs of switched UNIs as VLANs. fe2 of the lab
+# with switched UNIs (2026-12-21): C-VID 500 on 1/11 and 501 on 1/12 in I-SID
+# 20500, 600 on 1/12 and untagged 1/13 in 20501, 700 on MLT 3 in 20700, a
+# transparent UNI on 1/14. "_conflicts" also has C-VID 10 (the ID of a VLAN of
+# the switch) on 1/17 in 20500 and C-VID 500 on 1/17 in 20501 (C-VID 500 in
+# two I-SIDs): these endpoints stay attached by their interface.
+CVID_CASES = [
+    ("get_vlans", "fabric_engine_9.4_lab_fe2_uni"),
+    ("get_interfaces_vlans", "fabric_engine_9.4_lab_fe2_uni"),
+    ("get_l2vpns", "fabric_engine_9.4_lab_fe2_uni"),
+    ("get_l2vpns", "fabric_engine_9.4_lab_fe2_uni_conflicts"),
+]
+
+
+def _cvid_driver(getter, case):
+    driver = PatchedFEDriver("h", "u", "p", optional_args={"cvid_vlans": True})
+    driver.api.current_test = f"test_{getter}"
+    driver.api.current_test_case = case
+    return driver
+
+
+@pytest.mark.parametrize(("getter", "case"), CVID_CASES)
+def test_cvid_vlans(getter, case):
+    result = json.loads(json.dumps(getattr(_cvid_driver(getter, case), getter)()))
+    with open(os.path.join(MOCKED_DATA, f"test_{getter}", case, "expected_cvid_vlans.json")) as fh:
+        assert result == json.load(fh)
+
+
+def test_cvid_vlans_agree_in_the_three_getters():
+    """What NetBox needs: every VLAN an L2VPN or a port names is a VLAN of
+    get_vlans, with that port as its member."""
+    case = "fabric_engine_9.4_lab_fe2_uni"
+    vlans = _cvid_driver("get_vlans", case).get_vlans()
+    ports = _cvid_driver("get_interfaces_vlans", case).get_interfaces_vlans()
+    l2vpns = _cvid_driver("get_l2vpns", case).get_l2vpns()
+    assert vlans["501"] == {"name": "cust-a-501", "interfaces": ["1/12"]}
+    assert ports["1/12"] == {"mode": "trunk", "tagged": [501, 600], "untagged": None}
+    assert (l2vpns["20500"]["vlans"], l2vpns["20500"]["interfaces"]) == ([500, 501], [])
+    # untagged traffic and a transparent UNI have no C-VID
+    assert (l2vpns["20501"]["vlans"], l2vpns["20501"]["interfaces"]) == ([600], ["1/13"])
+    assert (l2vpns["20600"]["vlans"], l2vpns["20600"]["interfaces"]) == ([], ["1/14"])
+    for l2vpn in l2vpns.values():
+        assert all(str(vid) in vlans for vid in l2vpn["vlans"])
+    for name, port in ports.items():
+        assert all(name in vlans[str(vid)]["interfaces"] for vid in port["tagged"] if vid >= 500)
+    # a VLAN belongs to one L2VPN
+    terminated = [vid for l2vpn in l2vpns.values() for vid in l2vpn["vlans"]]
+    assert len(terminated) == len(set(terminated))
+
+
+def test_cvid_vlans_is_off_by_default():
+    case = "fabric_engine_9.4_lab_fe2_uni"
+    driver = PatchedFEDriver("h", "u", "p")
+    driver.api.current_test = "test_get_vlans"
+    driver.api.current_test_case = case
+    assert "500" not in driver.get_vlans()
+    assert "/v0/configuration/spbm/l2/isid" not in driver.api.requests
+
+
 def test_interfaces_vlans_shape():
     """The shape orb-agent's translator accepts."""
     driver = PatchedFEDriver("h", "u", "p")

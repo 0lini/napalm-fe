@@ -43,4 +43,8 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   transceivers with diagnostics) and transceivers as module bays in
   `get_modules`, from the API's transceiver state. Not yet run against a
   switch with transceivers.
+- Optional argument `cvid_vlans`: the C-VIDs of switched UNIs as VLANs in
+  `get_vlans`, `get_interfaces_vlans` and `get_l2vpns`, so that NetBox
+  terminates an L2VPN on the VLAN and a port can carry C-VIDs of several
+  I-SIDs.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.
