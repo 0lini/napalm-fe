@@ -1,0 +1,67 @@
+{
+    "10010": {
+        "interfaces": [],
+        "name": "users",
+        "type": "spb",
+        "vlans": [
+            10
+        ]
+    },
+    "10020": {
+        "interfaces": [],
+        "name": "servers",
+        "type": "spb",
+        "vlans": [
+            20
+        ]
+    },
+    "15999999": {
+        "interfaces": [],
+        "name": "onboarding-vlan",
+        "type": "spb",
+        "vlans": [
+            4048
+        ]
+    },
+    "16777001": {
+        "interfaces": [],
+        "name": "FAN-ISID",
+        "type": "spb",
+        "vlans": []
+    },
+    "20500": {
+        "interfaces": [],
+        "name": "kunde-a",
+        "type": "spb",
+        "vlans": [
+            501,
+            500
+        ]
+    },
+    "20501": {
+        "interfaces": [
+            "1/13"
+        ],
+        "name": "cust-b",
+        "type": "spb",
+        "vlans": [
+            600
+        ]
+    },
+    "20600": {
+        "interfaces": [
+            "1/14"
+        ],
+        "name": "cust-c-transparent",
+        "type": "spb",
+        "vlans": []
+    },
+    "20700": {
+        "interfaces": [],
+        "name": "cust-d",
+        "type": "spb",
+        "vlans": [
+            700
+        ]
+    }
+}

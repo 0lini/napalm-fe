@@ -626,6 +626,14 @@ there (never in git).
   and 1/14 (transparent) terminated as interfaces, no warning. Test data:
   `fabric_engine_9.4_lab_fe2_uni` with `expected_cvid_vlans.json` beside
   `expected_result.json` (`test_discovery.py`).
+  The name of such a VLAN (the user, 2026-12-21: the VLAN name of the
+  switches, for the I-SID as well): a switched-UNI I-SID can have a VLAN
+  (`vlan i-sid 501 20500` on an `elan` I-SID: `platformVlanId` in the
+  `suni` entry; the switch then lists the UNI ports as members of that
+  VLAN itself). A C-VID equal to that VLAN is that VLAN, with its name;
+  only a C-VID without a VLAN on the switch is named `<I-SID
+  name>-<C-VID>`. Option `l2vpn_vlan_names`: `get_l2vpns` names an I-SID
+  like its VLAN (`..._uni_vlan`: VLAN 501 `kunde-a`).
 - Both labs can run at once (2026-12-10). GNS3 gives console ports in the
   order nodes start, across projects: `lab_init.py` had 5000 / 5003 fixed
   and typed its logins into the other project's fe1 console (three failed

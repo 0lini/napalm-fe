@@ -477,7 +477,8 @@ def vlans(
         if v.get("vlanType") != "BROUTER"
     }
     for vid, vlan in (cvids or {}).items():
-        result[str(vid)] = {"name": vlan["name"], "interfaces": list(vlan["interfaces"])}
+        known = result.setdefault(str(vid), {"name": vlan["name"], "interfaces": []})
+        known["interfaces"] += [n for n in vlan["interfaces"] if n not in known["interfaces"]]
     return result
 
 
@@ -851,16 +852,26 @@ def cvid_vlans(
     """The C-VIDs of the switched UNIs as VLANs (option ``cvid_vlans``).
 
     A switched UNI maps a C-VID on a port or MLT to an I-SID (``c-vid <id>
-    port``); the switch has no VLAN for it. In a fabric where a C-VID means
-    the same I-SID everywhere, the C-VID can be documented as a VLAN:
-    ``{vid: {"isid": <I-SID>, "name": "<I-SID name>-<vid>", "interfaces":
-    [ports / MLTs]}}``.
+    port``). In a fabric where a C-VID means the same I-SID everywhere, the
+    C-VID can be documented as a VLAN: ``{vid: {"isid": <I-SID>, "name":
+    <name>, "interfaces": [ports / MLTs]}}``.
+
+    ``name`` is the name of the switch's VLAN of that ID if it is the VLAN of
+    the same I-SID (``vlan i-sid``; ``platformVlanId``). A C-VID the switch
+    has no VLAN for is named ``<I-SID name>-<vid>``.
 
     Left out, so that these endpoints stay attached by their interface: a
-    C-VID that is the ID of one of the switch's VLANs, a C-VID that two
-    I-SIDs use on this switch, and untagged endpoints (``cvid`` 4096).
+    C-VID that is the ID of a VLAN of the switch which is not the VLAN of
+    this I-SID, a C-VID that two I-SIDs use on this switch, and untagged
+    endpoints (``cvid`` 4096).
     """
-    taken = {v["id"] for v in vlan_config if "id" in v}
+    names = {v["id"]: v.get("name", "") for v in vlan_config if "id" in v}
+    vlan_isid = {
+        entry["platformVlanId"]: entry["isid"]
+        for kind in ("cvlan", "suni")
+        for entry in isids.get(kind, [])
+        if "isid" in entry and "platformVlanId" in entry
+    }
     found: dict[int, dict[str, Any]] = {}
     ambiguous: set[int] = set()
     for entry in isids.get("suni", []):
@@ -868,15 +879,14 @@ def cvid_vlans(
             continue
         for endpoint in entry.get("endpoints", []):
             vid = endpoint.get("cvid")
-            if not isinstance(vid, int) or not 1 <= vid <= 4094 or vid in taken:
+            if not isinstance(vid, int) or not 1 <= vid <= 4094:
                 continue
+            if vid in names and vlan_isid.get(vid) != entry["isid"]:
+                continue
+            fallback = f"{entry.get('name', '')}-{vid}".lstrip("-")
             vlan = found.setdefault(
                 vid,
-                {
-                    "isid": entry["isid"],
-                    "name": f"{entry.get('name', '')}-{vid}".lstrip("-"),
-                    "interfaces": [],
-                },
+                {"isid": entry["isid"], "name": names.get(vid) or fallback, "interfaces": []},
             )
             if vlan["isid"] != entry["isid"]:
                 ambiguous.add(vid)
@@ -887,7 +897,11 @@ def cvid_vlans(
     return {vid: vlan for vid, vlan in sorted(found.items()) if vid not in ambiguous}
 
 
-def l2vpns(isids: dict[str, Any], cvids: dict[int, dict[str, Any]] | None = None) -> dict[str, Any]:
+def l2vpns(
+    isids: dict[str, Any],
+    cvids: dict[int, dict[str, Any]] | None = None,
+    vlan_names: dict[int, str] | None = None,
+) -> dict[str, Any]:
     """``configuration/spbm/l2/isid`` -> the switch's L2 VSNs (NetBox discovery).
 
     One entry per I-SID, keyed by the I-SID as a string; ``name`` is the
@@ -906,6 +920,9 @@ def l2vpns(isids: dict[str, Any], cvids: dict[int, dict[str, Any]] | None = None
     ``interfaces``: NetBox allows an interface one L2VPN termination, and a
     port can carry C-VIDs of several I-SIDs.
 
+    With ``vlan_names`` (VLAN ID -> name; the option ``l2vpn_vlan_names``)
+    an I-SID that has a VLAN is named like that VLAN.
+
     ::
 
         {"10010": {"name": "users", "type": "spb", "vlans": [10], "interfaces": []},
@@ -914,9 +931,11 @@ def l2vpns(isids: dict[str, Any], cvids: dict[int, dict[str, Any]] | None = None
     result: dict[str, dict[str, Any]] = {}
 
     def l2vpn(entry: dict[str, Any]) -> dict[str, Any]:
+        name = entry.get("name", "")
+        if vlan_names and "platformVlanId" in entry:
+            name = vlan_names.get(entry["platformVlanId"]) or name
         found = result.setdefault(
-            str(entry["isid"]),
-            {"name": entry.get("name", ""), "type": "spb", "vlans": [], "interfaces": []},
+            str(entry["isid"]), {"name": name, "type": "spb", "vlans": [], "interfaces": []}
         )
         if "platformVlanId" in entry and entry["platformVlanId"] not in found["vlans"]:
             found["vlans"].append(entry["platformVlanId"])

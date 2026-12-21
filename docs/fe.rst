@@ -43,6 +43,7 @@ __________________
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
 * :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``). The OpenAPI server has a certificate of its own, generated when the API is first enabled: self-signed, without the switch's name in it (subject ``CommonNameOrHostname``, no subject alternative name). It never passes the check, and Fabric Engine 9.4.0 has no supported way to give the API another one (the switch's certificate store is not used for it). With a certificate that names the switch (or its address) and is issued by the CA in ``ssl_verify``, the check works; Python 3.13 and later also require the certificate to carry an authority key identifier.
 * :code:`cvid_vlans` - Report the C-VIDs of switched UNIs as VLANs (default: ``False``), see ``get_l2vpns`` under `NetBox discovery`_.
+* :code:`l2vpn_vlan_names` - ``get_l2vpns`` names an I-SID that has a VLAN like that VLAN (default: ``False``), see `NetBox discovery`_.
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
 
@@ -323,8 +324,10 @@ five:
   L2VPN termination. In a fabric where a C-VID means the same I-SID on every
   switch, set the option to document a C-VID as a VLAN instead:
 
-  * ``get_vlans`` adds one VLAN per C-VID, named ``<I-SID name>-<C-VID>``,
-    with the ports and MLTs that carry it. The switch has no such VLAN
+  * ``get_vlans`` has the C-VID as a VLAN with the ports and MLTs that carry
+    it. If the switch has a VLAN of that ID assigned to the same I-SID
+    (``vlan i-sid``), it is that VLAN, with its name. Otherwise the VLAN is
+    added, named ``<I-SID name>-<C-VID>``: the switch has no such VLAN
     (``show vlan basic`` does not list it).
   * ``get_interfaces_vlans`` reports these ports and MLTs as ``trunk`` with
     their C-VIDs as tagged VLANs.
@@ -333,7 +336,14 @@ five:
 
   Untagged endpoints and transparent UNIs have no C-VID and stay in
   ``interfaces``. So does an endpoint whose C-VID is the ID of one of the
-  switch's VLANs or is used by two I-SIDs on this switch.
+  switch's VLANs that is not the VLAN of this I-SID, or is used by two
+  I-SIDs on this switch.
+
+  :code:`l2vpn_vlan_names` (optional argument, default ``False``): ``name``
+  is the name of the I-SID's VLAN instead of the I-SID's own name, for a
+  fabric that names its services by the VLAN. An I-SID without a VLAN keeps
+  its name. NetBox matches an L2VPN by its name: the VLAN then has to be
+  named alike on every switch.
 
   The released agent does not call it. With the agent change "L2VPNs and
   their terminations" (branch ``feat/device-discovery-l2vpn``, not

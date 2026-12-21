@@ -49,6 +49,7 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 | `port`       | `9443`  | TCP port of the OpenAPI |
 | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
 | `cvid_vlans` | `False` | Report the C-VIDs of switched UNIs as VLANs (for a fabric where a C-VID means the same I-SID on every switch) |
+| `l2vpn_vlan_names` | `False` | `get_l2vpns` names an I-SID that has a VLAN like that VLAN |
 | `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
 
 ## Support matrix

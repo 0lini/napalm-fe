@@ -46,5 +46,5 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
 - Optional argument `cvid_vlans`: the C-VIDs of switched UNIs as VLANs in
   `get_vlans`, `get_interfaces_vlans` and `get_l2vpns`, so that NetBox
   terminates an L2VPN on the VLAN and a port can carry C-VIDs of several
-  I-SIDs.
+  I-SIDs. `l2vpn_vlan_names`: an I-SID is named like its VLAN.
 - `docs/fe.rst`: caveats in the format of NAPALM's driver docs.

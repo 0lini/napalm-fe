@@ -57,12 +57,15 @@ class FEDriver(CliGetters, FEDriverBase):
           UNIs as VLANs (``get_vlans``, ``get_interfaces_vlans``,
           ``get_l2vpns``); for a fabric where a C-VID means the same I-SID on
           every switch.
+        * ``l2vpn_vlan_names`` (default ``False``): ``get_l2vpns`` names an
+          I-SID that has a VLAN like that VLAN.
         """
         super().__init__(hostname, username, password, timeout, optional_args)
         self._init_cli_getters()
         self.port = int(self.optional_args.get("port", DEFAULT_PORT))
         self.ssl_verify: bool | str = self.optional_args.get("ssl_verify", False)
         self.cvid_vlans = bool(self.optional_args.get("cvid_vlans", False))
+        self.l2vpn_vlan_names = bool(self.optional_args.get("l2vpn_vlan_names", False))
         self.api: OpenApiSession | None = None
 
     # ------------------------------------------------------------------
@@ -313,10 +316,14 @@ class FEDriver(CliGetters, FEDriverBase):
         "type": "spb", "vlans": [10], "interfaces": []}, "20600": {"name":
         "cust-c", "type": "spb", "vlans": [], "interfaces": ["1/14"]}}``."""
         isids = self._api_get("/v0/configuration/spbm/l2/isid")
-        cvids = None
-        if self.cvid_vlans:
-            cvids = openapi_parsers.cvid_vlans(isids, self._api_get("/v0/configuration/vlan"))
-        return openapi_parsers.l2vpns(isids, cvids)
+        cvids = names = None
+        if self.cvid_vlans or self.l2vpn_vlan_names:
+            vlan_config = self._api_get("/v0/configuration/vlan")
+            if self.cvid_vlans:
+                cvids = openapi_parsers.cvid_vlans(isids, vlan_config)
+            if self.l2vpn_vlan_names:
+                names = {v["id"]: v.get("name", "") for v in vlan_config if "id" in v}
+        return openapi_parsers.l2vpns(isids, cvids, names)
 
     def _transceivers(self) -> dict[str, dict[str, Any]]:
         """``state/transceiver/{port}`` of every port with a transceiver in
