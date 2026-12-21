@@ -634,6 +634,13 @@ there (never in git).
   only a C-VID without a VLAN on the switch is named `<I-SID
   name>-<C-VID>`. Option `l2vpn_vlan_names`: `get_l2vpns` names an I-SID
   like its VLAN (`..._uni_vlan`: VLAN 501 `kunde-a`).
+- Agent PR for L2VPNs (2026-12-21): `netboxlabs/orb-agent` #934 "feat(device-discovery):
+  discover L2VPNs and their terminations", from the fork's
+  `feat/device-discovery-l2vpn`, rebased on `develop` (the state before is
+  the local branch `backup/l2vpn-before-rebase`); its tests, lint and title
+  checks pass. The airflow and vIST branches are still local. A run with
+  the rebased agent code and both driver options: 8 L2VPNs named like their
+  VLANs (`users`, `servers`, `onboarding-vlan`), terminations as above.
 - Both labs can run at once (2026-12-10). GNS3 gives console ports in the
   order nodes start, across projects: `lab_init.py` had 5000 / 5003 fixed
   and typed its logins into the other project's fe1 console (three failed
