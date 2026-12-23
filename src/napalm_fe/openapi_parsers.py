@@ -860,7 +860,7 @@ def cvid_vlans(
     the same I-SID (``vlan i-sid``; ``platformVlanId``). A C-VID the switch
     has no VLAN for is named ``<I-SID name>-<vid>``.
 
-    Left out, so that these endpoints stay attached by their interface: a
+    Left out: a
     C-VID that is the ID of a VLAN of the switch which is not the VLAN of
     this I-SID, a C-VID that two I-SIDs use on this switch, and untagged
     endpoints (``cvid`` 4096).
@@ -895,72 +895,6 @@ def cvid_vlans(
                 name for name in _uni_interfaces(endpoint) if name not in vlan["interfaces"]
             ]
     return {vid: vlan for vid, vlan in sorted(found.items()) if vid not in ambiguous}
-
-
-def l2vpns(
-    isids: dict[str, Any],
-    cvids: dict[int, dict[str, Any]] | None = None,
-    vlan_names: dict[int, str] | None = None,
-) -> dict[str, Any]:
-    """``configuration/spbm/l2/isid`` -> the switch's L2 VSNs (NetBox discovery).
-
-    One entry per I-SID, keyed by the I-SID as a string; ``name`` is the
-    I-SID's name, ``type`` NetBox's L2VPN type for a Shortest Path Bridging
-    service. What is attached to the I-SID:
-
-    * ``vlans``: the VLAN of a ``cvlan`` I-SID (``vlan i-sid``). The VLAN's
-      member ports are not listed again (``get_interfaces_vlans`` has them).
-    * ``interfaces``: the ports and MLTs attached directly, without a VLAN -
-      the endpoints of a switched UNI (``suni``: ``c-vid <id> port`` /
-      ``untagged-traffic port``) and the members of a transparent UNI
-      (``tuni``).
-
-    With ``cvids`` (``cvid_vlans()``, the option ``cvid_vlans``) a switched
-    UNI's C-VID is in ``vlans`` instead and its port or MLT is not in
-    ``interfaces``: NetBox allows an interface one L2VPN termination, and a
-    port can carry C-VIDs of several I-SIDs.
-
-    With ``vlan_names`` (VLAN ID -> name; the option ``l2vpn_vlan_names``)
-    an I-SID that has a VLAN is named like that VLAN.
-
-    ::
-
-        {"10010": {"name": "users", "type": "spb", "vlans": [10], "interfaces": []},
-         "20600": {"name": "cust-c", "type": "spb", "vlans": [], "interfaces": ["1/14"]}}
-    """
-    result: dict[str, dict[str, Any]] = {}
-
-    def l2vpn(entry: dict[str, Any]) -> dict[str, Any]:
-        name = entry.get("name", "")
-        if vlan_names and "platformVlanId" in entry:
-            name = vlan_names.get(entry["platformVlanId"]) or name
-        found = result.setdefault(
-            str(entry["isid"]), {"name": name, "type": "spb", "vlans": [], "interfaces": []}
-        )
-        if "platformVlanId" in entry and entry["platformVlanId"] not in found["vlans"]:
-            found["vlans"].append(entry["platformVlanId"])
-        return found
-
-    def attach(found: dict[str, Any], interfaces: list[str]) -> None:
-        found["interfaces"] += [name for name in interfaces if name not in found["interfaces"]]
-
-    for entry in isids.get("cvlan", []):
-        if "isid" in entry:
-            l2vpn(entry)
-    for entry in isids.get("suni", []):
-        if "isid" in entry:
-            found = l2vpn(entry)
-            for endpoint in entry.get("endpoints", []):
-                vid = endpoint.get("cvid")
-                if cvids and cvids.get(vid, {}).get("isid") == entry["isid"]:
-                    if vid not in found["vlans"]:
-                        found["vlans"].append(vid)
-                else:
-                    attach(found, _uni_interfaces(endpoint))
-    for entry in isids.get("tuni", []):
-        if "isid" in entry:
-            attach(l2vpn(entry), _uni_interfaces(entry))
-    return result
 
 
 def interfaces_vlans(

@@ -10,7 +10,6 @@ from napalm_fe import FEDriver
 DISCOVERY_GETTERS = (
     "get_interfaces_lag",
     "get_interfaces_vlans",
-    "get_l2vpns",
     "get_modules",
     "get_chassis_members",
 )

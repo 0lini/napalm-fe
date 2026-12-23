@@ -49,7 +49,6 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 | `port`       | `9443`  | TCP port of the OpenAPI |
 | `ssl_verify` | `False` | Check the TLS certificate (`True` or a CA bundle path) |
 | `cvid_vlans` | `False` | Report the C-VIDs of switched UNIs as VLANs (for a fabric where a C-VID means the same I-SID on every switch) |
-| `l2vpn_vlan_names` | `False` | `get_l2vpns` names an I-SID that has a VLAN like that VLAN |
 | `startup_config_file` | the boot config (`boot config choice`) | File `get_config` returns as `startup` |
 
 ## Support matrix
@@ -70,10 +69,8 @@ Not implemented: configuration management (`load_merge_candidate`,
 **NetBox discovery** (orb-agent and Diode): the driver also has the agent's
 optional `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` (power
 supplies and transceivers, with the airflow of the switch and of each power
-supply), `get_chassis_members` (the vIST pair as a virtual chassis) and
-`get_l2vpns` (the I-SIDs with their VLAN or their switched / transparent UNI
-ports, as NetBox L2VPNs of type SPB terminated on the VLAN or the interface). Airflow, the vIST pair and L2VPNs need agent
-changes, see the docs. Tested with
+supply) and `get_chassis_members` (the vIST pair as a virtual chassis).
+Airflow and the vIST pair need agent changes, see the docs. Tested with
 NetBox 4.7 and Diode. Policy example and interface type patterns
 in [docs/fe.rst](docs/fe.rst#netbox-discovery).
 

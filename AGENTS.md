@@ -19,6 +19,12 @@ drivers in code or docs):
   `cli()` - sent through the API's CLI operation.
 - No configuration management and no SSH: the driver only reads and
   depends on neither Netmiko nor scp.
+- No `get_l2vpns`: removed on 2026-12-23 "for now" (the user's decision; it
+  needs an agent change that is not upstream), with the option
+  `l2vpn_vlan_names`. Kept on the local branch `feature/l2vpn` (getter,
+  converter, test data, docs). The option `cvid_vlans` stays for `get_vlans`
+  and `get_interfaces_vlans`. What this file says about `get_l2vpns` below
+  describes that branch. Do not bring it back unasked.
 
 The user's decisions behind this: API only for the getters - the SSH driver
 `fe_ssh` (in the tree from 2026-11-27) was removed on 2026-12-07 (last
@@ -41,6 +47,7 @@ with the current code, enhanced secure mode.
 | Branch | What |
 |--------|------|
 | `main` | the driver |
+| `feature/l2vpn` | `get_l2vpns` and `l2vpn_vlan_names` as they were in `main` until 2026-12-23 (local, not pushed) |
 | `feature/config-ssh` | configuration management over SSH / SCP as it was in `main` until 2026-12-14 (local, not pushed) |
 | `archive/full` | everything of the first SSH driver together (2026-11-21): the configuration templates for `load_template` (`set_hostname`, NTP, SNMP) and `set_users` / `delete_users`, neither ported; it is an ancestor of `main` |
 
@@ -638,7 +645,10 @@ there (never in git).
   discover L2VPNs and their terminations", from the fork's
   `feat/device-discovery-l2vpn`, rebased on `develop` (the state before is
   the local branch `backup/l2vpn-before-rebase`); its tests, lint and title
-  checks pass. The airflow and vIST branches are still local. A run with
+  checks pass. The maintainers closed it the same week: they want an issue
+  before a PR and are careful about new options. The user did not want
+  this PR opened: never open, comment on or push anything upstream without
+  showing the exact text and getting a yes for that action. The airflow and vIST branches are still local. A run with
   the rebased agent code and both driver options: 8 L2VPNs named like their
   VLANs (`users`, `servers`, `onboarding-vlan`), terminations as above.
 - Both labs can run at once (2026-12-10). GNS3 gives console ports in the

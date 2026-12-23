@@ -42,8 +42,7 @@ __________________
 
 * :code:`port` - TCP port of the OpenAPI (default: ``9443``).
 * :code:`ssl_verify` - Check the TLS certificate: ``True``, ``False`` or the path of a CA bundle (default: ``False``). The OpenAPI server has a certificate of its own, generated when the API is first enabled: self-signed, without the switch's name in it (subject ``CommonNameOrHostname``, no subject alternative name). It never passes the check, and Fabric Engine 9.4.0 has no supported way to give the API another one (the switch's certificate store is not used for it). With a certificate that names the switch (or its address) and is issued by the CA in ``ssl_verify``, the check works; Python 3.13 and later also require the certificate to carry an authority key identifier.
-* :code:`cvid_vlans` - Report the C-VIDs of switched UNIs as VLANs (default: ``False``), see ``get_l2vpns`` under `NetBox discovery`_.
-* :code:`l2vpn_vlan_names` - ``get_l2vpns`` names an I-SID that has a VLAN like that VLAN (default: ``False``), see `NetBox discovery`_.
+* :code:`cvid_vlans` - Report the C-VIDs of switched UNIs as VLANs (default: ``False``), see `NetBox discovery`_.
 
 The driver ``timeout`` (default 60 s) is the timeout of every request.
 
@@ -302,27 +301,10 @@ five:
   removed returns ``None``; the agent then leaves its device in the virtual
   chassis (remove it in NetBox by hand).
 
-* ``get_l2vpns()`` - the L2 VSNs: one entry per I-SID, keyed by the I-SID
-  (a string, like the VLAN IDs of ``get_vlans``), with what is attached to
-  it on this switch (``v0/configuration/spbm/l2/isid``)::
-
-      {"10010": {"name": "users", "type": "spb", "vlans": [10], "interfaces": []},
-       "20500": {"name": "cust-a", "type": "spb", "vlans": [], "interfaces": ["1/11", "MLT-3"]}}
-
-  ``name`` is the I-SID's name (``ISID-<id>`` if none was set), ``type``
-  NetBox's L2VPN type for Shortest Path Bridging. ``vlans`` is the VLAN the
-  I-SID is assigned to (``vlan i-sid``); the VLAN's member ports are not
-  repeated (``get_interfaces_vlans`` has them). ``interfaces`` are the ports
-  and MLTs attached to the I-SID directly, without a VLAN: the endpoints of
-  a switched UNI (``c-vid <id> port`` / ``mlt``, ``untagged-traffic``; the
-  C-VID is not reported) and the members of a transparent UNI. The
-  I-SIDs every switch has (the onboarding I-SID of VLAN 4048, ``FAN-ISID``)
-  are listed like any other. I-SIDs of VRFs (L3 VSN) are not listed.
-
-  :code:`cvid_vlans` (optional argument, default ``False``): a port can
-  carry C-VIDs of several I-SIDs, and NetBox allows an interface only one
-  L2VPN termination. In a fabric where a C-VID means the same I-SID on every
-  switch, set the option to document a C-VID as a VLAN instead:
+* :code:`cvid_vlans` (optional argument, default ``False``): a switched UNI
+  maps a C-VID on a port or MLT to an I-SID (``c-vid <id> port``), without a
+  VLAN on the switch. In a fabric where a C-VID means the same I-SID on every
+  switch, set the option to document the C-VIDs as VLANs:
 
   * ``get_vlans`` has the C-VID as a VLAN with the ports and MLTs that carry
     it. If the switch has a VLAN of that ID assigned to the same I-SID
@@ -331,34 +313,10 @@ five:
     (``show vlan basic`` does not list it).
   * ``get_interfaces_vlans`` reports these ports and MLTs as ``trunk`` with
     their C-VIDs as tagged VLANs.
-  * ``get_l2vpns`` has the C-VID in ``vlans`` and the port no longer in
-    ``interfaces``; NetBox then terminates the L2VPN on the VLAN.
 
-  Untagged endpoints and transparent UNIs have no C-VID and stay in
-  ``interfaces``. So does an endpoint whose C-VID is the ID of one of the
-  switch's VLANs that is not the VLAN of this I-SID, or is used by two
-  I-SIDs on this switch.
-
-  :code:`l2vpn_vlan_names` (optional argument, default ``False``): ``name``
-  is the name of the I-SID's VLAN instead of the I-SID's own name, for a
-  fabric that names its services by the VLAN. An I-SID without a VLAN keeps
-  its name. NetBox matches an L2VPN by its name: the VLAN then has to be
-  named alike on every switch.
-
-  The released agent does not call it. With the agent change "L2VPNs and
-  their terminations" (branch ``feat/device-discovery-l2vpn``, not
-  released) and ``discover_l2vpns: true`` in the policy's options, every
-  I-SID becomes a NetBox L2VPN of type SPB - name = the I-SID's name,
-  identifier = the I-SID - terminated on its VLAN and on its ports / MLTs,
-  so NetBox shows the L2VPN on the interface and the switch in the L2VPN's
-  terminations. NetBox allows an interface one termination: a port with
-  C-VIDs in two I-SIDs gets none (the agent logs a warning). NetBox matches
-  an L2VPN by its name, so switches that name an I-SID alike share one
-  L2VPN; give an I-SID the same name on every switch. Tested end to
-  end with NetBox 4.7 and two 9.4 VMs (2026-12-10): one L2VPN per I-SID
-  for both switches, terminations on the VLANs and on the switched /
-  transparent UNI ports and MLT, the L2VPN shown on those interfaces; a
-  second run changed nothing of it.
+  Left out: untagged endpoints, and a C-VID that is the ID of one of the
+  switch's VLANs which is not the VLAN of this I-SID, or that two I-SIDs use
+  on this switch.
 
 Enable ``discover_vrfs`` for the VRFs (``get_network_instances``). NetBox
 only accepts a LAG member if the aggregate has the type ``lag``; the agent's

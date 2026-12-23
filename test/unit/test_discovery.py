@@ -42,19 +42,14 @@ def test_discovery_getters(getter, case):
 # The option cvid_vlans: the C-VIDs of switched UNIs as VLANs. fe2 of the lab
 # with switched UNIs (2026-12-21): C-VID 500 on 1/11 and 501 on 1/12 in I-SID
 # 20500, 600 on 1/12 and untagged 1/13 in 20501, 700 on MLT 3 in 20700, a
-# transparent UNI on 1/14. "_conflicts" also has C-VID 10 (the ID of a VLAN of
-# the switch) on 1/17 in 20500 and C-VID 500 on 1/17 in 20501 (C-VID 500 in
-# two I-SIDs): these endpoints stay attached by their interface.
+# transparent UNI on 1/14.
 CVID_CASES = [
     ("get_vlans", "fabric_engine_9.4_lab_fe2_uni"),
     ("get_interfaces_vlans", "fabric_engine_9.4_lab_fe2_uni"),
-    ("get_l2vpns", "fabric_engine_9.4_lab_fe2_uni"),
-    ("get_l2vpns", "fabric_engine_9.4_lab_fe2_uni_conflicts"),
     # "_vlan": the switch also has VLAN 501 "kunde-a" in I-SID 20500
     # (vlan i-sid 501 20500), so C-VID 501 is that VLAN, with its name
     ("get_vlans", "fabric_engine_9.4_lab_fe2_uni_vlan"),
     ("get_interfaces_vlans", "fabric_engine_9.4_lab_fe2_uni_vlan"),
-    ("get_l2vpns", "fabric_engine_9.4_lab_fe2_uni_vlan"),
 ]
 
 
@@ -72,26 +67,16 @@ def test_cvid_vlans(getter, case):
         assert result == json.load(fh)
 
 
-def test_cvid_vlans_agree_in_the_three_getters():
-    """What NetBox needs: every VLAN an L2VPN or a port names is a VLAN of
-    get_vlans, with that port as its member."""
+def test_cvid_vlans_agree_in_the_getters():
+    """Every VLAN a port names is a VLAN of get_vlans, with that port as its
+    member."""
     case = "fabric_engine_9.4_lab_fe2_uni"
     vlans = _cvid_driver("get_vlans", case).get_vlans()
     ports = _cvid_driver("get_interfaces_vlans", case).get_interfaces_vlans()
-    l2vpns = _cvid_driver("get_l2vpns", case).get_l2vpns()
     assert vlans["501"] == {"name": "cust-a-501", "interfaces": ["1/12"]}
     assert ports["1/12"] == {"mode": "trunk", "tagged": [501, 600], "untagged": None}
-    assert (l2vpns["20500"]["vlans"], l2vpns["20500"]["interfaces"]) == ([500, 501], [])
-    # untagged traffic and a transparent UNI have no C-VID
-    assert (l2vpns["20501"]["vlans"], l2vpns["20501"]["interfaces"]) == ([600], ["1/13"])
-    assert (l2vpns["20600"]["vlans"], l2vpns["20600"]["interfaces"]) == ([], ["1/14"])
-    for l2vpn in l2vpns.values():
-        assert all(str(vid) in vlans for vid in l2vpn["vlans"])
     for name, port in ports.items():
         assert all(name in vlans[str(vid)]["interfaces"] for vid in port["tagged"] if vid >= 500)
-    # a VLAN belongs to one L2VPN
-    terminated = [vid for l2vpn in l2vpns.values() for vid in l2vpn["vlans"]]
-    assert len(terminated) == len(set(terminated))
 
 
 def test_cvid_uses_the_name_of_the_switch_vlan():
@@ -100,27 +85,6 @@ def test_cvid_uses_the_name_of_the_switch_vlan():
     # the VLAN of the I-SID keeps its name; a C-VID without a VLAN gets one
     assert vlans["501"]["name"] == "kunde-a"
     assert vlans["500"] == {"name": "cust-a-500", "interfaces": ["1/11"]}
-    assert _cvid_driver("get_l2vpns", case).get_l2vpns()["20500"]["vlans"] == [501, 500]
-
-
-def test_l2vpn_vlan_names():
-    """The option l2vpn_vlan_names: an I-SID is named like its VLAN."""
-    case = "fabric_engine_9.4_lab_fe2_uni_vlan"
-    driver = PatchedFEDriver(
-        "h", "u", "p", optional_args={"cvid_vlans": True, "l2vpn_vlan_names": True}
-    )
-    driver.api.current_test = "test_get_l2vpns"
-    driver.api.current_test_case = case
-    l2vpns = driver.get_l2vpns()
-    with open(os.path.join(MOCKED_DATA, "test_get_l2vpns", case, "expected_vlan_names.json")) as fh:
-        assert json.loads(json.dumps(l2vpns)) == json.load(fh)
-    names = {isid: l2vpn["name"] for isid, l2vpn in l2vpns.items()}
-    assert (names["10010"], names["20500"]) == ("users", "kunde-a")
-    # no VLAN: the I-SID's own name
-    assert (names["20501"], names["20600"]) == ("cust-b", "cust-c-transparent")
-    # without the option the names are the I-SIDs'
-    default = _cvid_driver("get_l2vpns", case).get_l2vpns()
-    assert (default["10010"]["name"], default["20500"]["name"]) == ("ISID-10010", "cust-a")
 
 
 def test_cvid_vlans_is_off_by_default():
