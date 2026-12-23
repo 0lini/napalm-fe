@@ -25,6 +25,7 @@ Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
   speed), `get_interfaces_ip`, `get_lldp_neighbors`,
   `get_lldp_neighbors_detail`, `get_arp_table`, `get_mac_address_table`,
   `get_vlans` (keyed by the VLAN ID as a string), `get_ntp_servers`,
+  `get_ntp_peers` (always empty: Fabric Engine has NTP servers only),
   `get_snmp_information` (with the community strings),
   `get_network_instances`, `get_users`, `get_ipv6_neighbors_table`,
   `get_route_to`, `is_alive`; `ping` (with `source_interface`) and

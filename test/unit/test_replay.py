@@ -182,6 +182,10 @@ class TestGetterOverHttps(BaseTestGetters):
     # checked in test_getters.py; it needs no connection
     test_method_signatures = None
 
+    def test_get_ntp_peers(self):
+        """No request: Fabric Engine has NTP servers only."""
+        assert self.device.get_ntp_peers() == {}
+
     @pytest.fixture(autouse=True)
     def _only_read_requests(self):
         yield

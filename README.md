@@ -56,15 +56,16 @@ Optional arguments (details in [docs/fe.rst](docs/fe.rst#optional-arguments)):
 Getters: `get_facts`, `get_environment`, `get_interfaces` (ports, MLTs
 and IP interfaces), `get_interfaces_ip`, `get_interfaces_counters`,
 `get_lldp_neighbors`, `get_lldp_neighbors_detail`, `get_arp_table`,
-`get_mac_address_table`, `get_vlans`, `get_ntp_servers`, `get_ntp_stats`,
+`get_mac_address_table`, `get_vlans`, `get_ntp_servers`, `get_ntp_peers`
+(always empty: Fabric Engine has NTP servers only), `get_ntp_stats`,
 `get_snmp_information`, `get_network_instances`, `get_users`,
 `get_ipv6_neighbors_table`, `get_route_to`, `get_bgp_neighbors`,
 `get_bgp_neighbors_detail`, `get_bgp_config` (GlobalRouter), `get_optics`,
 `get_config`, `cli`, `is_alive`; `ping` and `traceroute`.
 
 Not implemented: configuration management (`load_merge_candidate`,
-`load_replace_candidate`, `commit_config`, `rollback`, ...), `get_ntp_peers`
-(Fabric Engine has NTP servers only), probes, firewall policies.
+`load_replace_candidate`, `commit_config`, `rollback`, ...), probes,
+firewall policies.
 
 **NetBox discovery** (orb-agent and Diode): the driver also has the agent's
 optional `get_interfaces_lag`, `get_interfaces_vlans`, `get_modules` (power

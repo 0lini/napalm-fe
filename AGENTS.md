@@ -543,8 +543,12 @@ What the configuration management of `feature/config-ssh` was built on.
 7. L2VPNs: L3 VSN I-SIDs are not reported. A port with C-VIDs in several
    I-SIDs gets no interface termination in NetBox (one per interface);
    with the option `cvid_vlans` the C-VIDs are VLANs and terminate there.
-8. Not implemented: NTP peers (Fabric Engine has servers
-   only), probes, firewall policies; configuration management, `set_users`
+8. Not implemented: probes (the API's `service-probe` is an on-demand
+   check in a VLAN - DNS, gateway, script - without schedule or statistics)
+   and firewall policies (filter ACLs only in the CLI, no zones; no core
+   NAPALM driver has the getter). `get_ntp_peers` returns `{}` (2026-12-23,
+   the user's decision: strict, as the drivers that tell peers from
+   servers); configuration management, `set_users`
    and templates (branches above).
 
 ## Local lab (this machine)

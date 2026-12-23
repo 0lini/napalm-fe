@@ -24,3 +24,7 @@ class TestGetter(BaseTestGetters):
         for name in DISCOVERY_GETTERS:
             monkeypatch.setattr(NetworkDriver, name, getattr(FEDriver, name), raising=False)
         super().test_method_signatures()
+
+    def test_get_ntp_peers(self):
+        """Fabric Engine has NTP servers only (NAPALM's test wants a peer)."""
+        assert self.device.get_ntp_peers() == {}

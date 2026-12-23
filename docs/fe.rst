@@ -79,6 +79,7 @@ Method                           OpenAPI request (GET unless noted, below ``/res
 ``get_mac_address_table``        ``v0/state/forwarding/mac-fdb``
 ``get_vlans``                    ``v0/configuration/vlan``, ``v1/state/vlan``
 ``get_ntp_servers``              ``v0/configuration/ntp``
+``get_ntp_peers``                none: always empty, Fabric Engine has NTP servers only
 ``get_snmp_information``         ``v0/configuration/snmp``, ``v0/state/system``
 ``get_network_instances``        ``v0/configuration/vrf`` + the sources of ``get_interfaces_ip``
 ``get_users``                    ``v0/configuration/accounts``
@@ -132,7 +133,8 @@ crashed on one. The operation rejects pipes (``| include``).
 :code:`startup_config_file` is the file ``get_config`` returns as
 ``startup`` (default: the boot configuration).
 
-Not implemented: NTP peers (Fabric Engine has NTP servers only).
+Not implemented: probes (Fabric Engine has no scheduled probes) and firewall
+policies.
 
 
 Interface names

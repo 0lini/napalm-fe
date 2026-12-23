@@ -253,6 +253,10 @@ class FEDriver(CliGetters, FEDriverBase):
         """Return the NTP servers of all VRFs (also the one the cloud agent sets)."""
         return openapi_parsers.ntp_servers(self._api_get("/v0/configuration/ntp"))
 
+    def get_ntp_peers(self) -> dict[str, models.NTPPeerDict]:
+        """Return no peers: Fabric Engine has NTP servers only (``get_ntp_servers``)."""
+        return {}
+
     def get_snmp_information(self) -> models.SNMPDict:
         """Return SNMP information, including the SNMPv1/v2c communities.
 
