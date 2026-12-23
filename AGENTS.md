@@ -21,24 +21,24 @@ drivers in code or docs):
   depends on neither Netmiko nor scp.
 - No `get_l2vpns`: removed on 2026-12-23 "for now" (the user's decision; it
   needs an agent change that is not upstream), with the option
-  `l2vpn_vlan_names`. Kept on the local branch `feature/l2vpn` (getter,
+  `l2vpn_vlan_names`. Its last state is commit `1b34b5f` in `main`'s history (getter,
   converter, test data, docs). The option `cvid_vlans` stays for `get_vlans`
   and `get_interfaces_vlans`. What this file says about `get_l2vpns` below
-  describes that branch. Do not bring it back unasked.
+  describes that commit. Do not bring it back unasked.
 
 The user's decisions behind this: API only for the getters - the SSH driver
 `fe_ssh` (in the tree from 2026-11-27) was removed on 2026-12-07 (last
 commit with it: `57ee679`; its CLI parsers and `test/ssh` are there).
 Configuration management over SSH (in `main` from 2026-12-03: merge, replace
 through `boot config choice` + reboot, rollback, commit confirm) was removed
-on 2026-12-14 "for now": NetBox discovery does not need it. It is kept on
-the branch `feature/config-ssh` (`config.py`, `file_transfer.py`, the merge
+on 2026-12-14 "for now": NetBox discovery does not need it. It is kept in
+the history: commit `087bd60` (`config.py`, `file_transfer.py`, the merge
 diff and log parsers of `cli_parsers.py`, `test_config.py`,
 `test_file_transfer.py`, its docs). Do not bring either back unasked.
 
 Tested live on Fabric Engine 9.4.0.0 (two GNS3 VMs, 2026-12-05 - 07):
 NAPALM's getter suite on both switches, ping / traceroute, connecting by
-name (and, with the code now on `feature/config-ssh`, eleven configuration
+name (and, with the code of commit `087bd60`, eleven configuration
 management scenarios with reboots). Not tested: hardware, other releases
 with the current code, enhanced secure mode.
 
@@ -47,9 +47,12 @@ with the current code, enhanced secure mode.
 | Branch | What |
 |--------|------|
 | `main` | the driver |
-| `feature/l2vpn` | `get_l2vpns` and `l2vpn_vlan_names` as they were in `main` until 2026-12-23 (local, not pushed) |
-| `feature/config-ssh` | configuration management over SSH / SCP as it was in `main` until 2026-12-14 (local, not pushed) |
 | `archive/full` | everything of the first SSH driver together (2026-11-21): the configuration templates for `load_template` (`set_hostname`, NTP, SNMP) and `set_users` / `delete_users`, neither ported; it is an ancestor of `main` |
+
+Deleted on 2026-12-23 (the user's decision): the local branches
+`feature/l2vpn` and `feature/config-ssh`. Both pointed at commits of
+`main`'s history (`1b34b5f`, `087bd60`), so nothing is lost:
+`git checkout <commit>` shows the code.
 
 Deleted on 2026-12-14 (the user's decision, after a check for anything
 useful): `feature/openapi`, `feature/file-method`,
@@ -153,7 +156,7 @@ Run all of them before every commit and only commit when they pass (use
   lab switches (2026-11-27).
 - Never save the configuration and never run `save config`, `boot`, `reset`,
   `delete`, `copy` or `source` on a switch that is not a lab switch.
-- Configuration management tests (`feature/config-ssh`; they save, reboot
+- Configuration management tests (commit `087bd60`; they save, reboot
   and change the boot config choice) only on fe2 of the local lab. Restore it afterwards: delete
   `/intflash/config.cfg`, `napalm_rollback.cfg` and `napalm_candidate.cfg`,
   check that the boot config choice is `/intflash/config.cfg`, `reset -y`
@@ -338,7 +341,7 @@ Fabric Engine 9.4.0.0 unless a release is named.
 
 ### Configuration
 
-What the configuration management of `feature/config-ssh` was built on.
+What the configuration management of commit `087bd60` was built on.
 
 - Fabric Engine cannot replace the running configuration. `boot config
   choice primary config-file` / `backup-config-file` (both
