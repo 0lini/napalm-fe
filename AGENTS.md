@@ -95,7 +95,11 @@ CI installs the versions of `uv.lock` (`uv sync --locked --all-extras`, then
 `uv run ...`; uv, lock file, `CONTRIBUTING.md` and `AUTHORS` since
 2026-12-23, as NAPALM and the community drivers have them). After a change
 of the dependencies in `pyproject.toml` run `uv lock` and commit the lock
-file, otherwise `--locked` fails. One CI job tests the lowest supported
+file, otherwise `--locked` fails. The lock file is refreshed by hand
+(`uv lock --upgrade`; the user's decision, 2026-12-23: no automatic
+refresh by Renovate, as NAPALM does it; Renovate's config stays the
+default). The workflows pin the uv version (`version:` of `setup-uv`,
+which Renovate updates) and run twine from the lock file. One CI job tests the lowest supported
 versions (`napalm==5.1.0`, `requests==2.28.0`): NAPALM 5.0.0 does not work
 (its `models` has the name `BPGConfigGroupDict`, a typo fixed in 5.1.0, and
 it needs `pkg_resources`).

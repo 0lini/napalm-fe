@@ -29,6 +29,10 @@ All four have to pass; CI runs them on Python 3.10 - 3.15 and once with the
 lowest supported versions of the dependencies. After a change of the
 dependencies in `pyproject.toml` run `uv lock` and commit `uv.lock`.
 
+`uv.lock` holds the exact versions CI installs; it is not part of the
+package. Nothing refreshes it automatically: run `uv lock --upgrade` now and
+then, check that everything passes and commit it.
+
 ## Rules for changes
 
 - The driver only reads. It sends GET requests, the token request, the ping
