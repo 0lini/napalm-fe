@@ -91,6 +91,15 @@ ruff check . && ruff format --check .
 mypy src
 ```
 
+CI installs the versions of `uv.lock` (`uv sync --locked --all-extras`, then
+`uv run ...`; uv, lock file, `CONTRIBUTING.md` and `AUTHORS` since
+2026-12-23, as NAPALM and the community drivers have them). After a change
+of the dependencies in `pyproject.toml` run `uv lock` and commit the lock
+file, otherwise `--locked` fails. One CI job tests the lowest supported
+versions (`napalm==5.1.0`, `requests==2.28.0`): NAPALM 5.0.0 does not work
+(its `models` has the name `BPGConfigGroupDict`, a typo fixed in 5.1.0, and
+it needs `pkg_resources`).
+
 Run all of them before every commit and only commit when they pass (use
 `set -o pipefail` if you pipe pytest output).
 

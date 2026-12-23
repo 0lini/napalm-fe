@@ -28,7 +28,7 @@ Caveats and the optional arguments are in [docs/fe.rst](docs/fe.rst).
 pip install napalm-fe
 ```
 
-Requires Python 3.10+ and NAPALM 5.
+Requires Python 3.10+ and NAPALM 5.1 or later.
 
 ## Usage
 
@@ -85,11 +85,15 @@ in [docs/fe.rst](docs/fe.rst#data-source-per-getter)). Remove anything sensitive
 ## Development
 
 ```bash
-pip install -e ".[dev]"
-pytest --cov                 # unit tests (mocked API / CLI responses), coverage >= 85 %
-ruff check . && ruff format --check .
-mypy src
+uv sync --locked --all-extras    # the versions of uv.lock, as CI
+uv run pytest --cov              # unit tests (mocked API / CLI responses), coverage >= 85 %
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src
 ```
+
+Without [uv](https://docs.astral.sh/uv/): `pip install -e ".[dev]"` and the
+same commands without `uv run` (the newest versions instead of the locked
+ones). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Tests:
 

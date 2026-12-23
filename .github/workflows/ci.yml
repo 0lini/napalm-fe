@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # the release workflow runs all of this before it publishes
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,13 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v8.2.0
         with:
           python-version: "3.15"
-      - run: pip install -e ".[dev]"
-      - run: ruff check .
-      - run: ruff format --check .
-      - run: mypy src
+          enable-cache: true
+      - run: uv sync --locked --all-extras
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy src
 
   test:
     runs-on: ubuntu-latest
@@ -29,19 +32,33 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v8.2.0
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e ".[dev]"
-      - run: pytest --cov --cov-report=term-missing
+          enable-cache: true
+      - run: uv sync --locked --all-extras
+      - run: uv run --locked pytest --cov --cov-report=term-missing
+
+  # the lowest versions pyproject.toml allows
+  test-minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v8.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked --all-extras
+      - run: uv pip install "napalm==5.1.0" "requests==2.28.0"
+      - run: uv run --no-sync pytest
 
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v8.2.0
         with:
           python-version: "3.15"
-      - run: pip install build twine
-      - run: python -m build
-      - run: twine check --strict dist/*
+          enable-cache: true
+      - run: uv build
+      - run: uvx twine check --strict dist/*

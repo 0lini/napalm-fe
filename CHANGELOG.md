@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-First release (0.1.0). Requires Python 3.10+ and NAPALM 5 and Fabric Engine
+First release (0.1.0). Requires Python 3.10+ and NAPALM 5.1+ and Fabric Engine
 9.3.1 or later (OpenAPI; before 9.4.2 with a Premier license).
 Tested on Fabric Engine 9.4.0.0 (GNS3 VMs, see `docs/fe.rst`).
 
